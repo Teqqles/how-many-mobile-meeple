@@ -7,7 +7,7 @@ import 'package:how_many_mobile_meeple/platform/router.dart' as r;
 import 'package:provider/provider.dart';
 
 import 'package:how_many_mobile_meeple/model/model.dart';
-import 'package:how_many_mobile_meeple/model/settings.dart';
+import 'package:how_many_mobile_meeple/components/theme_mode_selector.dart';
 import 'package:how_many_mobile_meeple/app_config.dart';
 import 'package:how_many_mobile_meeple/play_log/play_log_service.dart';
 import 'package:how_many_mobile_meeple/pwa/pwa_update_service.dart';
@@ -46,11 +46,8 @@ class MyApp extends StatelessWidget {
         PlayLogService.instance().then(model.attachPlayLog);
         return model;
       },
-      child: Consumer<AppModel>(
-        builder: (context, model, _) {
-          final mode = themeModeFromString(
-            model.settings.setting(Settings.themeMode.name).getString(),
-          );
+      child: ThemeModeSelector(
+        builder: (context, mode) {
           return MaterialApp.router(
             title: 'How Many Meeple?',
             theme: MeepleTheme.light(MeepleTheme.lightSwatches[_themeIndex]),

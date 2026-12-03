@@ -1,7 +1,6 @@
 // coverage:ignore-file
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
-import 'package:share_plus/share_plus.dart';
+import 'package:how_many_mobile_meeple/components/share_link.dart';
 
 import 'favourite_game.dart';
 import 'favourites_service.dart';
@@ -187,45 +186,11 @@ class _GameActionButtonsState extends State<GameActionButtons> {
     }
   }
 
-  void _share(BuildContext context, Game game) async {
+  void _share(BuildContext context, Game game) {
     // Clean-path share link (`https://host/game/Name/174430`) matching the
     // router's game-detail route - no hash fragment.
     final url =
         '${r.Router.originOf(Uri.base)}/game/${game.name.replaceAll(' ', '+')}/${game.id}';
-    final uri = Uri.parse(url);
-    try {
-      await SharePlus.instance.share(
-        ShareParams(title: '${game.name} on How Many Meeple', uri: uri),
-      );
-    } catch (_) {
-      _showCopyLinkDialog(context, url);
-    }
-  }
-
-  void _showCopyLinkDialog(BuildContext context, String url) {
-    showDialog(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Share Link'),
-        content: SelectableText(url),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(),
-            child: const Text('Close'),
-          ),
-          FilledButton.icon(
-            onPressed: () {
-              Clipboard.setData(ClipboardData(text: url));
-              Navigator.of(dialogContext).pop();
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(content: Text('Link copied to clipboard')),
-              );
-            },
-            icon: const Icon(Icons.copy),
-            label: const Text('Copy Link'),
-          ),
-        ],
-      ),
-    );
+    shareLink(context, url: url, title: '${game.name} on How Many Meeple');
   }
 }

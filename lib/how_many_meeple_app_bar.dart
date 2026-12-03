@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import 'app_common.dart';
+import 'components/share_link.dart';
 import 'model/model.dart';
 import 'platform/router.dart' as r;
 import 'save_dialog.dart';
@@ -13,6 +14,7 @@ class HowManyMeepleAppBar extends AppBar {
     bool hasSaveDialog = false,
     bool isHomePage = false,
     String? helpSection,
+    String? shareSearchRoute,
     AppModel? model,
   }) : super(
          backgroundColor: Theme.of(context).colorScheme.primary,
@@ -80,6 +82,22 @@ class HowManyMeepleAppBar extends AppBar {
                    onPressed: () => ctx.push(r.Router.favouritesRoute),
                  ),
                ),
+               if (shareSearchRoute != null)
+                 Builder(
+                   builder: (ctx) => IconButton(
+                     icon: const Icon(Icons.share, size: 20),
+                     tooltip: 'Share this search',
+                     visualDensity: VisualDensity.compact,
+                     onPressed: () => shareLink(
+                       ctx,
+                       url: r.Router.searchPermalink(
+                         shareSearchRoute,
+                         AppModel.of(ctx, listen: false),
+                       ),
+                       title: 'My game search on How Many Meeple',
+                     ),
+                   ),
+                 ),
                if (hasSaveDialog && model != null)
                  IconButton(
                    icon: const Icon(Icons.save, size: 20),

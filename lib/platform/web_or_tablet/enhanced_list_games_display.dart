@@ -22,7 +22,7 @@ import '../../model/games.dart';
 import '../../network_content_widget.dart';
 import '../../screen_tools.dart';
 
-import 'package:how_many_mobile_meeple/components/platform_independent_image.dart';
+import 'package:how_many_mobile_meeple/components/game_thumbnail.dart';
 import 'package:how_many_mobile_meeple/components/rating_badge.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:how_many_mobile_meeple/model/settings.dart';
@@ -392,28 +392,7 @@ class _GameListBodyState extends State<_GameListBody> with ScreenTools {
         children: [
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 4),
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(4),
-              child: SizedBox(
-                width: 44,
-                height: 44,
-                child: game.thumbnail != null
-                    ? PlatformIndependentImage(
-                        imageUrl: game.thumbnail!,
-                        fit: BoxFit.cover,
-                      )
-                    : Container(
-                        color: Theme.of(context).colorScheme.primaryContainer,
-                        child: Icon(
-                          Icons.casino,
-                          size: 22,
-                          color: Theme.of(context)
-                              .colorScheme
-                              .onPrimaryContainer,
-                        ),
-                      ),
-              ),
-            ),
+            child: GameThumbnail(thumbnail: game.thumbnail),
           ),
           Expanded(
             child: AppDefaultPadding(

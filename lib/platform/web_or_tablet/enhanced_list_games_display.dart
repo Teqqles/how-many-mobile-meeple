@@ -35,6 +35,7 @@ class EnhancedListGamesDisplayPage extends NetworkWidget with AppPage {
         AppCommon.listGamesPageTitle,
         context: context,
         helpSection: 'list',
+        shareSearchRoute: r.Router.listRoute,
       ),
       drawer: const FeatureDrawer(),
       endDrawer: pageDrawer(context),

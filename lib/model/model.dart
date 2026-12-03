@@ -527,6 +527,31 @@ class AppModel extends ChangeNotifier {
     return settings;
   }
 
+  /// The search filters a shared search link carries (see
+  /// Router.searchPermalink). Built from defaults plus only these filters, so
+  /// the sender's own preferences (theme, advanced mode, Game Night state)
+  /// never override the recipient's. The live settings are untouched.
+  static final List<String> _searchFilterNames = [
+    Settings.filterNumberOfPlayers.name,
+    Settings.filterMinimumTimeToPlay.name,
+    Settings.filterMaximumTimeToPlay.name,
+    Settings.filterComplexity.name,
+    Settings.filterUsingUserRecommendations.name,
+    Settings.filterMechanics.name,
+    Settings.filterUseAllMechanics.name,
+    Settings.filterIncludesExpansions.name,
+    Settings.filterMinRating.name,
+    Settings.filterShelfOfShameOnly.name,
+  ];
+
+  Settings searchPermalinkSettings() {
+    final settings = Settings.defaultSettings();
+    for (final name in _searchFilterNames) {
+      settings.updateSetting(_settings.setting(name).clone());
+    }
+    return settings;
+  }
+
   void invalidateCache() {
     _bggCache.makeStale();
     notifyListeners();

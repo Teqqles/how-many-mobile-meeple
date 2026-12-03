@@ -30,6 +30,7 @@ class WebRandomGameDisplayPage extends GameDisplayPage {
         AppCommon.randomGamePageTitle,
         context: context,
         helpSection: 'random',
+        shareSearchRoute: r.Router.randomRoute,
       ),
       drawer: const FeatureDrawer(),
       endDrawer: pageDrawer(context),

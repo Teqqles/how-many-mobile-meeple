@@ -294,6 +294,18 @@ class Router {
     return '${originOf(Uri.base)}$location';
   }
 
+  /// A full shareable URL for the current search on [route] (list or random),
+  /// e.g. `https://host/list/teqqles?filterNumberOfPlayers=2`. Carries the
+  /// sources and search filters only (see AppModel.searchPermalinkSettings).
+  static String searchPermalink(String route, AppModel model) {
+    final location = UrlFragmentEncoder.encode(
+      route,
+      items: model.items,
+      settings: model.searchPermalinkSettings(),
+    );
+    return '${originOf(Uri.base)}$location';
+  }
+
   /// The scheme+authority to prefix a permalink with. On the web [Uri.base] is
   /// http(s) and [Uri.origin] applies; off the web (e.g. VM tests) [Uri.base]
   /// is a `file:` URI and `.origin` throws, so fall back to scheme+authority.

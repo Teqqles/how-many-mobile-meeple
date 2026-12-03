@@ -2,6 +2,7 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:how_many_mobile_meeple/how_many_meeple_app_bar.dart';
@@ -13,6 +14,7 @@ Widget _buildTestApp({
   bool isHomePage = true,
   bool hasSaveDialog = false,
   String? helpSection,
+  String? shareSearchRoute,
   AppModel? model,
   Map<String, WidgetBuilder>? routes,
 }) {
@@ -29,6 +31,7 @@ Widget _buildTestApp({
             isHomePage: isHomePage,
             hasSaveDialog: hasSaveDialog,
             helpSection: helpSection,
+            shareSearchRoute: shareSearchRoute,
             model: appModel,
           ),
           endDrawer: const Drawer(child: Text('Settings Drawer')),
@@ -166,6 +169,68 @@ void main() {
       await tester.pumpWidget(_buildTestApp(hasSaveDialog: false));
 
       expect(find.byTooltip('Save Settings'), findsNothing);
+    });
+
+    testWidgets('hides Share this search by default', (tester) async {
+      await tester.pumpWidget(_buildTestApp());
+
+      expect(find.byTooltip('Share this search'), findsNothing);
+    });
+
+    testWidgets('shows Share this search when given a route', (tester) async {
+      await tester.pumpWidget(_buildTestApp(shareSearchRoute: '/list'));
+
+      expect(find.byTooltip('Share this search'), findsOneWidget);
+    });
+
+    group('Share this search', () {
+      const shareChannel = MethodChannel('dev.fluttercommunity.plus/share');
+      final shareCalls = <MethodCall>[];
+
+      void stubShare(TestWidgetsFlutterBinding binding, {required bool works}) {
+        shareCalls.clear();
+        binding.defaultBinaryMessenger.setMockMethodCallHandler(shareChannel, (
+          call,
+        ) async {
+          shareCalls.add(call);
+          if (!works) throw PlatformException(code: 'unavailable');
+          return 'dev.fluttercommunity.plus/share/unavailable';
+        });
+      }
+
+      tearDown(() {
+        TestWidgetsFlutterBinding.instance.defaultBinaryMessenger
+            .setMockMethodCallHandler(shareChannel, null);
+      });
+
+      testWidgets('opens the share sheet with a link to the same page', (
+        tester,
+      ) async {
+        stubShare(tester.binding, works: true);
+        await tester.pumpWidget(_buildTestApp(shareSearchRoute: '/list'));
+
+        await tester.tap(find.byTooltip('Share this search'));
+        await tester.pumpAndSettle();
+
+        expect(shareCalls, hasLength(1));
+        final uri = Uri.parse(shareCalls.single.arguments['uri'] as String);
+        expect(uri.path, startsWith('/list'));
+        expect(find.text('Share Link'), findsNothing);
+      });
+
+      testWidgets('falls back to a copy-link dialog without a share sheet', (
+        tester,
+      ) async {
+        stubShare(tester.binding, works: false);
+        await tester.pumpWidget(_buildTestApp(shareSearchRoute: '/random'));
+
+        await tester.tap(find.byTooltip('Share this search'));
+        await tester.pumpAndSettle();
+
+        expect(find.text('Share Link'), findsOneWidget);
+        final link = tester.widget<SelectableText>(find.byType(SelectableText));
+        expect(Uri.parse(link.data!).path, startsWith('/random'));
+      });
     });
 
     testWidgets('shows hamburger menu on home page', (tester) async {

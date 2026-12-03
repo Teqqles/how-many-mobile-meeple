@@ -1,40 +1,10 @@
 {
-  "version": "3.1.0",
+  "version": "3.2.0",
   "recent_changes": [
     {
       "type": "feat",
       "scope": "",
-      "description": "show which source each Game Night slot came from"
-    },
-    {
-      "type": "feat",
-      "scope": "",
-      "description": "note when every Game Night slot is pinned"
-    },
-    {
-      "type": "fix",
-      "scope": "",
-      "description": "keep the Game Night lineup when opening a game's detail"
-    },
-    {
-      "type": "feat",
-      "scope": "",
-      "description": "show a not-found page for unmatched routes"
-    },
-    {
-      "type": "feat",
-      "scope": "",
-      "description": "open game detail from a Game Night slot"
-    },
-    {
-      "type": "fix",
-      "scope": "",
-      "description": "reflect the current page in the browser URL"
-    },
-    {
-      "type": "fix",
-      "scope": "",
-      "description": "reliably restore shared Game Night lineup from permalink"
+      "description": "share the current search from the list and random pages"
     }
   ],
   "upcoming": [
@@ -202,11 +172,6 @@
       "labels": []
     },
     {
-      "number": 90,
-      "title": "Lazy load game thumbnails on listing page",
-      "labels": []
-    },
-    {
       "number": 89,
       "title": "Setting to hide Shelf of Shame and play stats",
       "labels": []
@@ -222,8 +187,13 @@
       "labels": []
     },
     {
-      "number": 71,
-      "title": "Share a filtered search link",
+      "number": 68,
+      "title": "Game detail page shows a synopsis",
+      "labels": []
+    },
+    {
+      "number": 61,
+      "title": "List screen should show current filtering",
       "labels": []
     }
   ]

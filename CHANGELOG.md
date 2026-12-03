@@ -3,6 +3,11 @@
 All notable changes to this project are documented here.
 This file is auto-generated from conventional commits on each release.
 
+## [v3.1.0] - 2026-09-19
+
+### Added
+- show which source each Game Night slot came from
+
 ## [v3.0.0] - 2026-09-09
 
 ### Added

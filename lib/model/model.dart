@@ -486,12 +486,13 @@ class AppModel extends ChangeNotifier {
   /// in the view rather than sent to the server, so the fetched pool stays
   /// complete - a shared lineup can then pin any game it names, even one the
   /// count would otherwise drop. Mechanics ride along in the payload so a slot
-  /// can filter on mechanic locally.
+  /// can filter on mechanic locally, and owned expansion counts so a slot can
+  /// credit the collection whose owner has the most expansions.
   GameRequest buildGameNightRequest() {
     return GameRequest.from(
       Settings.defaultSettings(),
       _items,
-    ).withWhitelistField('mechanics');
+    ).withWhitelistField('mechanics').withWhitelistField('owned_expansions');
   }
 
   /// Settings tuned for a shareable Game Night link: the chosen [lineup] encoded

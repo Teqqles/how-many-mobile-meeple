@@ -58,4 +58,20 @@ void main() {
       expect(game.averageRating, 8.6);
     });
   });
+
+  group('Game.fromJson ownedExpansions', () {
+    test("reads the owner's expansion count", () {
+      final game = Game.fromJson({..._gameJson(), 'owned_expansions': 3});
+      expect(game.ownedExpansions, 3);
+    });
+
+    test('is zero when the field is absent or not a number', () {
+      expect(Game.fromJson(_gameJson()).ownedExpansions, 0);
+      expect(
+        Game.fromJson({..._gameJson(), 'owned_expansions': null})
+            .ownedExpansions,
+        0,
+      );
+    });
+  });
 }

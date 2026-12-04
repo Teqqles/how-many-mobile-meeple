@@ -5,6 +5,7 @@ import 'posthog_analytics.dart';
 extension type _HmmAnalytics._(JSObject _) implements JSObject {
   external void start(String projectKey);
   external void capture(String event, String propertiesJson);
+  external JSPromise<JSString?> variant(String flag, int timeoutMs);
 }
 
 @JS('hmmAnalytics')
@@ -28,4 +29,8 @@ class _JsPostHogBridge implements PostHogBridge {
   @override
   void capture(String event, String propertiesJson) =>
       _js.capture(event, propertiesJson);
+
+  @override
+  Future<String?> variant(String flag, int timeoutMs) async =>
+      (await _js.variant(flag, timeoutMs).toDart)?.toDart;
 }

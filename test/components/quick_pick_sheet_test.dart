@@ -4,6 +4,8 @@ library;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
+import 'package:how_many_mobile_meeple/analytics/analytics.dart';
+import 'package:how_many_mobile_meeple/analytics/app_events.dart';
 import 'package:how_many_mobile_meeple/api/http_retry_client.dart';
 import 'package:how_many_mobile_meeple/api/plays_service.dart';
 import 'package:how_many_mobile_meeple/components/quick_pick_sheet.dart';
@@ -14,18 +16,26 @@ import 'package:how_many_mobile_meeple/model/settings.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../helpers/fake_analytics.dart';
 import '../helpers/sync_mock_client.dart';
 
-Widget _buildTestApp({AppModel? model}) {
+Widget _buildTestApp({
+  AppModel? model,
+  Analytics analytics = const NoopAnalytics(),
+}) {
   final appModel = model ?? AppModel();
-  return ChangeNotifierProvider<AppModel>.value(
-    value: appModel,
+  return MultiProvider(
+    providers: [
+      Provider<Analytics>.value(value: analytics),
+      ChangeNotifierProvider<AppModel>.value(value: appModel),
+    ],
     child: MaterialApp(
       onGenerateRoute: (settings) => MaterialPageRoute(
         builder: (_) => Scaffold(
           body: Builder(
             builder: (context) => ElevatedButton(
-              onPressed: () => QuickPickSheet.show(context),
+              onPressed: () =>
+                  QuickPickSheet.show(context, from: EntryPoint.fab),
               child: const Text('Open'),
             ),
           ),
@@ -35,7 +45,7 @@ Widget _buildTestApp({AppModel? model}) {
       home: Scaffold(
         body: Builder(
           builder: (context) => ElevatedButton(
-            onPressed: () => QuickPickSheet.show(context),
+            onPressed: () => QuickPickSheet.show(context, from: EntryPoint.fab),
             child: const Text('Open'),
           ),
         ),
@@ -155,6 +165,28 @@ void main() {
       expect(find.text('Add a source first'), findsOneWidget);
       final button = tester.widget<FilledButton>(find.byType(FilledButton));
       expect(button.onPressed, isNull);
+    });
+
+    testWidgets('opening tracks the entry point; Go tracks a random roll', (
+      tester,
+    ) async {
+      final analytics = FakeAnalytics();
+      final model = AppModel();
+      await model.addItem(Item('testuser'));
+      await tester.pumpWidget(
+        _buildTestApp(model: model, analytics: analytics),
+      );
+      await tester.tap(find.text('Open'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Go!'));
+      await tester.pumpAndSettle();
+
+      expect(analytics.events.map((e) => e.$1), [
+        'quick_pick_opened',
+        'random_rolled',
+      ]);
+      expect(analytics.events[0].$2, {'from': 'fab'});
+      expect(analytics.events[1].$2, {'from': 'quick_pick'});
     });
 
     testWidgets('Go button applies player filter to model', (tester) async {

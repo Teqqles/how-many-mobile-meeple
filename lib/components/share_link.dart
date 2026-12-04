@@ -2,10 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:share_plus/share_plus.dart';
 
+import '../analytics/app_events.dart';
+
 /// Opens the platform share sheet for [url]. Where sharing is unavailable
 /// (most desktop browsers), falls back to a dialog showing the link with a
-/// copy button.
-Future<void> shareLink(
+/// copy button. Returns which of the two happened.
+Future<ShareVia> shareLink(
   BuildContext context, {
   required String url,
   required String title,
@@ -14,9 +16,10 @@ Future<void> shareLink(
     await SharePlus.instance.share(
       ShareParams(title: title, uri: Uri.parse(url)),
     );
+    return ShareVia.shareSheet;
   } catch (_) {
-    if (!context.mounted) return;
-    showCopyLinkDialog(context, url);
+    if (context.mounted) showCopyLinkDialog(context, url);
+    return ShareVia.copyLink;
   }
 }
 

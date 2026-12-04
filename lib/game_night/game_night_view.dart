@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
+import 'package:how_many_mobile_meeple/analytics/analytics.dart';
+import 'package:how_many_mobile_meeple/analytics/app_events.dart';
 import 'package:how_many_mobile_meeple/components/platform_independent_image.dart';
 import 'package:how_many_mobile_meeple/favourites/favourites_service.dart';
 import 'package:how_many_mobile_meeple/favourites/ignored_games_service.dart';
@@ -190,6 +192,7 @@ class _GameNightViewState extends State<GameNightView> {
   }
 
   Future<void> _share() async {
+    final analytics = context.analytics;
     final url = r.Router.gameNightPermalink(
       widget.model,
       _lineup,
@@ -202,7 +205,9 @@ class _GameNightViewState extends State<GameNightView> {
           uri: Uri.parse(url),
         ),
       );
+      analytics.gameNightShared(ShareVia.shareSheet);
     } catch (_) {
+      analytics.gameNightShared(ShareVia.clipboard);
       if (!mounted) return;
       await Clipboard.setData(ClipboardData(text: url));
       if (!mounted) return;
@@ -272,6 +277,7 @@ class _GameNightViewState extends State<GameNightView> {
   /// Regenerate at the user's request: releases a restored share so empty slots
   /// fill, then re-plans.
   void _userRegenerate() {
+    context.analytics.gameNightRegenerated();
     _releaseSharedLineup();
     _regenerate();
   }
@@ -373,14 +379,17 @@ class _GameNightViewState extends State<GameNightView> {
 
   void _togglePin(GameNightSlot slot) {
     final game = _lineup.slot(slot);
+    final wasPinned = _pinned.containsKey(slot);
+    if (!wasPinned && game == null) return;
     _releaseSharedLineup();
     setState(() {
-      if (_pinned.containsKey(slot)) {
+      if (wasPinned) {
         _pinned.remove(slot);
-      } else if (game != null) {
-        _pinned[slot] = game;
+      } else {
+        _pinned[slot] = game!;
       }
     });
+    context.analytics.gameNightSlotPinned(slot.name, pinned: !wasPinned);
   }
 
   @override

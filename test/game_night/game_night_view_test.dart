@@ -4,8 +4,10 @@ library;
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
+import 'package:how_many_mobile_meeple/analytics/analytics.dart';
 import 'package:how_many_mobile_meeple/favourites/favourite_game.dart';
 import 'package:how_many_mobile_meeple/favourites/favourites_service.dart';
 import 'package:how_many_mobile_meeple/favourites/ignored_games_service.dart';
@@ -17,7 +19,10 @@ import 'package:how_many_mobile_meeple/model/item.dart';
 import 'package:how_many_mobile_meeple/model/model.dart';
 import 'package:how_many_mobile_meeple/model/play_data.dart';
 import 'package:how_many_mobile_meeple/model/settings.dart';
+import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+import '../helpers/fake_analytics.dart';
 
 Game _game(
   int id,
@@ -216,6 +221,73 @@ void main() {
     final emptySlot = find.byKey(const ValueKey('game-night-open-outro'));
     expect(emptySlot, findsOneWidget);
     expect(tester.widget<InkWell>(emptySlot).onTap, isNull);
+  });
+
+  group('analytics', () {
+    late FakeAnalytics analytics;
+
+    Widget tracked(AppModel model) => Provider<Analytics>.value(
+      value: analytics = FakeAnalytics(),
+      child: _wrap(model),
+    );
+
+    testWidgets('regenerate is tracked; automatic re-plans are not', (
+      tester,
+    ) async {
+      await tester.pumpWidget(tracked(AppModel()));
+      await tester.pump();
+      expect(analytics.events, isEmpty);
+
+      final regenerate = find.byKey(const ValueKey('game-night-regenerate'));
+      await tester.ensureVisible(regenerate);
+      await tester.tap(regenerate);
+      await tester.pump();
+
+      expect(analytics.events.map((e) => e.$1), ['game_night_regenerated']);
+    });
+
+    testWidgets('pin and unpin send the slot and its new state', (
+      tester,
+    ) async {
+      await tester.pumpWidget(tracked(AppModel()));
+
+      await tester.tap(find.byIcon(Icons.push_pin_outlined).first);
+      await tester.pump();
+      await tester.tap(find.byIcon(Icons.push_pin).first);
+      await tester.pump();
+
+      expect(analytics.events.map((e) => e.$1), [
+        'game_night_slot_pinned',
+        'game_night_slot_pinned',
+      ]);
+      expect(analytics.events[0].$2, {'slot': 'filler', 'pinned': true});
+      expect(analytics.events[1].$2, {'slot': 'filler', 'pinned': false});
+    });
+
+    testWidgets('sharing without a share sheet tracks the clipboard copy', (
+      tester,
+    ) async {
+      const channel = MethodChannel('dev.fluttercommunity.plus/share');
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        channel,
+        (_) async => throw PlatformException(code: 'unavailable'),
+      );
+      addTearDown(
+        () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+          channel,
+          null,
+        ),
+      );
+      await tester.pumpWidget(tracked(AppModel()));
+
+      final share = find.byKey(const ValueKey('game-night-share'));
+      await tester.ensureVisible(share);
+      await tester.tap(share);
+      await tester.pump();
+
+      expect(analytics.events.single.$1, 'game_night_shared');
+      expect(analytics.events.single.$2, {'via': 'clipboard'});
+    });
   });
 
   testWidgets('pinning a slot marks it pinned', (tester) async {

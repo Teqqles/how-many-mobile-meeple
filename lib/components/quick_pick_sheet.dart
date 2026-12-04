@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:how_many_mobile_meeple/analytics/analytics.dart';
+import 'package:how_many_mobile_meeple/analytics/app_events.dart';
 import 'package:provider/provider.dart';
 import 'package:how_many_mobile_meeple/components/app_choice_chip.dart';
 import 'package:how_many_mobile_meeple/components/app_switch.dart';
@@ -11,7 +13,9 @@ import 'package:how_many_mobile_meeple/platform/router.dart' as r;
 class QuickPickSheet extends StatefulWidget {
   const QuickPickSheet({super.key});
 
-  static void show(BuildContext context) {
+  /// Opens the sheet. [from] records which control opened it.
+  static void show(BuildContext context, {required EntryPoint from}) {
+    context.analytics.quickPickOpened(from);
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
@@ -337,6 +341,7 @@ class _QuickPickSheetState extends State<QuickPickSheet> {
 
   void _applyAndGo(BuildContext context) {
     final model = AppModel.of(context, listen: false);
+    context.analytics.randomRolled(EntryPoint.quickPick);
 
     if (_selectedPlayers != null) {
       final playerSetting = model.settings.setting(

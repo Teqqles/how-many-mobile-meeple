@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'package:how_many_mobile_meeple/analytics/analytics.dart';
+import 'package:how_many_mobile_meeple/analytics/app_events.dart';
 import 'package:how_many_mobile_meeple/components/quick_pick_sheet.dart';
 import 'package:how_many_mobile_meeple/model/item.dart';
 import 'package:how_many_mobile_meeple/model/model.dart';
@@ -36,7 +38,7 @@ class FeatureDrawer extends StatelessWidget {
                   enabled: hasSources,
                   onTap: () {
                     Navigator.of(context).pop();
-                    QuickPickSheet.show(context);
+                    QuickPickSheet.show(context, from: EntryPoint.drawer);
                   },
                 ),
                 _buildItem(
@@ -45,6 +47,7 @@ class FeatureDrawer extends StatelessWidget {
                   label: 'Random Game',
                   enabled: hasSources,
                   onTap: () {
+                    context.analytics.randomRolled(EntryPoint.drawer);
                     Navigator.of(context).pop();
                     final location = r.Router.encodeLocation(
                       r.Router.randomRoute,

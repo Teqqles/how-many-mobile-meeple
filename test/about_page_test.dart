@@ -65,6 +65,7 @@ void main() {
       expect(find.text('Source Code'), findsOneWidget);
       expect(find.text('Frontend (Flutter)'), findsOneWidget);
       expect(find.text('Backend API'), findsOneWidget);
+      expect(find.text('Privacy'), findsOneWidget);
     });
   });
 }

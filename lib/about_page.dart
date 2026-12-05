@@ -2,8 +2,11 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:go_router/go_router.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
+
+import 'platform/router.dart' as r;
 
 class AboutPage extends StatelessWidget {
   const AboutPage({super.key});
@@ -48,6 +51,16 @@ class AboutPage extends StatelessWidget {
               _buildContributors(context),
               const SizedBox(height: 24),
               _buildLinks(context),
+              const SizedBox(height: 8),
+              Card(
+                child: ListTile(
+                  leading: const Icon(Icons.privacy_tip_outlined),
+                  title: const Text('Privacy'),
+                  subtitle: const Text('What we keep, what we send, and why'),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => context.push(r.Router.privacyRoute),
+                ),
+              ),
             ],
           );
         },

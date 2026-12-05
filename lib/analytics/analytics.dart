@@ -13,6 +13,12 @@ abstract class Analytics {
   /// Records a screen view by route pattern (`/list/:payload`), never the
   /// concrete location, which carries usernames and filters.
   void screen(String routePattern);
+
+  /// This visitor's variant of feature flag [flag], or null when there is
+  /// none to give (no analytics, opted out, flags unavailable). Asking counts
+  /// the visitor as exposed to the experiment, so ask only when about to act
+  /// on the answer.
+  Future<String?> variant(String flag);
 }
 
 /// Sends nothing. Used off the web, without a project key, and in tests.
@@ -24,6 +30,9 @@ class NoopAnalytics implements Analytics {
 
   @override
   void screen(String routePattern) {}
+
+  @override
+  Future<String?> variant(String flag) async => null;
 }
 
 extension AnalyticsContext on BuildContext {

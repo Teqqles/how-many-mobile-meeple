@@ -9,12 +9,14 @@ import 'package:provider/provider.dart';
 import 'package:how_many_mobile_meeple/analytics/analytics.dart';
 import 'package:how_many_mobile_meeple/analytics/analytics_consent.dart';
 import 'package:how_many_mobile_meeple/analytics/analytics_factory.dart';
+import 'package:how_many_mobile_meeple/analytics/home_mode_experiment.dart';
 import 'package:how_many_mobile_meeple/analytics/screen_tracker.dart';
 import 'package:how_many_mobile_meeple/model/model.dart';
 import 'package:how_many_mobile_meeple/components/theme_mode_selector.dart';
 import 'package:how_many_mobile_meeple/app_config.dart';
 import 'package:how_many_mobile_meeple/play_log/play_log_service.dart';
 import 'package:how_many_mobile_meeple/pwa/pwa_update_service.dart';
+import 'package:how_many_mobile_meeple/storage/storage_factory.dart';
 
 import 'meeple_theme.dart';
 
@@ -37,6 +39,14 @@ void main() async {
     isEnabled: () => consent.enabled,
   );
   ScreenTracker(r.Router.router, analytics).start();
+
+  // Before the app reads its stored settings, so an enrolled first-time
+  // visitor's starting mode is already in place. Waits only on a first visit
+  // to the bare home page, and at most a moment.
+  await HomeModeExperiment(
+    analytics: analytics,
+    store: await StorageFactory.getStoredPreferences(),
+  ).enrol(Uri.base);
 
   runApp(MyApp(analytics: analytics, consent: consent));
 }

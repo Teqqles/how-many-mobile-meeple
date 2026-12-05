@@ -83,6 +83,18 @@ void main() {
     expect(whitelist, contains('mechanics'));
   });
 
+  test('the game night request whitelists owned expansion counts', () {
+    final model = AppModel();
+
+    final headers = model.buildGameNightRequest().headers;
+    final whitelist = headers[Settings.fieldsToReturnFromApi.header]!.split(
+      ',',
+    );
+
+    // Lets a slot credit the collection whose owner has the most expansions.
+    expect(whitelist, contains('owned_expansions'));
+  });
+
   test(
     'building the game night request does not mutate the model settings',
     () {

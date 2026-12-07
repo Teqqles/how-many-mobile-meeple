@@ -20,6 +20,10 @@ class Game {
   /// on mechanic locally.
   final List<String> mechanics;
 
+  /// How many expansions for this game the source's owner has. Zero for a
+  /// geeklist or hotlist, or unless the fetch whitelisted `owned_expansions`.
+  final int ownedExpansions;
+
   Game({
     required this.id,
     required this.name,
@@ -32,6 +36,7 @@ class Game {
     required this.averageWeight,
     this.lastModified,
     this.mechanics = const [],
+    this.ownedExpansions = 0,
   });
 
   factory Game.fromJson(Map<String, dynamic> json) {
@@ -47,6 +52,10 @@ class Game {
       averageWeight: (json['stats']['averageweight'] ?? 0).toDouble(),
       lastModified: _parseLastModified(json['lastmodified']),
       mechanics: _parseMechanics(json['mechanics']),
+      ownedExpansions: switch (json['owned_expansions']) {
+        final int count => count,
+        _ => 0,
+      },
     );
   }
 

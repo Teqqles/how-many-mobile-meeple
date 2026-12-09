@@ -38,7 +38,9 @@ class UrlFragmentExtractor {
   /// and let stored parameters load instead.
   bool _isGameDetailFragment(String location) =>
       location == Router.gameDetailRoute ||
-      location.startsWith('${Router.gameDetailRoute}/');
+      location.startsWith('${Router.gameDetailRoute}/') ||
+      location == Router.expansionRoute ||
+      location.startsWith('${Router.expansionRoute}/');
 
   /// A shelf of shame deep link (e.g. `/shelf-of-shame/teqqles`) carries the
   /// collection owner's username as a route parameter, which the page consumes

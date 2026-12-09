@@ -40,6 +40,13 @@ main() {
       expect(extractor.containsModel(), false);
     });
 
+    test('returns false for an expansion deep link', () {
+      final extractor = UrlFragmentExtractor.fromLocation(
+        '/expansion/7+Wonders:+Cities/111661',
+      );
+      expect(extractor.containsModel(), false);
+    });
+
     test('returns false for the bare game route', () {
       final extractor = UrlFragmentExtractor.fromLocation('/game');
       expect(extractor.containsModel(), false);

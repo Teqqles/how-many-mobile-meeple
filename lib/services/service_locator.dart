@@ -1,5 +1,6 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_inject/flutter_inject.dart';
+import 'package:how_many_mobile_meeple/api/expansions_service.dart';
 import 'package:how_many_mobile_meeple/api/game_detail_service.dart';
 import 'package:how_many_mobile_meeple/api/recommendations_service.dart';
 import 'package:how_many_mobile_meeple/favourites/favourites_service.dart';
@@ -10,6 +11,11 @@ import 'package:how_many_mobile_meeple/model/recommendation.dart';
 
 abstract class GameDetailFetcher {
   Future<Game> fetchGame(int gameId);
+}
+
+abstract class ExpansionsFetcher {
+  /// Every expansion BGG lists for [gameId], sorted by name.
+  Future<List<Game>> fetchExpansions(int gameId);
 }
 
 abstract class RecommendationsFetcher {
@@ -30,6 +36,12 @@ abstract class GameServices {
 class DefaultGameDetailFetcher implements GameDetailFetcher {
   @override
   Future<Game> fetchGame(int gameId) => GameDetailService.fetchGame(gameId);
+}
+
+class DefaultExpansionsFetcher implements ExpansionsFetcher {
+  @override
+  Future<List<Game>> fetchExpansions(int gameId) =>
+      ExpansionsService.fetchExpansions(gameId);
 }
 
 class DefaultRecommendationsFetcher implements RecommendationsFetcher {
@@ -60,6 +72,10 @@ extension ServiceLocator on BuildContext {
   GameDetailFetcher get gameDetailFetcher =>
       Dependency.maybeGet<GameDetailFetcher>(this) ??
       DefaultGameDetailFetcher();
+
+  ExpansionsFetcher get expansionsFetcher =>
+      Dependency.maybeGet<ExpansionsFetcher>(this) ??
+      DefaultExpansionsFetcher();
 
   RecommendationsFetcher get recommendationsFetcher =>
       Dependency.maybeGet<RecommendationsFetcher>(this) ??

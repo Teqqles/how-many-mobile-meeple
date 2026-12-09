@@ -268,6 +268,14 @@ class HelpContent {
               'to your Play History.',
         ),
         HelpItem(
+          icon: Icons.extension,
+          title: 'Expansions',
+          body:
+              'A game lists all its expansions, with a tick on the ones your '
+              'primary player owns. An expansion links back to the games it '
+              'expands and shows the rest of its family.',
+        ),
+        HelpItem(
           icon: Icons.open_in_new,
           title: 'View on BGG',
           body:

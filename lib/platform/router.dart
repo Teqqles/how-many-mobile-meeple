@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:how_many_mobile_meeple/favourites/favourites_service.dart';
 import 'package:how_many_mobile_meeple/favourites/ignored_games_service.dart';
+import 'package:how_many_mobile_meeple/model/game.dart';
 import 'package:how_many_mobile_meeple/model/game_night.dart';
 import 'package:how_many_mobile_meeple/model/item.dart';
 import 'package:how_many_mobile_meeple/model/model.dart';
@@ -30,6 +31,7 @@ class Router {
   static const String randomRoute = '/random';
   static const String settingsRoute = '/settings';
   static const String gameDetailRoute = '/game';
+  static const String expansionRoute = '/expansion';
   static const String favouritesRoute = '/favourites';
   static const String ignoredRoute = '/ignored';
   static const String playLogRoute = '/play-log';
@@ -218,6 +220,18 @@ class Router {
         pageBuilder: (_, state) =>
             _gameDetailPage(state, state.pathParameters['id']),
       ),
+      // An expansion has its own path but the same page, which shows the games
+      // it expands once it loads.
+      GoRoute(
+        path: '$expansionRoute/:id',
+        pageBuilder: (_, state) =>
+            _gameDetailPage(state, state.pathParameters['id']),
+      ),
+      GoRoute(
+        path: '$expansionRoute/:name/:id',
+        pageBuilder: (_, state) =>
+            _gameDetailPage(state, state.pathParameters['id']),
+      ),
     ];
   }
 
@@ -257,6 +271,13 @@ class Router {
         () => game_detail.GameDetailPage(gameId: gameId),
       ),
     );
+  }
+
+  /// The detail path for [game]: `/expansion/<name>/<id>` for an expansion,
+  /// `/game/<name>/<id>` otherwise. Spaces in the name become `+`.
+  static String gameDetailPath(Game game) {
+    final route = game.isExpansion ? expansionRoute : gameDetailRoute;
+    return '$route/${game.name.replaceAll(' ', '+')}/${game.id}';
   }
 
   /// Encodes the current model (collection + settings) onto [name] as a

@@ -4,6 +4,7 @@ library;
 import 'package:flutter/material.dart';
 import 'package:flutter_inject/flutter_inject.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:how_many_mobile_meeple/components/game_expansion_card.dart';
 import 'package:how_many_mobile_meeple/model/game.dart';
 import 'package:how_many_mobile_meeple/model/model.dart';
 import 'package:how_many_mobile_meeple/model/recommendation.dart';
@@ -42,6 +43,36 @@ class _FakeGameDetailFetcher implements GameDetailFetcher {
   }
 }
 
+/// Serves each game by id, for pages that also load an expansion's parents.
+class _ByIdGameDetailFetcher implements GameDetailFetcher {
+  final Map<int, Game> games;
+  final List<int> requested = [];
+
+  _ByIdGameDetailFetcher(this.games);
+
+  @override
+  Future<Game> fetchGame(int gameId) {
+    requested.add(gameId);
+    final game = games[gameId];
+    return game == null
+        ? Future.error(Exception('missing $gameId'))
+        : Future.value(game);
+  }
+}
+
+class _FakeExpansionsFetcher implements ExpansionsFetcher {
+  final Map<int, List<Game>> byGame;
+  final List<int> requested = [];
+
+  _FakeExpansionsFetcher([this.byGame = const {}]);
+
+  @override
+  Future<List<Game>> fetchExpansions(int gameId) {
+    requested.add(gameId);
+    return Future.value(byGame[gameId] ?? const []);
+  }
+}
+
 class _FakeRecommendationsFetcher implements RecommendationsFetcher {
   @override
   Future<List<Recommendation>> fetchRecommendations({
@@ -71,6 +102,7 @@ Widget _buildTestApp(
   AppModel model, {
   required GameDetailFetcher fetcher,
   RecommendationsFetcher? recommendations,
+  ExpansionsFetcher? expansions,
   GameServices? services,
   int gameId = 42,
 }) {
@@ -81,6 +113,9 @@ Widget _buildTestApp(
         Dependency<GameDetailFetcher>((_) => fetcher),
         Dependency<RecommendationsFetcher>(
           (_) => recommendations ?? _FakeRecommendationsFetcher(),
+        ),
+        Dependency<ExpansionsFetcher>(
+          (_) => expansions ?? _FakeExpansionsFetcher(),
         ),
         if (services != null) Dependency<GameServices>((_) => services),
       ],
@@ -238,6 +273,194 @@ void main() {
       final recentlyViewed = await RecentlyViewedService.instance();
       expect(recentlyViewed.games.map((g) => g.id), [42]);
       expect(recentlyViewed.games.first.name, 'Wingspan');
+    });
+  });
+
+  group('GameDetailPage expansions', () {
+    Game game(
+      int id,
+      String name, {
+      bool expansion = false,
+      List<int> expands = const [],
+    }) => Game(
+      id: id,
+      name: name,
+      maxPlayers: 4,
+      minPlayers: 2,
+      maxPlaytime: 30,
+      imageUrl: '',
+      averageRating: 7,
+      averageWeight: 2,
+      isExpansion: expansion,
+      expands: expands,
+    );
+
+    final wonders = game(68448, '7 Wonders');
+    final leaders = game(
+      92539,
+      '7 Wonders: Leaders',
+      expansion: true,
+      expands: [68448],
+    );
+    final cities = game(
+      111661,
+      '7 Wonders: Cities',
+      expansion: true,
+      expands: [68448, 92539],
+    );
+    final armada = game(
+      247315,
+      '7 Wonders: Armada',
+      expansion: true,
+      expands: [68448],
+    );
+
+    Future<void> pumpPage(
+      WidgetTester tester, {
+      required int gameId,
+      required _FakeExpansionsFetcher expansions,
+    }) async {
+      await mockNetworkImagesFor(() async {
+        await tester.pumpWidget(
+          _buildTestApp(
+            model,
+            fetcher: _ByIdGameDetailFetcher({
+              for (final g in [wonders, leaders, cities, armada]) g.id: g,
+            }),
+            expansions: expansions,
+            services: _FakeGameServices(favs, ignored, playLog),
+            gameId: gameId,
+          ),
+        );
+        await tester.pump();
+        await tester.pump();
+        await tester.pump();
+      });
+    }
+
+    testWidgets('a base game lists its expansions, owned first with a tick', (
+      tester,
+    ) async {
+      model.setPlaysForTest(
+        playsData: const {},
+        collectionGameIds: const {68448},
+        ownedExpansionIds: const {111661},
+      );
+      final expansions = _FakeExpansionsFetcher({
+        68448: [armada, cities, leaders],
+      });
+
+      await pumpPage(tester, gameId: 68448, expansions: expansions);
+
+      expect(expansions.requested, [68448]);
+      expect(find.text('Expansions'), findsOneWidget);
+      expect(find.text('3 in all · you own 1'), findsOneWidget);
+      // Names drop the base game's prefix.
+      final labels = tester
+          .widgetList<GameExpansionCard>(find.byType(GameExpansionCard))
+          .map((c) => c.label)
+          .toList();
+      expect(labels, ['Cities', 'Armada', 'Leaders']);
+      final owned = tester
+          .widgetList<GameExpansionCard>(find.byType(GameExpansionCard))
+          .where((c) => c.owned)
+          .map((c) => c.expansion.id);
+      expect(owned, [111661]);
+    });
+
+    testWidgets('no ticks without a primary player', (tester) async {
+      await pumpPage(
+        tester,
+        gameId: 68448,
+        expansions: _FakeExpansionsFetcher({
+          68448: [armada, cities],
+        }),
+      );
+
+      expect(find.text('2 in all'), findsOneWidget);
+      expect(
+        tester
+            .widgetList<GameExpansionCard>(find.byType(GameExpansionCard))
+            .where((c) => c.owned),
+        isEmpty,
+      );
+    });
+
+    testWidgets('a base game without expansions shows no section', (
+      tester,
+    ) async {
+      await pumpPage(
+        tester,
+        gameId: 68448,
+        expansions: _FakeExpansionsFetcher(),
+      );
+
+      expect(find.byKey(const ValueKey('game-expansions')), findsNothing);
+    });
+
+    testWidgets('an expansion links to every game it expands', (tester) async {
+      await pumpPage(
+        tester,
+        gameId: 111661,
+        expansions: _FakeExpansionsFetcher({
+          68448: [armada, cities, leaders],
+        }),
+      );
+
+      expect(find.text('Expands'), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('expansion-parent-68448')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const ValueKey('expansion-parent-92539')),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets("an expansion lists its base game's family, itself outlined", (
+      tester,
+    ) async {
+      final expansions = _FakeExpansionsFetcher({
+        68448: [armada, cities, leaders],
+      });
+
+      await pumpPage(tester, gameId: 111661, expansions: expansions);
+
+      // Leaders is also a parent, but the family comes from the base game.
+      expect(expansions.requested, [68448]);
+      expect(find.text('Expansions for 7 Wonders'), findsOneWidget);
+      final current = tester
+          .widgetList<GameExpansionCard>(find.byType(GameExpansionCard))
+          .where((c) => c.current)
+          .map((c) => c.expansion.id);
+      expect(current, [111661]);
+    });
+
+    testWidgets('more than twelve expansions sit behind +N more', (
+      tester,
+    ) async {
+      final many = [
+        for (var i = 0; i < 15; i++)
+          game(1000 + i, '7 Wonders: Pack $i', expansion: true),
+      ];
+      await pumpPage(
+        tester,
+        gameId: 68448,
+        expansions: _FakeExpansionsFetcher({68448: many}),
+      );
+
+      expect(find.byType(GameExpansionCard), findsNWidgets(12));
+      expect(find.text('+3 more'), findsOneWidget);
+
+      await tester.ensureVisible(
+        find.byKey(const ValueKey('game-expansions-more')),
+      );
+      await tester.tap(find.byKey(const ValueKey('game-expansions-more')));
+      await mockNetworkImagesFor(() => tester.pump());
+
+      expect(find.byType(GameExpansionCard), findsNWidgets(15));
+      expect(find.text('Show fewer'), findsOneWidget);
     });
   });
 }

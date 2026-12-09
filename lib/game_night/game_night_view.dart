@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
+import 'package:how_many_mobile_meeple/components/game_expansion_card.dart';
 import 'package:how_many_mobile_meeple/components/platform_independent_image.dart';
 import 'package:how_many_mobile_meeple/favourites/favourites_service.dart';
 import 'package:how_many_mobile_meeple/favourites/ignored_games_service.dart';
@@ -369,8 +370,7 @@ class _GameNightViewState extends State<GameNightView> {
 
   void _openGameDetail(BuildContext context, Game game) {
     _holdLineupForReturn();
-    final name = game.name.replaceAll(' ', '+');
-    context.push('${r.Router.gameDetailRoute}/$name/${game.id}');
+    context.push(r.Router.gameDetailPath(game));
   }
 
   /// Freeze the current lineup before leaving for a game's detail, so returning
@@ -722,7 +722,15 @@ class _GameNightViewState extends State<GameNightView> {
               runSpacing: 8,
               children: [
                 for (final expansion in shown)
-                  _buildExpansionTile(context, expansion),
+                  GameExpansionCard(
+                    key: ValueKey('game-night-expansion-${expansion.id}'),
+                    expansion: expansion,
+                    label: shortExpansionName(
+                      expansion.name,
+                      _lineup.main?.name,
+                    ),
+                    onTap: () => _openGameDetail(context, expansion),
+                  ),
               ],
             ),
             if (hidden > 0)
@@ -738,73 +746,6 @@ class _GameNightViewState extends State<GameNightView> {
                 ),
               ),
           ],
-        ),
-      ),
-    );
-  }
-
-  static const double _expansionTileWidth = 104;
-
-  /// The expansion's name without the main's name in front, which every tile
-  /// would repeat: "Cthulhu Wars: Azathoth" reads "Azathoth" under Cthulhu Wars.
-  String _expansionLabel(Game expansion) {
-    final main = _lineup.main?.name;
-    if (main == null) return expansion.name;
-    final match = RegExp('^${RegExp.escape(main)}\\s*[:\\-–—]\\s*')
-        .firstMatch(expansion.name);
-    if (match == null || match.end >= expansion.name.length) {
-      return expansion.name;
-    }
-    return expansion.name.substring(match.end);
-  }
-
-  /// A compact expansion card: thumbnail over a two-line name. Opens detail.
-  Widget _buildExpansionTile(BuildContext context, Game expansion) {
-    final scheme = Theme.of(context).colorScheme;
-    final url = (expansion.thumbnail?.isNotEmpty ?? false)
-        ? expansion.thumbnail!
-        : expansion.imageUrl;
-    return SizedBox(
-      width: _expansionTileWidth,
-      child: Material(
-        color: scheme.surface,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(8),
-          side: BorderSide(color: scheme.outlineVariant),
-        ),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          key: ValueKey('game-night-expansion-${expansion.id}'),
-          onTap: () => _openGameDetail(context, expansion),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              SizedBox(
-                height: 64,
-                child: url.isEmpty
-                    ? Container(
-                        color: scheme.surfaceContainerHighest,
-                        child: Icon(
-                          Icons.extension,
-                          color: scheme.onSurfaceVariant,
-                        ),
-                      )
-                    : PlatformIndependentImage(
-                        imageUrl: url,
-                        fit: BoxFit.cover,
-                      ),
-              ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(6, 4, 6, 6),
-                child: Text(
-                  _expansionLabel(expansion),
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: Theme.of(context).textTheme.bodySmall,
-                ),
-              ),
-            ],
-          ),
         ),
       ),
     );

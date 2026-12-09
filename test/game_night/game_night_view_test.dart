@@ -97,6 +97,14 @@ GoRouter _routedGameNight(
         ),
       ),
     ),
+    GoRoute(
+      path: '/expansion/:name/:id',
+      builder: (_, state) => Scaffold(
+        body: Text(
+          'expansion ${state.pathParameters['name']}/${state.pathParameters['id']}',
+        ),
+      ),
+    ),
   ],
 );
 
@@ -744,7 +752,7 @@ void main() {
       expect(find.byKey(const ValueKey('game-night-expansions')), findsNothing);
     });
 
-    testWidgets('tapping a tile opens its detail', (tester) async {
+    testWidgets('tapping a tile opens its expansion page', (tester) async {
       await tester.pumpWidget(
         MaterialApp.router(
           routerConfig: _routedGameNight(
@@ -761,7 +769,7 @@ void main() {
       await tester.tap(tile(20));
       await tester.pumpAndSettle();
 
-      expect(find.text('detail Epic+Tide/20'), findsOneWidget);
+      expect(find.text('expansion Epic+Tide/20'), findsOneWidget);
     });
   });
 }

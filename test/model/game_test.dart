@@ -74,4 +74,32 @@ void main() {
       );
     });
   });
+
+  group('Game.fromJson expansion fields', () {
+    test('reads the expansion flag and the base games it expands', () {
+      final game = Game.fromJson({
+        ..._gameJson(),
+        'expansion': true,
+        'expands': [68448, 92539],
+      });
+      expect(game.isExpansion, isTrue);
+      expect(game.expands, [68448, 92539]);
+    });
+
+    test('defaults to a base game expanding nothing when absent', () {
+      final game = Game.fromJson(_gameJson());
+      expect(game.isExpansion, isFalse);
+      expect(game.expands, isEmpty);
+    });
+
+    test('ignores malformed expands entries', () {
+      final game = Game.fromJson({
+        ..._gameJson(),
+        'expansion': 'yes',
+        'expands': [1, 'two', null, 3],
+      });
+      expect(game.isExpansion, isFalse);
+      expect(game.expands, [1, 3]);
+    });
+  });
 }

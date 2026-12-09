@@ -53,21 +53,30 @@ AppModel _modelWithDuration(int minutes) {
   return model;
 }
 
-Widget _wrap(AppModel model, {List<Game>? pool, GameSources? sources}) =>
-    MaterialApp(
-      home: Scaffold(
-        body: GameNightView(
-          model: model,
-          pool: pool ?? _pool(),
-          sources: sources ?? const GameSources.empty(),
-          planner: GameNightPlanner(pick: (_) => 0),
-        ),
-      ),
-    );
+Widget _wrap(
+  AppModel model, {
+  List<Game>? pool,
+  List<Game> expansions = const [],
+  GameSources? sources,
+}) => MaterialApp(
+  home: Scaffold(
+    body: GameNightView(
+      model: model,
+      pool: pool ?? _pool(),
+      expansions: expansions,
+      sources: sources ?? const GameSources.empty(),
+      planner: GameNightPlanner(pick: (_) => 0),
+    ),
+  ),
+);
 
 /// Routed harness so a tap on a slot can navigate to the game-detail route,
 /// which the bare [_wrap] (Navigator 1.0) cannot resolve.
-GoRouter _routedGameNight(AppModel model, {List<Game>? pool}) => GoRouter(
+GoRouter _routedGameNight(
+  AppModel model, {
+  List<Game>? pool,
+  List<Game> expansions = const [],
+}) => GoRouter(
   routes: [
     GoRoute(
       path: '/',
@@ -75,6 +84,7 @@ GoRouter _routedGameNight(AppModel model, {List<Game>? pool}) => GoRouter(
         body: GameNightView(
           model: model,
           pool: pool ?? _pool(),
+          expansions: expansions,
           planner: GameNightPlanner(pick: (_) => 0),
         ),
       ),
@@ -597,4 +607,82 @@ void main() {
       expect(find.text('Closer'), findsNothing);
     },
   );
+
+  group('expansion suggestion', () {
+    Game expansion(int id, String name, List<int> expands) => Game(
+      id: id,
+      name: name,
+      maxPlayers: 4,
+      minPlayers: 2,
+      maxPlaytime: 30,
+      imageUrl: '',
+      averageRating: 7,
+      averageWeight: 2.5,
+      isExpansion: true,
+      expands: expands,
+    );
+
+    testWidgets('suggests an owned expansion for the main', (tester) async {
+      // Epic (id 2) is the main in the default pool.
+      await tester.pumpWidget(
+        _wrap(
+          AppModel(),
+          expansions: [
+            expansion(20, 'Epic: Rising Tide', [2]),
+          ],
+        ),
+      );
+
+      expect(
+        find.byKey(const ValueKey('game-night-expansion')),
+        findsOneWidget,
+      );
+      expect(find.text('Expansion · Add to the main'), findsOneWidget);
+      expect(find.text('Epic: Rising Tide'), findsOneWidget);
+    });
+
+    testWidgets('no suggestion when no expansion fits the main', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        _wrap(
+          AppModel(),
+          expansions: [
+            expansion(20, 'Quick: More', [1]),
+          ],
+        ),
+      );
+
+      expect(find.byKey(const ValueKey('game-night-expansion')), findsNothing);
+      expect(find.text('Quick: More'), findsNothing);
+    });
+
+    testWidgets('no suggestion without expansions', (tester) async {
+      await tester.pumpWidget(_wrap(AppModel()));
+
+      expect(find.byKey(const ValueKey('game-night-expansion')), findsNothing);
+    });
+
+    testWidgets('tapping the suggestion opens its detail', (tester) async {
+      await tester.pumpWidget(
+        MaterialApp.router(
+          routerConfig: _routedGameNight(
+            AppModel(),
+            expansions: [
+              expansion(20, 'Epic Tide', [2]),
+            ],
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.ensureVisible(
+        find.byKey(const ValueKey('game-night-open-expansion')),
+      );
+      await tester.tap(find.byKey(const ValueKey('game-night-open-expansion')));
+      await tester.pumpAndSettle();
+
+      expect(find.text('detail Epic+Tide/20'), findsOneWidget);
+    });
+  });
 }

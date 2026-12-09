@@ -15,10 +15,14 @@ import 'package:share_plus/share_plus.dart';
 
 /// Recommends an evening's lineup - filler, main and backup - from a pool
 /// within a time budget. Any slot can be pinned and the rest regenerated.
-/// Expansion slot deferred until the backend exposes expansions (issue #119).
+/// When a source owns an expansion for the main game, one is suggested too.
 class GameNightView extends StatefulWidget {
   final AppModel model;
   final List<Game> pool;
+
+  /// Expansions the sources own, each listing the base games it expands. Kept
+  /// out of [pool] so they never fill a slot; one is suggested for the main.
+  final List<Game> expansions;
 
   /// Which source each pool game came from, so a slot can show its provenance.
   final GameSources sources;
@@ -28,6 +32,7 @@ class GameNightView extends StatefulWidget {
     super.key,
     required this.model,
     required this.pool,
+    this.expansions = const [],
     this.sources = const GameSources.empty(),
     GameNightPlanner? planner,
   }) : planner = planner ?? GameNightPlanner();
@@ -50,6 +55,9 @@ class _GameNightViewState extends State<GameNightView> {
   final Map<GameNightSlot, Game> _pinned = {};
   final Map<GameNightSlot, String> _slotMechanics = {};
   GameNightLineup _lineup = const GameNightLineup();
+
+  /// An owned expansion for the main game, re-picked whenever the lineup is.
+  Game? _expansion;
   _PlayFilter _playFilter = _PlayFilter.all;
 
   /// The source shown on each filled slot's chip.
@@ -238,6 +246,10 @@ class _GameNightViewState extends State<GameNightView> {
         playCounts: _playCounts,
         lockedEmpty: lockedEmpty,
       );
+      _expansion = widget.planner.pickExpansion(
+        _lineup.main,
+        widget.expansions,
+      );
       _syncSlotSources();
     });
   }
@@ -418,6 +430,7 @@ class _GameNightViewState extends State<GameNightView> {
           if (_lineup.filler != null && _lineup.main != null)
             _buildChangeover(context, GameNightSlot.main, _lineup.main!),
           _buildSlot(context, GameNightSlot.main, 'Main', 'The centrepiece', 1),
+          if (_expansion != null) _buildExpansion(context, _expansion!),
           _buildSlot(
             context,
             GameNightSlot.backup,
@@ -654,6 +667,66 @@ class _GameNightViewState extends State<GameNightView> {
                       onPressed: () => _togglePin(slot),
                     ),
           ],
+        ),
+      ),
+    );
+  }
+
+  /// The suggested expansion for the main game, styled as a lighter card under
+  /// it. Opens the expansion's detail; it follows the main, so it has no pin.
+  Widget _buildExpansion(BuildContext context, Game expansion) {
+    final scheme = Theme.of(context).colorScheme;
+    return Card(
+      key: const ValueKey('game-night-expansion'),
+      color: scheme.surfaceContainerLow,
+      margin: const EdgeInsets.only(left: 24, bottom: 12),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(12),
+        side: BorderSide(color: scheme.outlineVariant),
+      ),
+      child: InkWell(
+        key: const ValueKey('game-night-open-expansion'),
+        borderRadius: BorderRadius.circular(12),
+        onTap: () => _openGameDetail(context, expansion),
+        child: Padding(
+          padding: const EdgeInsets.all(12),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              _buildThumbnail(context, expansion),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Icon(
+                          Icons.extension,
+                          size: 16,
+                          color: scheme.onSurfaceVariant,
+                        ),
+                        const SizedBox(width: 4),
+                        Text(
+                          'Expansion · Add to the main',
+                          style: Theme.of(context).textTheme.titleSmall
+                              ?.copyWith(
+                                color: scheme.onSurface,
+                                fontWeight: FontWeight.w700,
+                              ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      expansion.name,
+                      style: Theme.of(context).textTheme.titleMedium,
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );

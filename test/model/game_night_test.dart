@@ -4,6 +4,7 @@ library;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:how_many_mobile_meeple/model/game.dart';
 import 'package:how_many_mobile_meeple/model/game_night.dart';
+import 'package:how_many_mobile_meeple/model/game_sources.dart';
 import 'package:how_many_mobile_meeple/model/item.dart';
 
 Game _game(
@@ -12,6 +13,8 @@ Game _game(
   double weight = 2.5,
   String? name,
   List<String> mechanics = const [],
+  bool isExpansion = false,
+  List<int> expands = const [],
 }) => Game(
   id: id,
   name: name ?? 'Game $id',
@@ -22,7 +25,12 @@ Game _game(
   averageRating: 7,
   averageWeight: weight,
   mechanics: mechanics,
+  isExpansion: isExpansion,
+  expands: expands,
 );
+
+Game _expansion(int id, List<int> expands) =>
+    _game(id, 30, name: 'Expansion $id', isExpansion: true, expands: expands);
 
 // Always pick the first candidate so slot selection is deterministic.
 GameNightPlanner _planner() => GameNightPlanner(pick: (_) => 0);
@@ -467,6 +475,85 @@ void main() {
       expect(GameNightPermalink.decodeSources(token), {
         GameNightSlot.filler: Item('alice', itemType: ItemType.collection),
       });
+    });
+  });
+
+  group('GameNightPlanner.pickExpansion', () {
+    test('suggests an expansion that expands the main', () {
+      final main = _game(10, 120);
+      final picked = _planner().pickExpansion(main, [
+        _expansion(20, [99]),
+        _expansion(21, [10]),
+      ]);
+      expect(picked?.id, 21);
+    });
+
+    test('draws among every expansion for the main', () {
+      final main = _game(10, 120);
+      final expansions = [
+        _expansion(20, [10]),
+        _expansion(21, [10]),
+        _expansion(22, [10]),
+      ];
+      final picked = GameNightPlanner(pick: (count) => count - 1)
+          .pickExpansion(main, expansions);
+      expect(picked?.id, 22);
+    });
+
+    test('an expansion for several base games fits each of them', () {
+      final picked = _planner().pickExpansion(_game(10, 120), [
+        _expansion(20, [5, 10]),
+      ]);
+      expect(picked?.id, 20);
+    });
+
+    test('none when no expansion fits the main', () {
+      expect(
+        _planner().pickExpansion(_game(10, 120), [
+          _expansion(20, [99]),
+        ]),
+        isNull,
+      );
+      expect(_planner().pickExpansion(_game(10, 120), const []), isNull);
+    });
+
+    test('none without a main', () {
+      expect(
+        _planner().pickExpansion(null, [
+          _expansion(20, [10]),
+        ]),
+        isNull,
+      );
+    });
+  });
+
+  group('splitOwnedExpansions', () {
+    final collection = Item('alice', itemType: ItemType.collection);
+    final hot = Item('hot', itemType: ItemType.hotList);
+
+    test('keeps base games in the pool and owned expansions apart', () {
+      final base = _game(10, 120);
+      final owned = _expansion(20, [10]);
+      final split = splitOwnedExpansions(
+        [base, owned],
+        GameSources.fromSources([
+          (item: collection, games: [base, owned]),
+        ]),
+      );
+      expect(split.pool.map((g) => g.id), [10]);
+      expect(split.expansions.map((g) => g.id), [20]);
+    });
+
+    test('drops expansions only a hotlist carries', () {
+      final trending = _expansion(30, [10]);
+      final split = splitOwnedExpansions(
+        [trending],
+        GameSources.fromSources([
+          (item: hot, games: [trending]),
+        ]),
+      );
+      expect(split.pool, isEmpty);
+      expect(split.expansions, isEmpty);
     });
   });
 }

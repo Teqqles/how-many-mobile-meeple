@@ -487,12 +487,21 @@ class AppModel extends ChangeNotifier {
   /// complete - a shared lineup can then pin any game it names, even one the
   /// count would otherwise drop. Mechanics ride along in the payload so a slot
   /// can filter on mechanic locally, and owned expansion counts so a slot can
-  /// credit the collection whose owner has the most expansions.
+  /// credit the collection whose owner has the most expansions. Expansions are
+  /// fetched too, with the base games they expand, so the view can split them
+  /// out of the pool and suggest one the owner has for the main game.
   GameRequest buildGameNightRequest() {
-    return GameRequest.from(
-      Settings.defaultSettings(),
-      _items,
-    ).withWhitelistField('mechanics').withWhitelistField('owned_expansions');
+    final settings = Settings.defaultSettings();
+    settings.updateSetting(
+      settings.setting(Settings.filterIncludesExpansions.name).clone()
+        ..value = true
+        ..enabled = true,
+    );
+    return GameRequest.from(settings, _items)
+        .withWhitelistField('mechanics')
+        .withWhitelistField('owned_expansions')
+        .withWhitelistField('expansion')
+        .withWhitelistField('expands');
   }
 
   /// Settings tuned for a shareable Game Night link: the chosen [lineup] encoded

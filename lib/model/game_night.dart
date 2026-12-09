@@ -6,7 +6,7 @@ import 'package:how_many_mobile_meeple/model/item.dart';
 
 /// The slots that make up an evening's lineup. The outro is a wind-down game
 /// played after the main on a long night. The expansion suggestion is not a
-/// slot: it follows the main (see [GameNightPlanner.pickExpansion]).
+/// slot: it follows the main (see [GameNightPlanner.pickExpansions]).
 enum GameNightSlot { filler, main, backup, outro }
 
 /// Splits fetched games into the base-game pool the slots draw from and the
@@ -163,6 +163,9 @@ class GameNightPlanner {
   static const int lightOverheadMinutes = 5;
   static const int mediumOverheadMinutes = 10;
   static const int heavyOverheadMinutes = 15;
+
+  /// How many owned expansions to suggest for the main at once.
+  static const int maxSuggestedExpansions = 3;
 
   final int Function(int count) _pick;
 
@@ -370,17 +373,22 @@ class GameNightPlanner {
     ]..sort((a, b) => a.maxPlaytime.compareTo(b.maxPlaytime))).first;
   }
 
-  /// An owned expansion for [main], chosen from [expansions] by the games each
-  /// one expands. Null when there is no main or none of them fits it. Not
-  /// weighted by favourites: an expansion is an add-on to the main, not a pick
-  /// of its own.
-  Game? pickExpansion(Game? main, List<Game> expansions) {
-    if (main == null) return null;
-    final fitting = expansions
+  /// The owned expansions for [main], from [expansions] by the games each one
+  /// expands. Up to [maxSuggestedExpansions] are drawn at random to the front
+  /// as tonight's suggestion (many stack, e.g. Cthulhu Wars factions); the
+  /// rest follow in their original order. Empty when there is no main or none
+  /// fits it. Not weighted by favourites: they are add-ons to the main, not
+  /// picks of their own.
+  List<Game> pickExpansions(Game? main, List<Game> expansions) {
+    if (main == null) return const [];
+    final remaining = expansions
         .where((e) => e.id != main.id && e.expands.contains(main.id))
         .toList();
-    if (fitting.isEmpty) return null;
-    return fitting[_pick(fitting.length)];
+    final drawn = <Game>[];
+    while (drawn.length < maxSuggestedExpansions && remaining.isNotEmpty) {
+      drawn.add(remaining.removeAt(_pick(remaining.length)));
+    }
+    return [...drawn, ...remaining];
   }
 
   Game? _choose(List<Game> candidates) {

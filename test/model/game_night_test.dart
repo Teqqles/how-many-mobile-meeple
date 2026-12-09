@@ -478,51 +478,63 @@ void main() {
     });
   });
 
-  group('GameNightPlanner.pickExpansion', () {
-    test('suggests an expansion that expands the main', () {
-      final main = _game(10, 120);
-      final picked = _planner().pickExpansion(main, [
+  group('GameNightPlanner.pickExpansions', () {
+    List<int> ids(List<Game> games) => games.map((g) => g.id).toList();
+
+    test('keeps only expansions for the main', () {
+      final picked = _planner().pickExpansions(_game(10, 120), [
         _expansion(20, [99]),
         _expansion(21, [10]),
       ]);
-      expect(picked?.id, 21);
-    });
-
-    test('draws among every expansion for the main', () {
-      final main = _game(10, 120);
-      final expansions = [
-        _expansion(20, [10]),
-        _expansion(21, [10]),
-        _expansion(22, [10]),
-      ];
-      final picked = GameNightPlanner(pick: (count) => count - 1)
-          .pickExpansion(main, expansions);
-      expect(picked?.id, 22);
+      expect(ids(picked), [21]);
     });
 
     test('an expansion for several base games fits each of them', () {
-      final picked = _planner().pickExpansion(_game(10, 120), [
+      final picked = _planner().pickExpansions(_game(10, 120), [
         _expansion(20, [5, 10]),
       ]);
-      expect(picked?.id, 20);
+      expect(ids(picked), [20]);
+    });
+
+    test('draws up to three to the front, the rest keep their order', () {
+      final main = _game(10, 120);
+      final expansions = [
+        for (var id = 20; id < 26; id++) _expansion(id, [10]),
+      ];
+
+      // Always draw the last remaining: 25, 24, 23, then 20..22 in order.
+      final picked = GameNightPlanner(pick: (count) => count - 1)
+          .pickExpansions(main, expansions);
+
+      expect(GameNightPlanner.maxSuggestedExpansions, 3);
+      expect(ids(picked), [25, 24, 23, 20, 21, 22]);
+    });
+
+    test('fewer than three are all drawn', () {
+      final picked = GameNightPlanner(pick: (count) => count - 1)
+          .pickExpansions(_game(10, 120), [
+            _expansion(20, [10]),
+            _expansion(21, [10]),
+          ]);
+      expect(ids(picked), [21, 20]);
     });
 
     test('none when no expansion fits the main', () {
       expect(
-        _planner().pickExpansion(_game(10, 120), [
+        _planner().pickExpansions(_game(10, 120), [
           _expansion(20, [99]),
         ]),
-        isNull,
+        isEmpty,
       );
-      expect(_planner().pickExpansion(_game(10, 120), const []), isNull);
+      expect(_planner().pickExpansions(_game(10, 120), const []), isEmpty);
     });
 
     test('none without a main', () {
       expect(
-        _planner().pickExpansion(null, [
+        _planner().pickExpansions(null, [
           _expansion(20, [10]),
         ]),
-        isNull,
+        isEmpty,
       );
     });
   });

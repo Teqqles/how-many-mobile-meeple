@@ -56,8 +56,13 @@ class _GameNightViewState extends State<GameNightView> {
   final Map<GameNightSlot, String> _slotMechanics = {};
   GameNightLineup _lineup = const GameNightLineup();
 
-  /// An owned expansion for the main game, re-picked whenever the lineup is.
-  Game? _expansion;
+  /// Owned expansions for the main game, tonight's suggestion first (see
+  /// [GameNightPlanner.pickExpansions]). Re-drawn whenever the lineup is.
+  List<Game> _expansions = const [];
+
+  /// Whether the expansions beyond the suggestion are shown. Collapses again
+  /// on every re-plan, as the suggestion changes.
+  bool _showAllExpansions = false;
   _PlayFilter _playFilter = _PlayFilter.all;
 
   /// The source shown on each filled slot's chip.
@@ -246,10 +251,11 @@ class _GameNightViewState extends State<GameNightView> {
         playCounts: _playCounts,
         lockedEmpty: lockedEmpty,
       );
-      _expansion = widget.planner.pickExpansion(
+      _expansions = widget.planner.pickExpansions(
         _lineup.main,
         widget.expansions,
       );
+      _showAllExpansions = false;
       _syncSlotSources();
     });
   }
@@ -430,7 +436,7 @@ class _GameNightViewState extends State<GameNightView> {
           if (_lineup.filler != null && _lineup.main != null)
             _buildChangeover(context, GameNightSlot.main, _lineup.main!),
           _buildSlot(context, GameNightSlot.main, 'Main', 'The centrepiece', 1),
-          if (_expansion != null) _buildExpansion(context, _expansion!),
+          if (_expansions.isNotEmpty) _buildExpansions(context),
           _buildSlot(
             context,
             GameNightSlot.backup,
@@ -672,57 +678,129 @@ class _GameNightViewState extends State<GameNightView> {
     );
   }
 
-  /// The suggested expansion for the main game, styled as a lighter card under
-  /// it. Opens the expansion's detail; it follows the main, so it has no pin.
-  Widget _buildExpansion(BuildContext context, Game expansion) {
+  /// The owned expansions for the main, under it as a lighter card: up to
+  /// [GameNightPlanner.maxSuggestedExpansions] as compact tiles, with the rest
+  /// behind a "+N more" toggle. They follow the main, so none has a pin.
+  Widget _buildExpansions(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    const suggested = GameNightPlanner.maxSuggestedExpansions;
+    final hidden = _expansions.length - suggested;
+    final shown = _showAllExpansions || hidden <= 0
+        ? _expansions
+        : _expansions.take(suggested).toList();
     return Card(
-      key: const ValueKey('game-night-expansion'),
+      key: const ValueKey('game-night-expansions'),
       color: scheme.surfaceContainerLow,
       margin: const EdgeInsets.only(left: 24, bottom: 12),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(12),
         side: BorderSide(color: scheme.outlineVariant),
       ),
-      child: InkWell(
-        key: const ValueKey('game-night-open-expansion'),
-        borderRadius: BorderRadius.circular(12),
-        onTap: () => _openGameDetail(context, expansion),
-        child: Padding(
-          padding: const EdgeInsets.all(12),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(Icons.extension, size: 16, color: scheme.onSurfaceVariant),
+                const SizedBox(width: 4),
+                Text(
+                  _expansions.length == 1
+                      ? 'Expansion · Add to the main'
+                      : 'Expansions · Add to the main',
+                  style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                    color: scheme.onSurface,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final expansion in shown)
+                  _buildExpansionTile(context, expansion),
+              ],
+            ),
+            if (hidden > 0)
+              Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton(
+                  key: const ValueKey('game-night-expansions-more'),
+                  onPressed: () =>
+                      setState(() => _showAllExpansions = !_showAllExpansions),
+                  child: Text(
+                    _showAllExpansions ? 'Show fewer' : '+$hidden more you own',
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  static const double _expansionTileWidth = 104;
+
+  /// The expansion's name without the main's name in front, which every tile
+  /// would repeat: "Cthulhu Wars: Azathoth" reads "Azathoth" under Cthulhu Wars.
+  String _expansionLabel(Game expansion) {
+    final main = _lineup.main?.name;
+    if (main == null) return expansion.name;
+    final match = RegExp('^${RegExp.escape(main)}\\s*[:\\-–—]\\s*')
+        .firstMatch(expansion.name);
+    if (match == null || match.end >= expansion.name.length) {
+      return expansion.name;
+    }
+    return expansion.name.substring(match.end);
+  }
+
+  /// A compact expansion card: thumbnail over a two-line name. Opens detail.
+  Widget _buildExpansionTile(BuildContext context, Game expansion) {
+    final scheme = Theme.of(context).colorScheme;
+    final url = (expansion.thumbnail?.isNotEmpty ?? false)
+        ? expansion.thumbnail!
+        : expansion.imageUrl;
+    return SizedBox(
+      width: _expansionTileWidth,
+      child: Material(
+        color: scheme.surface,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(8),
+          side: BorderSide(color: scheme.outlineVariant),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          key: ValueKey('game-night-expansion-${expansion.id}'),
+          onTap: () => _openGameDetail(context, expansion),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              _buildThumbnail(context, expansion),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Icon(
+              SizedBox(
+                height: 64,
+                child: url.isEmpty
+                    ? Container(
+                        color: scheme.surfaceContainerHighest,
+                        child: Icon(
                           Icons.extension,
-                          size: 16,
                           color: scheme.onSurfaceVariant,
                         ),
-                        const SizedBox(width: 4),
-                        Text(
-                          'Expansion · Add to the main',
-                          style: Theme.of(context).textTheme.titleSmall
-                              ?.copyWith(
-                                color: scheme.onSurface,
-                                fontWeight: FontWeight.w700,
-                              ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      expansion.name,
-                      style: Theme.of(context).textTheme.titleMedium,
-                    ),
-                  ],
+                      )
+                    : PlatformIndependentImage(
+                        imageUrl: url,
+                        fit: BoxFit.cover,
+                      ),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(6, 4, 6, 6),
+                child: Text(
+                  _expansionLabel(expansion),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: Theme.of(context).textTheme.bodySmall,
                 ),
               ),
             ],

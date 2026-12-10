@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_spinkit/flutter_spinkit.dart';
 import 'package:how_many_mobile_meeple/game_night/game_night_view.dart';
 import 'package:how_many_mobile_meeple/guided_flow/step1_select_source.dart';
+import 'package:how_many_mobile_meeple/model/game.dart';
 import 'package:how_many_mobile_meeple/load_games.dart';
 import 'package:how_many_mobile_meeple/model/game_night.dart';
 import 'package:how_many_mobile_meeple/model/game_request.dart';
@@ -30,6 +31,8 @@ class GameNightContent extends StatefulWidget {
 class _GameNightContentState extends State<GameNightContent> {
   Future<({Games games, GameSources sources})>? _pool;
   GameRequest? _poolRequest;
+  ({Games games, GameSources sources})? _splitFrom;
+  ({List<Game> pool, List<Game> expansions})? _split;
 
   @override
   Widget build(BuildContext context) {
@@ -71,9 +74,11 @@ class _GameNightContentState extends State<GameNightContent> {
                   ),
                 );
               }
+              final split = _splitExpansions(snapshot.data!);
               return GameNightView(
                 model: widget.model,
-                pool: snapshot.data!.games.games,
+                pool: split.pool,
+                expansions: split.expansions,
                 sources: snapshot.data!.sources,
                 planner: widget.planner,
               );
@@ -82,6 +87,19 @@ class _GameNightContentState extends State<GameNightContent> {
         ),
       ],
     );
+  }
+
+  /// The fetch split into pool and owned expansions, memoised per fetch so the
+  /// view keeps getting the same pool list and only re-plans when the fetch
+  /// really changes.
+  ({List<Game> pool, List<Game> expansions}) _splitExpansions(
+    ({Games games, GameSources sources}) fetched,
+  ) {
+    if (!identical(fetched, _splitFrom)) {
+      _splitFrom = fetched;
+      _split = splitOwnedExpansions(fetched.games.games, fetched.sources);
+    }
+    return _split!;
   }
 
   Widget _buildSourcesPanel(BuildContext context) {

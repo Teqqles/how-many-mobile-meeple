@@ -1,13 +1,32 @@
 import 'dart:math';
 
 import 'package:how_many_mobile_meeple/model/game.dart';
+import 'package:how_many_mobile_meeple/model/game_sources.dart';
 import 'package:how_many_mobile_meeple/model/item.dart';
 
 /// The slots that make up an evening's lineup. The outro is a wind-down game
-/// played after the main on a long night; the optional expansion slot from the
-/// design is deferred until the backend exposes expansion relationships (see
-/// issue #119).
+/// played after the main on a long night. The expansion suggestion is not a
+/// slot: it follows the main (see [GameNightPlanner.pickExpansions]).
 enum GameNightSlot { filler, main, backup, outro }
+
+/// Splits fetched games into the base-game pool the slots draw from and the
+/// expansions a source owns, which only the expansion suggestion uses.
+/// Expansions only a hotlist carries are dropped, as nobody owns them.
+({List<Game> pool, List<Game> expansions}) splitOwnedExpansions(
+  List<Game> games,
+  GameSources sources,
+) {
+  final pool = <Game>[];
+  final expansions = <Game>[];
+  for (final game in games) {
+    if (!game.isExpansion) {
+      pool.add(game);
+    } else if (sources.sourceFor(game.id) != null) {
+      expansions.add(game);
+    }
+  }
+  return (pool: pool, expansions: expansions);
+}
 
 /// A recommended evening lineup. Any slot may be null when the collection
 /// cannot fill it within the time budget.
@@ -144,6 +163,9 @@ class GameNightPlanner {
   static const int lightOverheadMinutes = 5;
   static const int mediumOverheadMinutes = 10;
   static const int heavyOverheadMinutes = 15;
+
+  /// How many owned expansions to suggest for the main at once.
+  static const int maxSuggestedExpansions = 3;
 
   final int Function(int count) _pick;
 
@@ -349,6 +371,24 @@ class GameNightPlanner {
     return ([
       ...candidates,
     ]..sort((a, b) => a.maxPlaytime.compareTo(b.maxPlaytime))).first;
+  }
+
+  /// The owned expansions for [main], from [expansions] by the games each one
+  /// expands. Up to [maxSuggestedExpansions] are drawn at random to the front
+  /// as tonight's suggestion (many stack, e.g. Cthulhu Wars factions); the
+  /// rest follow in their original order. Empty when there is no main or none
+  /// fits it. Not weighted by favourites: they are add-ons to the main, not
+  /// picks of their own.
+  List<Game> pickExpansions(Game? main, List<Game> expansions) {
+    if (main == null) return const [];
+    final remaining = expansions
+        .where((e) => e.id != main.id && e.expands.contains(main.id))
+        .toList();
+    final drawn = <Game>[];
+    while (drawn.length < maxSuggestedExpansions && remaining.isNotEmpty) {
+      drawn.add(remaining.removeAt(_pick(remaining.length)));
+    }
+    return [...drawn, ...remaining];
   }
 
   Game? _choose(List<Game> candidates) {

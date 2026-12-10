@@ -55,6 +55,7 @@ class AppModel extends ChangeNotifier {
   Map<int, PlayData> _playsData = {};
   bool _playsLoaded = false;
   Set<int> _collectionGameIds = {};
+  Set<int> _ownedExpansionIds = {};
   Map<int, String> _collectionThumbnails = {};
   PlayLogService? _playLog;
   bool _disposed = false;
@@ -77,6 +78,7 @@ class AppModel extends ChangeNotifier {
     _playsLoaded = false;
     _playsData = {};
     _collectionGameIds = {};
+    _ownedExpansionIds = {};
     _collectionThumbnails = {};
     _persistPrimaryPlayer();
     notifyListeners();
@@ -93,14 +95,21 @@ class AppModel extends ChangeNotifier {
   /// alongside their plays. Empty until [loadPlays] has run.
   Set<int> get collectionGameIds => _collectionGameIds;
 
+  /// The ids of the expansions the primary player owns, loaded with their
+  /// collection but kept apart from [collectionGameIds] so collection stats
+  /// still count base games only. Empty until [loadPlays] has run.
+  Set<int> get ownedExpansionIds => _ownedExpansionIds;
+
   @visibleForTesting
   void setPlaysForTest({
     required Map<int, PlayData> playsData,
     required Set<int> collectionGameIds,
+    Set<int> ownedExpansionIds = const {},
     bool loaded = true,
   }) {
     _playsData = playsData;
     _collectionGameIds = collectionGameIds;
+    _ownedExpansionIds = ownedExpansionIds;
     _playsLoaded = loaded;
     notifyListeners();
   }
@@ -279,7 +288,14 @@ class AppModel extends ChangeNotifier {
       final playsResult = results[0] as PlaysResult;
       final collection = results[1] as List<dynamic>;
       _playsData = playsResult.plays;
-      _collectionGameIds = collection.map<int>((g) => g['id'] as int).toSet();
+      _collectionGameIds = {
+        for (final g in collection)
+          if (g['expansion'] != true) g['id'] as int,
+      };
+      _ownedExpansionIds = {
+        for (final g in collection)
+          if (g['expansion'] == true) g['id'] as int,
+      };
       _collectionThumbnails = {
         for (final g in collection)
           if (g['thumbnail'] != null) g['id'] as int: g['thumbnail'] as String,
@@ -321,11 +337,12 @@ class AppModel extends ChangeNotifier {
     final url = Uri.parse(
       '${AppCommon.boardGameGeekProxyUrl}/collection/${Uri.encodeComponent(username)}',
     );
+    // Expansions come too, flagged, so the primary player's owned expansions
+    // can be ticked on a game's expansion list.
     final headers = {
-      Settings.fieldsToReturnFromApi.header!: Settings
-          .fieldsToReturnFromApi
-          .value
-          .toString(),
+      Settings.fieldsToReturnFromApi.header!:
+          '${Settings.fieldsToReturnFromApi.value},expansion',
+      Settings.filterIncludesExpansions.header!: 'true',
     };
     final response = await HttpRetryClient.getWithRetry(url, headers: headers);
     if (response.statusCode == 200) {
@@ -487,12 +504,21 @@ class AppModel extends ChangeNotifier {
   /// complete - a shared lineup can then pin any game it names, even one the
   /// count would otherwise drop. Mechanics ride along in the payload so a slot
   /// can filter on mechanic locally, and owned expansion counts so a slot can
-  /// credit the collection whose owner has the most expansions.
+  /// credit the collection whose owner has the most expansions. Expansions are
+  /// fetched too, with the base games they expand, so the view can split them
+  /// out of the pool and suggest one the owner has for the main game.
   GameRequest buildGameNightRequest() {
-    return GameRequest.from(
-      Settings.defaultSettings(),
-      _items,
-    ).withWhitelistField('mechanics').withWhitelistField('owned_expansions');
+    final settings = Settings.defaultSettings();
+    settings.updateSetting(
+      settings.setting(Settings.filterIncludesExpansions.name).clone()
+        ..value = true
+        ..enabled = true,
+    );
+    return GameRequest.from(settings, _items)
+        .withWhitelistField('mechanics')
+        .withWhitelistField('owned_expansions')
+        .withWhitelistField('expansion')
+        .withWhitelistField('expands');
   }
 
   /// Settings tuned for a shareable Game Night link: the chosen [lineup] encoded

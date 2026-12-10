@@ -53,21 +53,30 @@ AppModel _modelWithDuration(int minutes) {
   return model;
 }
 
-Widget _wrap(AppModel model, {List<Game>? pool, GameSources? sources}) =>
-    MaterialApp(
-      home: Scaffold(
-        body: GameNightView(
-          model: model,
-          pool: pool ?? _pool(),
-          sources: sources ?? const GameSources.empty(),
-          planner: GameNightPlanner(pick: (_) => 0),
-        ),
-      ),
-    );
+Widget _wrap(
+  AppModel model, {
+  List<Game>? pool,
+  List<Game> expansions = const [],
+  GameSources? sources,
+}) => MaterialApp(
+  home: Scaffold(
+    body: GameNightView(
+      model: model,
+      pool: pool ?? _pool(),
+      expansions: expansions,
+      sources: sources ?? const GameSources.empty(),
+      planner: GameNightPlanner(pick: (_) => 0),
+    ),
+  ),
+);
 
 /// Routed harness so a tap on a slot can navigate to the game-detail route,
 /// which the bare [_wrap] (Navigator 1.0) cannot resolve.
-GoRouter _routedGameNight(AppModel model, {List<Game>? pool}) => GoRouter(
+GoRouter _routedGameNight(
+  AppModel model, {
+  List<Game>? pool,
+  List<Game> expansions = const [],
+}) => GoRouter(
   routes: [
     GoRoute(
       path: '/',
@@ -75,6 +84,7 @@ GoRouter _routedGameNight(AppModel model, {List<Game>? pool}) => GoRouter(
         body: GameNightView(
           model: model,
           pool: pool ?? _pool(),
+          expansions: expansions,
           planner: GameNightPlanner(pick: (_) => 0),
         ),
       ),
@@ -84,6 +94,14 @@ GoRouter _routedGameNight(AppModel model, {List<Game>? pool}) => GoRouter(
       builder: (_, state) => Scaffold(
         body: Text(
           'detail ${state.pathParameters['name']}/${state.pathParameters['id']}',
+        ),
+      ),
+    ),
+    GoRoute(
+      path: '/expansion/:name/:id',
+      builder: (_, state) => Scaffold(
+        body: Text(
+          'expansion ${state.pathParameters['name']}/${state.pathParameters['id']}',
         ),
       ),
     ),
@@ -597,4 +615,161 @@ void main() {
       expect(find.text('Closer'), findsNothing);
     },
   );
+
+  group('expansion suggestion', () {
+    Game expansion(int id, String name, List<int> expands) => Game(
+      id: id,
+      name: name,
+      maxPlayers: 4,
+      minPlayers: 2,
+      maxPlaytime: 30,
+      imageUrl: '',
+      averageRating: 7,
+      averageWeight: 2.5,
+      isExpansion: true,
+      expands: expands,
+    );
+
+    // Epic (id 2) is the main in the default pool.
+    List<Game> epicExpansions(int count) => [
+      for (var i = 0; i < count; i++)
+        expansion(20 + i, 'Epic: Faction $i', [2]),
+    ];
+
+    Finder tile(int id) => find.byKey(ValueKey('game-night-expansion-$id'));
+
+    testWidgets('suggests an owned expansion for the main', (tester) async {
+      await tester.pumpWidget(
+        _wrap(
+          AppModel(),
+          expansions: [
+            expansion(20, 'Epic: Rising Tide', [2]),
+          ],
+        ),
+      );
+
+      expect(
+        find.byKey(const ValueKey('game-night-expansions')),
+        findsOneWidget,
+      );
+      expect(find.text('Expansion · Add to the main'), findsOneWidget);
+      // The main's name is trimmed off the tile.
+      expect(find.text('Rising Tide'), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('game-night-expansions-more')),
+        findsNothing,
+      );
+    });
+
+    testWidgets('keeps a name that does not lead with the main', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        _wrap(
+          AppModel(),
+          expansions: [
+            expansion(20, 'Tides of Epic', [2]),
+          ],
+        ),
+      );
+
+      expect(find.text('Tides of Epic'), findsOneWidget);
+    });
+
+    testWidgets('shows up to three, the rest behind +N more', (tester) async {
+      await tester.pumpWidget(_wrap(AppModel(), expansions: epicExpansions(5)));
+
+      expect(find.text('Expansions · Add to the main'), findsOneWidget);
+      for (final id in [20, 21, 22]) {
+        expect(tile(id), findsOneWidget);
+      }
+      expect(tile(23), findsNothing);
+      expect(tile(24), findsNothing);
+      expect(find.text('+2 more you own'), findsOneWidget);
+
+      await tester.ensureVisible(
+        find.byKey(const ValueKey('game-night-expansions-more')),
+      );
+      await tester.tap(
+        find.byKey(const ValueKey('game-night-expansions-more')),
+      );
+      await tester.pump();
+
+      expect(tile(23), findsOneWidget);
+      expect(tile(24), findsOneWidget);
+      expect(find.text('Show fewer'), findsOneWidget);
+
+      await tester.tap(
+        find.byKey(const ValueKey('game-night-expansions-more')),
+      );
+      await tester.pump();
+
+      expect(tile(23), findsNothing);
+      expect(find.text('+2 more you own'), findsOneWidget);
+    });
+
+    testWidgets('regenerating collapses the full list again', (tester) async {
+      await tester.pumpWidget(_wrap(AppModel(), expansions: epicExpansions(4)));
+
+      await tester.ensureVisible(
+        find.byKey(const ValueKey('game-night-expansions-more')),
+      );
+      await tester.tap(
+        find.byKey(const ValueKey('game-night-expansions-more')),
+      );
+      await tester.pump();
+      expect(tile(23), findsOneWidget);
+
+      await tester.ensureVisible(
+        find.byKey(const ValueKey('game-night-regenerate')),
+      );
+      await tester.tap(find.byKey(const ValueKey('game-night-regenerate')));
+      await tester.pump();
+
+      expect(tile(23), findsNothing);
+      expect(find.text('+1 more you own'), findsOneWidget);
+    });
+
+    testWidgets('no suggestion when no expansion fits the main', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        _wrap(
+          AppModel(),
+          expansions: [
+            expansion(20, 'Quick: More', [1]),
+          ],
+        ),
+      );
+
+      expect(find.byKey(const ValueKey('game-night-expansions')), findsNothing);
+      expect(find.text('Quick: More'), findsNothing);
+    });
+
+    testWidgets('no suggestion without expansions', (tester) async {
+      await tester.pumpWidget(_wrap(AppModel()));
+
+      expect(find.byKey(const ValueKey('game-night-expansions')), findsNothing);
+    });
+
+    testWidgets('tapping a tile opens its expansion page', (tester) async {
+      await tester.pumpWidget(
+        MaterialApp.router(
+          routerConfig: _routedGameNight(
+            AppModel(),
+            expansions: [
+              expansion(20, 'Epic Tide', [2]),
+            ],
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.ensureVisible(tile(20));
+      await tester.tap(tile(20));
+      await tester.pumpAndSettle();
+
+      expect(find.text('expansion Epic+Tide/20'), findsOneWidget);
+    });
+  });
 }

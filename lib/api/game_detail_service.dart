@@ -44,10 +44,10 @@ class GameDetailService {
       final response = await client.get(
         url,
         headers: {
-          Settings.fieldsToReturnFromApi.header!: Settings
-              .fieldsToReturnFromApi
-              .value
-              .toString(),
+          // The expansion fields let the detail page tell an expansion from a
+          // base game and link it back to the games it expands.
+          Settings.fieldsToReturnFromApi.header!:
+              '${Settings.fieldsToReturnFromApi.value},expansion,expands',
         },
       );
 

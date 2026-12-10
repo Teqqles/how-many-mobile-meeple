@@ -95,6 +95,30 @@ void main() {
     expect(whitelist, contains('owned_expansions'));
   });
 
+  test('the game night request fetches expansions and what they expand', () {
+    final model = AppModel();
+
+    final headers = model.buildGameNightRequest().headers;
+    final whitelist = headers[Settings.fieldsToReturnFromApi.header]!.split(
+      ',',
+    );
+
+    // The view splits expansions out of the pool and suggests one for the main.
+    expect(headers[Settings.filterIncludesExpansions.header], 'true');
+    expect(whitelist, containsAll(['expansion', 'expands']));
+  });
+
+  test('the game night request leaves the live expansion setting alone', () {
+    final model = AppModel();
+
+    model.buildGameNightRequest();
+
+    expect(
+      model.settings.setting(Settings.filterIncludesExpansions.name).getBool(),
+      isFalse,
+    );
+  });
+
   test(
     'building the game night request does not mutate the model settings',
     () {

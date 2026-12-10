@@ -6,6 +6,8 @@ import 'package:how_many_mobile_meeple/api/http_retry_client.dart';
 import 'package:how_many_mobile_meeple/api/plays_service.dart';
 import 'package:how_many_mobile_meeple/model/item.dart';
 import 'package:how_many_mobile_meeple/model/model.dart';
+import 'package:how_many_mobile_meeple/model/settings.dart';
+import 'package:http/http.dart' as http;
 import 'package:how_many_mobile_meeple/play_log/play_log_entry.dart';
 import 'package:how_many_mobile_meeple/play_log/play_log_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -57,6 +59,43 @@ void main() {
       expect(model.getPlayCount(1), 5);
       expect(model.getPlayCount(2), 0);
     });
+
+    test(
+      'loadPlays keeps owned expansions apart from the collection',
+      () async {
+        http.BaseRequest? collectionRequest;
+        HttpRetryClient.setTestClient(
+          mockApiClient(
+            collection: [
+              {'id': 68448, 'name': '7 Wonders', 'expansion': false},
+              {'id': 111661, 'name': '7 Wonders: Cities', 'expansion': true},
+              {'id': 822, 'name': 'Carcassonne'},
+            ],
+            onRequest: (request) {
+              if (request.url.path.startsWith('/collection/')) {
+                collectionRequest = request;
+              }
+            },
+          ),
+        );
+
+        final model = AppModel();
+        await model.addItem(Item('testuser'));
+        await model.loadPlays();
+
+        expect(model.collectionGameIds, {68448, 822});
+        expect(model.ownedExpansionIds, {111661});
+        expect(
+          collectionRequest!.headers[Settings.filterIncludesExpansions.header],
+          'true',
+        );
+        expect(
+          collectionRequest!.headers[Settings.fieldsToReturnFromApi.header]!
+              .split(','),
+          contains('expansion'),
+        );
+      },
+    );
 
     test('getPlayCount returns correct count after loading', () async {
       HttpRetryClient.setTestClient(

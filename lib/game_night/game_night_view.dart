@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
+import 'package:how_many_mobile_meeple/components/game_expansion_card.dart';
 import 'package:how_many_mobile_meeple/components/platform_independent_image.dart';
 import 'package:how_many_mobile_meeple/favourites/favourites_service.dart';
 import 'package:how_many_mobile_meeple/favourites/ignored_games_service.dart';
@@ -15,10 +16,14 @@ import 'package:share_plus/share_plus.dart';
 
 /// Recommends an evening's lineup - filler, main and backup - from a pool
 /// within a time budget. Any slot can be pinned and the rest regenerated.
-/// Expansion slot deferred until the backend exposes expansions (issue #119).
+/// When a source owns an expansion for the main game, one is suggested too.
 class GameNightView extends StatefulWidget {
   final AppModel model;
   final List<Game> pool;
+
+  /// Expansions the sources own, each listing the base games it expands. Kept
+  /// out of [pool] so they never fill a slot; one is suggested for the main.
+  final List<Game> expansions;
 
   /// Which source each pool game came from, so a slot can show its provenance.
   final GameSources sources;
@@ -28,6 +33,7 @@ class GameNightView extends StatefulWidget {
     super.key,
     required this.model,
     required this.pool,
+    this.expansions = const [],
     this.sources = const GameSources.empty(),
     GameNightPlanner? planner,
   }) : planner = planner ?? GameNightPlanner();
@@ -50,6 +56,14 @@ class _GameNightViewState extends State<GameNightView> {
   final Map<GameNightSlot, Game> _pinned = {};
   final Map<GameNightSlot, String> _slotMechanics = {};
   GameNightLineup _lineup = const GameNightLineup();
+
+  /// Owned expansions for the main game, tonight's suggestion first (see
+  /// [GameNightPlanner.pickExpansions]). Re-drawn whenever the lineup is.
+  List<Game> _expansions = const [];
+
+  /// Whether the expansions beyond the suggestion are shown. Collapses again
+  /// on every re-plan, as the suggestion changes.
+  bool _showAllExpansions = false;
   _PlayFilter _playFilter = _PlayFilter.all;
 
   /// The source shown on each filled slot's chip.
@@ -238,6 +252,11 @@ class _GameNightViewState extends State<GameNightView> {
         playCounts: _playCounts,
         lockedEmpty: lockedEmpty,
       );
+      _expansions = widget.planner.pickExpansions(
+        _lineup.main,
+        widget.expansions,
+      );
+      _showAllExpansions = false;
       _syncSlotSources();
     });
   }
@@ -351,8 +370,7 @@ class _GameNightViewState extends State<GameNightView> {
 
   void _openGameDetail(BuildContext context, Game game) {
     _holdLineupForReturn();
-    final name = game.name.replaceAll(' ', '+');
-    context.push('${r.Router.gameDetailRoute}/$name/${game.id}');
+    context.push(r.Router.gameDetailPath(game));
   }
 
   /// Freeze the current lineup before leaving for a game's detail, so returning
@@ -418,6 +436,7 @@ class _GameNightViewState extends State<GameNightView> {
           if (_lineup.filler != null && _lineup.main != null)
             _buildChangeover(context, GameNightSlot.main, _lineup.main!),
           _buildSlot(context, GameNightSlot.main, 'Main', 'The centrepiece', 1),
+          if (_expansions.isNotEmpty) _buildExpansions(context),
           _buildSlot(
             context,
             GameNightSlot.backup,
@@ -653,6 +672,79 @@ class _GameNightViewState extends State<GameNightView> {
                       icon: const Icon(Icons.push_pin_outlined),
                       onPressed: () => _togglePin(slot),
                     ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// The owned expansions for the main, under it as a lighter card: up to
+  /// [GameNightPlanner.maxSuggestedExpansions] as compact tiles, with the rest
+  /// behind a "+N more" toggle. They follow the main, so none has a pin.
+  Widget _buildExpansions(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    const suggested = GameNightPlanner.maxSuggestedExpansions;
+    final hidden = _expansions.length - suggested;
+    final shown = _showAllExpansions || hidden <= 0
+        ? _expansions
+        : _expansions.take(suggested).toList();
+    return Card(
+      key: const ValueKey('game-night-expansions'),
+      color: scheme.surfaceContainerLow,
+      margin: const EdgeInsets.only(left: 24, bottom: 12),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(12),
+        side: BorderSide(color: scheme.outlineVariant),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(Icons.extension, size: 16, color: scheme.onSurfaceVariant),
+                const SizedBox(width: 4),
+                Text(
+                  _expansions.length == 1
+                      ? 'Expansion · Add to the main'
+                      : 'Expansions · Add to the main',
+                  style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                    color: scheme.onSurface,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final expansion in shown)
+                  GameExpansionCard(
+                    key: ValueKey('game-night-expansion-${expansion.id}'),
+                    expansion: expansion,
+                    label: shortExpansionName(
+                      expansion.name,
+                      _lineup.main?.name,
+                    ),
+                    onTap: () => _openGameDetail(context, expansion),
+                  ),
+              ],
+            ),
+            if (hidden > 0)
+              Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton(
+                  key: const ValueKey('game-night-expansions-more'),
+                  onPressed: () =>
+                      setState(() => _showAllExpansions = !_showAllExpansions),
+                  child: Text(
+                    _showAllExpansions ? 'Show fewer' : '+$hidden more you own',
+                  ),
+                ),
+              ),
           ],
         ),
       ),

@@ -59,8 +59,8 @@ class Game {
       maxPlaytime: json['maxplaytime'] ?? 0,
       imageUrl: json['image'] ?? '',
       thumbnail: json['thumbnail'],
-      averageRating: (json['stats']['average'] ?? 0).toDouble(),
-      averageWeight: (json['stats']['averageweight'] ?? 0).toDouble(),
+      averageRating: (json['stats']?['average'] ?? 0).toDouble(),
+      averageWeight: (json['stats']?['averageweight'] ?? 0).toDouble(),
       lastModified: _parseLastModified(json['lastmodified']),
       mechanics: _parseMechanics(json['mechanics']),
       ownedExpansions: switch (json['owned_expansions']) {

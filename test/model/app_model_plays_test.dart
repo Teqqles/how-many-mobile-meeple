@@ -1,9 +1,12 @@
 @Tags(['unit'])
 library;
 
+import 'dart:convert';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:how_many_mobile_meeple/api/http_retry_client.dart';
 import 'package:how_many_mobile_meeple/api/plays_service.dart';
+import 'package:how_many_mobile_meeple/model/games.dart';
 import 'package:how_many_mobile_meeple/model/item.dart';
 import 'package:how_many_mobile_meeple/model/model.dart';
 import 'package:how_many_mobile_meeple/model/settings.dart';
@@ -13,6 +16,7 @@ import 'package:how_many_mobile_meeple/play_log/play_log_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../helpers/mock_api_client.dart';
+import '../helpers/sync_mock_client.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -68,7 +72,18 @@ void main() {
           mockApiClient(
             collection: [
               {'id': 68448, 'name': '7 Wonders', 'expansion': false},
-              {'id': 111661, 'name': '7 Wonders: Cities', 'expansion': true},
+              {
+                'id': 111661,
+                'name': '7 Wonders: Cities',
+                'expansion': true,
+                'expands': [68448],
+              },
+              {
+                'id': 92539,
+                'name': '7 Wonders: Leaders',
+                'expansion': true,
+                'expands': [68448],
+              },
               {'id': 822, 'name': 'Carcassonne'},
             ],
             onRequest: (request) {
@@ -84,7 +99,12 @@ void main() {
         await model.loadPlays();
 
         expect(model.collectionGameIds, {68448, 822});
-        expect(model.ownedExpansionIds, {111661});
+        expect(model.ownedExpansionIds, {111661, 92539});
+        expect(model.ownedExpansionsFor(68448).map((e) => e.name), [
+          '7 Wonders: Cities',
+          '7 Wonders: Leaders',
+        ]);
+        expect(model.ownedExpansionsFor(822), isEmpty);
         expect(
           collectionRequest!.headers[Settings.filterIncludesExpansions.header],
           'true',
@@ -92,10 +112,105 @@ void main() {
         expect(
           collectionRequest!.headers[Settings.fieldsToReturnFromApi.header]!
               .split(','),
-          contains('expansion'),
+          containsAll(['expansion', 'expands']),
         );
       },
     );
+
+    group('expansion seats top-up', () {
+      Map<String, dynamic> json(
+        int id,
+        String name,
+        int min,
+        int max, {
+        bool expansion = false,
+        List<int> expands = const [],
+      }) => {
+        'id': id,
+        'name': name,
+        'minplayers': min,
+        'maxplayers': max,
+        'maxplaytime': 60,
+        'image': '',
+        'stats': {'average': 7.0, 'averageweight': 2.0},
+        'expansion': expansion,
+        'expands': expands,
+      };
+
+      /// A model for testuser with a 6-player filter and a fresh cache holding
+      /// only Party, serving Catan (2-4) and its owned 5-6 extension.
+      Future<AppModel> modelWithCachedParty() async {
+        HttpRetryClient.setTestClient(
+          SyncMockClient((request) {
+            if (request.url.path.startsWith('/plays/')) {
+              return http.Response(
+                '{"plays": [], "meta": {"complete": true}}',
+                200,
+              );
+            }
+            if (!request.url.path.startsWith('/collection/')) {
+              return http.Response('Not found', 404);
+            }
+            final ownCollection =
+                request.headers[Settings.filterIncludesExpansions.header] ==
+                'true';
+            return http.Response(
+              jsonEncode([
+                json(1, 'Party', 4, 8),
+                json(2, 'Catan', 2, 4),
+                if (ownCollection)
+                  json(20, 'Catan: 5-6', 5, 6, expansion: true, expands: [2]),
+              ]),
+              200,
+            );
+          }),
+        );
+        final model = AppModel();
+        await model.addItem(Item('testuser'));
+        model.settings.updateSetting(
+          model.settings.setting(Settings.filterNumberOfPlayers.name).clone()
+            ..value = 6
+            ..enabled = true,
+        );
+        model.replaceCache(
+          Games.fromJson([json(1, 'Party', 4, 8)]),
+          model.buildRequest(),
+        );
+        return model;
+      }
+
+      test('adds games owned expansions seat to the cached pool', () async {
+        final model = await modelWithCachedParty();
+        final cache = model.bggCache;
+
+        await model.loadPlays();
+        await pumpEventQueue();
+
+        expect(identical(model.bggCache, cache), isTrue);
+        expect(
+          model.bggCache.games.games.map((g) => g.name),
+          unorderedEquals(['Party', 'Catan']),
+        );
+        expect(model.bggCache.isStale(), isFalse);
+      });
+
+      test('leaves the pool alone without a player filter', () async {
+        final model = await modelWithCachedParty();
+        model.settings.updateSetting(
+          model.settings.setting(Settings.filterNumberOfPlayers.name).clone()
+            ..enabled = false,
+        );
+        model.replaceCache(
+          Games.fromJson([json(1, 'Party', 4, 8)]),
+          model.buildRequest(),
+        );
+
+        await model.loadPlays();
+        await pumpEventQueue();
+
+        expect(model.bggCache.games.games.map((g) => g.name), ['Party']);
+      });
+    });
 
     test('getPlayCount returns correct count after loading', () async {
       HttpRetryClient.setTestClient(

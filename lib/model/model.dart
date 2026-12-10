@@ -27,6 +27,8 @@ import 'package:how_many_mobile_meeple/model/item.dart';
 
 import '../api/prefetch_service.dart';
 import '../app_common.dart';
+import '../load_games.dart';
+import 'owned_expansions.dart';
 import 'game.dart';
 import 'games.dart';
 import 'items.dart';
@@ -56,6 +58,8 @@ class AppModel extends ChangeNotifier {
   bool _playsLoaded = false;
   Set<int> _collectionGameIds = {};
   Set<int> _ownedExpansionIds = {};
+  Map<int, List<Game>> _ownedExpansionsByBase = {};
+  Map<int, String> _collectionGameNames = {};
   Map<int, String> _collectionThumbnails = {};
   PlayLogService? _playLog;
   bool _disposed = false;
@@ -79,6 +83,8 @@ class AppModel extends ChangeNotifier {
     _playsData = {};
     _collectionGameIds = {};
     _ownedExpansionIds = {};
+    _ownedExpansionsByBase = {};
+    _collectionGameNames = {};
     _collectionThumbnails = {};
     _persistPrimaryPlayer();
     notifyListeners();
@@ -100,16 +106,41 @@ class AppModel extends ChangeNotifier {
   /// still count base games only. Empty until [loadPlays] has run.
   Set<int> get ownedExpansionIds => _ownedExpansionIds;
 
+  /// The expansions the primary player owns for the base game [baseId], by
+  /// name. Empty when they own none, or until [loadPlays] has run.
+  List<Game> ownedExpansionsFor(int baseId) =>
+      _ownedExpansionsByBase[baseId] ?? const [];
+
+  /// Every base game the primary player owns expansions for, with them.
+  Map<int, List<Game>> get ownedExpansionsByBase => _ownedExpansionsByBase;
+
+  /// The names of the base games in the primary player's collection, by id.
+  /// Empty until [loadPlays] has run.
+  Map<int, String> get collectionGameNames => _collectionGameNames;
+
+  /// The player counts [game] seats with the primary player's expansions for
+  /// it added (see [playerRangeWithExpansions]). The game's own range when
+  /// they own none.
+  ({int min, int max}) playerRangeFor(Game game) =>
+      playerRangeWithExpansions(game, ownedExpansionsFor(game.id));
+
   @visibleForTesting
   void setPlaysForTest({
     required Map<int, PlayData> playsData,
     required Set<int> collectionGameIds,
     Set<int> ownedExpansionIds = const {},
+    List<Game> ownedExpansions = const [],
+    Map<int, String> collectionGameNames = const {},
     bool loaded = true,
   }) {
+    _collectionGameNames = collectionGameNames;
     _playsData = playsData;
     _collectionGameIds = collectionGameIds;
-    _ownedExpansionIds = ownedExpansionIds;
+    _ownedExpansionIds = {
+      ...ownedExpansionIds,
+      for (final e in ownedExpansions) e.id,
+    };
+    _ownedExpansionsByBase = groupExpansionsByBase(ownedExpansions);
     _playsLoaded = loaded;
     notifyListeners();
   }
@@ -292,10 +323,18 @@ class AppModel extends ChangeNotifier {
         for (final g in collection)
           if (g['expansion'] != true) g['id'] as int,
       };
-      _ownedExpansionIds = {
+      final expansions = [
         for (final g in collection)
-          if (g['expansion'] == true) g['id'] as int,
+          if (g['expansion'] == true) Game.fromJson(g as Map<String, dynamic>),
+      ];
+      _ownedExpansionIds = {for (final e in expansions) e.id};
+      _collectionGameNames = {
+        for (final g in collection)
+          if (g['expansion'] != true && g['name'] is String)
+            g['id'] as int: g['name'] as String,
       };
+      _ownedExpansionsByBase = groupExpansionsByBase(expansions);
+      unawaited(_topUpCacheForExpansionSeats());
       _collectionThumbnails = {
         for (final g in collection)
           if (g['thumbnail'] != null) g['id'] as int: g['thumbnail'] as String,
@@ -308,6 +347,31 @@ class AppModel extends ChangeNotifier {
       }
     } finally {
       _loadPlaysInFlight = null;
+    }
+  }
+
+  /// Adds to the cached pool the games that only the owned expansions just
+  /// loaded seat at the filtered player count (see
+  /// LoadGames.expansionSeatedGames). Merged in place rather than refetched,
+  /// so a random pick on screen stays put. A stale cache is left alone: its
+  /// next fetch includes them. A failed top-up is dropped - the pool is still
+  /// right for the games' own player counts.
+  Future<void> _topUpCacheForExpansionSeats() async {
+    if (_ownedExpansionsByBase.isEmpty || _bggCache.isStale()) return;
+    final request = buildRequest();
+    final cache = _bggCache;
+    try {
+      final extras = await LoadGames.expansionSeatedGames(
+        request,
+        cache.games,
+        _ownedExpansionsByBase,
+      );
+      if (extras.isEmpty || _disposed) return;
+      if (!identical(cache, _bggCache) || request != buildRequest()) return;
+      cache.addGames(extras);
+      notifyListeners();
+    } catch (error) {
+      debugPrint('Expansion seat top-up failed: $error');
     }
   }
 
@@ -337,11 +401,12 @@ class AppModel extends ChangeNotifier {
     final url = Uri.parse(
       '${AppCommon.boardGameGeekProxyUrl}/collection/${Uri.encodeComponent(username)}',
     );
-    // Expansions come too, flagged, so the primary player's owned expansions
-    // can be ticked on a game's expansion list.
+    // Expansions come too, flagged and with the base games they expand, so the
+    // primary player's owned expansions can be ticked on a game's expansion
+    // list and folded under their base games.
     final headers = {
       Settings.fieldsToReturnFromApi.header!:
-          '${Settings.fieldsToReturnFromApi.value},expansion',
+          '${Settings.fieldsToReturnFromApi.value},expansion,expands',
       Settings.filterIncludesExpansions.header!: 'true',
     };
     final response = await HttpRetryClient.getWithRetry(url, headers: headers);

@@ -411,6 +411,53 @@ void main() {
     expect(find.text('Party'), findsWidgets);
   });
 
+  testWidgets("counts the primary player's expansions toward the seats", (
+    tester,
+  ) async {
+    // Duet seats four on its own; the owned 5-6 extension stretches it to six.
+    final pool = [
+      Game(
+        id: 1,
+        name: 'Duet',
+        maxPlayers: 4,
+        minPlayers: 2,
+        maxPlaytime: 60,
+        imageUrl: '',
+        averageRating: 7,
+        averageWeight: 2,
+      ),
+    ];
+    final model = AppModel()
+      ..setPlaysForTest(
+        playsData: {},
+        collectionGameIds: {1},
+        ownedExpansions: [
+          Game(
+            id: 10,
+            name: 'Duet: 5-6 Player',
+            maxPlayers: 6,
+            minPlayers: 5,
+            maxPlaytime: 60,
+            imageUrl: '',
+            averageRating: 7,
+            averageWeight: 2,
+            isExpansion: true,
+            expands: [1],
+          ),
+        ],
+        loaded: false,
+      );
+    await tester.pumpWidget(_wrap(model, pool: pool));
+
+    await tester.tap(find.widgetWithText(ChoiceChip, '6'));
+    await tester.pumpAndSettle();
+    expect(find.text('Duet'), findsWidgets);
+
+    await tester.tap(find.widgetWithText(ChoiceChip, '7'));
+    await tester.pumpAndSettle();
+    expect(find.text('Duet'), findsNothing);
+  });
+
   testWidgets('shows the source each slot came from', (tester) async {
     final sources = GameSources.fromSources([
       (
@@ -744,6 +791,81 @@ void main() {
 
       expect(find.byKey(const ValueKey('game-night-expansions')), findsNothing);
       expect(find.text('Quick: More'), findsNothing);
+    });
+
+    testWidgets('suggests owned expansions for the backup too', (tester) async {
+      // Alt (id 4) is the backup in the default pool.
+      await tester.pumpWidget(
+        _wrap(
+          AppModel(),
+          expansions: [
+            expansion(20, 'Epic: Rising Tide', [2]),
+            expansion(40, 'Alt: Second Wind', [4]),
+          ],
+        ),
+      );
+
+      final backupCard = find.byKey(
+        const ValueKey('game-night-backup-expansions'),
+      );
+      expect(backupCard, findsOneWidget);
+      expect(find.text('Expansion · Add to the backup'), findsOneWidget);
+      expect(
+        find.descendant(of: backupCard, matching: find.text('Second Wind')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: backupCard, matching: find.text('Rising Tide')),
+        findsNothing,
+      );
+      expect(
+        find.byKey(const ValueKey('game-night-backup-expansion-40')),
+        findsOneWidget,
+      );
+      expect(tile(20), findsOneWidget);
+    });
+
+    testWidgets('the backup card folds its own extras', (tester) async {
+      await tester.pumpWidget(
+        _wrap(
+          AppModel(),
+          expansions: [
+            for (var i = 0; i < 4; i++) expansion(40 + i, 'Alt: Extra $i', [4]),
+            ...epicExpansions(4),
+          ],
+        ),
+      );
+      Finder more(String prefix) =>
+          find.byKey(ValueKey('$prefix-expansions-more'));
+
+      await tester.ensureVisible(more('game-night-backup'));
+      await tester.tap(more('game-night-backup'));
+      await tester.pump();
+
+      expect(
+        find.byKey(const ValueKey('game-night-backup-expansion-43')),
+        findsOneWidget,
+      );
+      // The main's extras stay folded.
+      expect(tile(23), findsNothing);
+    });
+
+    testWidgets('no backup suggestion when none fits the backup', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        _wrap(
+          AppModel(),
+          expansions: [
+            expansion(20, 'Epic: Rising Tide', [2]),
+          ],
+        ),
+      );
+
+      expect(
+        find.byKey(const ValueKey('game-night-backup-expansions')),
+        findsNothing,
+      );
     });
 
     testWidgets('no suggestion without expansions', (tester) async {

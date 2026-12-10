@@ -236,7 +236,18 @@ class Router {
   }
 
   static Page<dynamic> _page(GoRouterState state, Widget child) =>
-      MaterialPage(key: ValueKey(state.uri.toString()), child: child);
+      page(state, child);
+
+  /// Keys the page by go_router's page key and the full location. The location
+  /// remounts a re-visited shared link whose query changed; the page key keeps
+  /// each push distinct, so pushing a location already on the stack (game,
+  /// then its expansion, then the game again) does not give the Navigator two
+  /// pages with one key.
+  @visibleForTesting
+  static Page<dynamic> page(GoRouterState state, Widget child) => MaterialPage(
+    key: ValueKey('${state.pageKey.value}|${state.uri}'),
+    child: child,
+  );
 
   /// A fixed key shared by the bare `/` and `/gameNight` routes so toggling the
   /// mode rewrites the URL without remounting, keeping guided-flow step state.

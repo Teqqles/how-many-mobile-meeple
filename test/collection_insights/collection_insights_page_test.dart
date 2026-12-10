@@ -9,6 +9,7 @@ import 'package:how_many_mobile_meeple/collection_insights/collection_insights_p
 import 'package:how_many_mobile_meeple/components/disclaimer_text.dart';
 import 'package:how_many_mobile_meeple/components/insights_charts.dart';
 import 'package:how_many_mobile_meeple/model/collection_analytics.dart';
+import 'package:how_many_mobile_meeple/model/game.dart';
 import 'package:how_many_mobile_meeple/model/model.dart';
 import 'package:how_many_mobile_meeple/model/play_data.dart';
 import 'package:provider/provider.dart';
@@ -180,6 +181,69 @@ void main() {
     );
     expect(find.byType(PlaysPerYearChart), findsOneWidget);
     expect(find.text('From collection'), findsOneWidget);
+  });
+
+  group('expansions section', () {
+    Game expansion(int id, int baseId) => Game(
+      id: id,
+      name: 'Expansion $id',
+      maxPlayers: 4,
+      minPlayers: 2,
+      maxPlaytime: 30,
+      imageUrl: '',
+      averageRating: 7,
+      averageWeight: 2,
+      isExpansion: true,
+      expands: [baseId],
+    );
+
+    testWidgets('sums up the owned expansions and the most expanded', (
+      tester,
+    ) async {
+      final model = AppModel();
+      model.setCollectionAnalyticsForTest(
+        CollectionAnalytics.fromJson(_fullBody()),
+      );
+      model.setPlaysForTest(
+        collectionGameIds: {1, 2},
+        collectionGameNames: {1: 'Gloomhaven', 2: 'Azul'},
+        playsData: {
+          1: PlayData(gameId: 1, gameName: 'Gloomhaven', totalPlays: 5),
+        },
+        ownedExpansions: [expansion(10, 1), expansion(11, 1), expansion(20, 2)],
+      );
+
+      await tester.pumpWidget(_buildTestWidget(model));
+      final section = find.byKey(const ValueKey('insights-expansions'));
+      await tester.scrollUntilVisible(
+        section,
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+
+      Finder inSection(String text) =>
+          find.descendant(of: section, matching: find.text(text));
+      expect(inSection('Expansions Owned'), findsOneWidget);
+      expect(inSection('3'), findsOneWidget);
+      expect(inSection('Games Expanded'), findsOneWidget);
+      expect(inSection('Expanded, Unplayed'), findsOneWidget);
+      expect(inSection('Gloomhaven'), findsOneWidget);
+      expect(inSection('Azul'), findsOneWidget);
+    });
+
+    testWidgets('is absent without owned expansions', (tester) async {
+      final model = AppModel();
+      model.setCollectionAnalyticsForTest(
+        CollectionAnalytics.fromJson(_fullBody()),
+      );
+
+      await tester.pumpWidget(_buildTestWidget(model));
+
+      expect(
+        find.byKey(const ValueKey('insights-expansions'), skipOffstage: false),
+        findsNothing,
+      );
+    });
   });
 
   testWidgets('re-renders when analytics arrive after the first build', (

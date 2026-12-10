@@ -15,6 +15,7 @@ import 'package:how_many_mobile_meeple/app_page.dart';
 import 'package:how_many_mobile_meeple/components/feature_drawer.dart';
 import 'package:how_many_mobile_meeple/components/plays_loading_indicator.dart';
 import 'package:how_many_mobile_meeple/components/loading_fun_facts.dart';
+import 'package:how_many_mobile_meeple/components/owned_expansions_strip.dart';
 import 'package:how_many_mobile_meeple/components/platform_independent_image.dart';
 import 'package:how_many_mobile_meeple/how_many_meeple_app_bar.dart';
 import 'package:how_many_mobile_meeple/model/game.dart';
@@ -45,6 +46,9 @@ class _ShelfOfShamePageState extends State<ShelfOfShamePage>
   /// Linked user's plays when viewing another shelf; null on an own shelf.
   Map<int, PlayData>? _targetPlays;
   final RetryScheduler _targetPlaysRetry = RetryScheduler();
+
+  /// Games whose owned expansions are unfolded under their tile.
+  final Set<int> _unfolded = {};
 
   @override
   void initState() {
@@ -340,7 +344,12 @@ class _ShelfOfShamePageState extends State<ShelfOfShamePage>
               if (index == unplayedGames.length) {
                 return _buildBgStatsPlug(context);
               }
-              return _buildGameTile(context, unplayedGames[index], index);
+              return _buildGameTileWithExpansions(
+                context,
+                model,
+                unplayedGames[index],
+                index,
+              );
             },
           ),
         ),
@@ -395,7 +404,39 @@ class _ShelfOfShamePageState extends State<ShelfOfShamePage>
     );
   }
 
-  Widget _buildGameTile(BuildContext context, Game game, int index) {
+  /// The game's tile, with the expansions bought for it folded underneath -
+  /// on the primary player's own shelf only, as the expansions are theirs.
+  Widget _buildGameTileWithExpansions(
+    BuildContext context,
+    AppModel model,
+    Game game,
+    int index,
+  ) {
+    final expansions = _isViewingOtherPlayer(model)
+        ? const <Game>[]
+        : model.ownedExpansionsFor(game.id);
+    final tile = _buildGameTile(context, game, index, expansions.length);
+    if (expansions.isEmpty || !_unfolded.contains(game.id)) return tile;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        tile,
+        UnfoldedExpansions(
+          key: ValueKey('shelf-expansions-${game.id}'),
+          baseId: game.id,
+          baseName: game.name,
+          expansions: expansions,
+        ),
+      ],
+    );
+  }
+
+  Widget _buildGameTile(
+    BuildContext context,
+    Game game,
+    int index,
+    int expansionCount,
+  ) {
     final isEven = index % 2 == 0;
     return Material(
       color: isEven
@@ -423,7 +464,7 @@ class _ShelfOfShamePageState extends State<ShelfOfShamePage>
           ),
         ),
         title: Text(game.name),
-        subtitle: _buildTileSubtitle(context, game),
+        subtitle: _buildTileSubtitle(context, game, expansionCount),
         onTap: () => context.push(
           '${r.Router.gameDetailRoute}/${game.name.replaceAll(' ', '+')}/${game.id}',
         ),
@@ -456,11 +497,15 @@ class _ShelfOfShamePageState extends State<ShelfOfShamePage>
   /// A game is a "worst offender" once it has sat unplayed for three-plus years.
   static const int _worstOffenderYears = 3;
 
-  Widget _buildTileSubtitle(BuildContext context, Game game) {
+  Widget _buildTileSubtitle(
+    BuildContext context,
+    Game game,
+    int expansionCount,
+  ) {
     final owned = game.lastModified;
     final playerLine = _buildPlayerCountLine(context, game);
 
-    if (owned == null) {
+    if (owned == null && expansionCount == 0) {
       return playerLine;
     }
 
@@ -468,8 +513,46 @@ class _ShelfOfShamePageState extends State<ShelfOfShamePage>
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         playerLine,
-        const SizedBox(height: 2),
-        _buildOwnershipLine(context, owned),
+        if (owned != null) ...[
+          const SizedBox(height: 2),
+          _buildOwnershipLine(context, owned),
+        ],
+        if (expansionCount > 0) ...[
+          const SizedBox(height: 2),
+          _buildExpansionsLine(context, game, expansionCount),
+        ],
+      ],
+    );
+  }
+
+  /// The nudge that the game's expansions were bought too, with the toggle
+  /// that unfolds them.
+  Widget _buildExpansionsLine(BuildContext context, Game game, int count) {
+    return Row(
+      key: ValueKey('shelf-expansions-line-${game.id}'),
+      children: [
+        ExpansionsFoldToggle(
+          key: ValueKey('shelf-expansions-toggle-${game.id}'),
+          count: count,
+          unfolded: _unfolded.contains(game.id),
+          onTap: () => setState(() {
+            if (!_unfolded.remove(game.id)) _unfolded.add(game.id);
+          }),
+        ),
+        const SizedBox(width: 4),
+        Flexible(
+          child: Text(
+            count == 1
+                ? 'You even bought the expansion!'
+                : 'You even bought the expansions!',
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: 12,
+              fontStyle: FontStyle.italic,
+              color: Theme.of(context).colorScheme.error,
+            ),
+          ),
+        ),
       ],
     );
   }

@@ -3,6 +3,11 @@
 All notable changes to this project are documented here.
 This file is auto-generated from conventional commits on each release.
 
+## [v3.5.0] - 2026-12-10
+
+### Added
+- show the primary player's owned expansions across the app
+
 ## [v3.4.0] - 2026-12-10
 
 ### Added

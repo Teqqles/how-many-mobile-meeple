@@ -84,11 +84,14 @@ class _GameListBody extends StatefulWidget {
   State<_GameListBody> createState() => _GameListBodyState();
 }
 
-class _GameListBodyState extends State<_GameListBody> with ScreenTools {
+class _GameListBodyState extends State<_GameListBody>
+    with ScreenTools, FoldedExpansions {
+  @override
+  String get expansionsKeyPrefix => 'list';
+
   bool _showIgnored = false;
 
   /// Base games whose owned expansions are unfolded under their row.
-  final Set<int> _unfolded = {};
 
   @override
   void initState() {
@@ -387,19 +390,11 @@ class _GameListBodyState extends State<_GameListBody> with ScreenTools {
     final expansions = game.isExpansion
         ? const <Game>[]
         : widget.model.ownedExpansionsFor(game.id);
-    final row = _buildRow(context, game, index, isFav, expansions);
-    if (expansions.isEmpty || !_unfolded.contains(game.id)) return row;
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        row,
-        UnfoldedExpansions(
-          key: ValueKey('list-expansions-${game.id}'),
-          baseId: game.id,
-          baseName: game.name,
-          expansions: expansions,
-        ),
-      ],
+    return withUnfoldedExpansions(
+      _buildRow(context, game, index, isFav, expansions),
+      baseId: game.id,
+      baseName: game.name,
+      expansions: expansions,
     );
   }
 
@@ -410,11 +405,8 @@ class _GameListBodyState extends State<_GameListBody> with ScreenTools {
     Game game,
     List<Game> expansions,
   ) {
-    if (expansions.isEmpty) return const [];
-    final range = playerRangeWithExpansions(game, expansions);
-    if (range.min == game.minPlayers && range.max == game.maxPlayers) {
-      return const [];
-    }
+    final range = stretchedPlayerRange(game, expansions);
+    if (range == null) return const [];
     final color = Theme.of(context).colorScheme.primary;
     return [
       const SizedBox(width: 4),
@@ -501,9 +493,7 @@ class _GameListBodyState extends State<_GameListBody> with ScreenTools {
                         ),
                         const SizedBox(width: 3),
                         Text(
-                          game.minPlayers == game.maxPlayers
-                              ? '${game.minPlayers}p'
-                              : '${game.minPlayers}-${game.maxPlayers}p',
+                          playerRangeLabel(game.playerRange),
                           style: TextStyle(
                             fontSize: 11,
                             color: Theme.of(context).colorScheme.secondary,
@@ -537,16 +527,7 @@ class _GameListBodyState extends State<_GameListBody> with ScreenTools {
                         ],
                         if (expansions.isNotEmpty) ...[
                           const SizedBox(width: 6),
-                          ExpansionsFoldToggle(
-                            key: ValueKey('list-expansions-toggle-${game.id}'),
-                            count: expansions.length,
-                            unfolded: _unfolded.contains(game.id),
-                            onTap: () => setState(() {
-                              if (!_unfolded.remove(game.id)) {
-                                _unfolded.add(game.id);
-                              }
-                            }),
-                          ),
+                          expansionsFoldToggle(game.id, expansions.length),
                         ],
                       ],
                     ),

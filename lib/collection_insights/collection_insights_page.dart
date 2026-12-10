@@ -237,11 +237,7 @@ class _CollectionInsightsPageState extends State<CollectionInsightsPage>
     final mostExpanded = mostExpandedGames(byBase, model.collectionGameNames);
     final unplayedExpanded = model.playsLoaded
         ? byBase.keys
-              .where(
-                (id) =>
-                    model.collectionGameIds.contains(id) &&
-                    model.getPlayCount(id) == 0,
-              )
+              .where((id) => model.isInCollection(id) && model.isUnplayed(id))
               .length
         : null;
     sections.add(

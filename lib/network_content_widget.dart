@@ -7,8 +7,6 @@ import 'package:how_many_mobile_meeple/screen_tools.dart';
 import 'package:how_many_mobile_meeple/components/app_default_padding.dart';
 import 'package:how_many_mobile_meeple/components/loading_fun_facts.dart';
 
-import 'load_games.dart';
-
 import 'package:how_many_mobile_meeple/model/game_request.dart';
 import 'package:how_many_mobile_meeple/model/item.dart';
 import 'package:how_many_mobile_meeple/model/model.dart';
@@ -247,10 +245,7 @@ class _GameFetcherState extends State<_GameFetcher> {
     final request = widget.model.buildRequest();
     _fetching = true;
     _inflightRequest = request;
-    _future = LoadGames.fetchGamesWithExpansionSeats(
-      request,
-      widget.model.ownedExpansionsByBase,
-    ).then((games) => (games, request));
+    _future = widget.model.fetchPool(request).then((games) => (games, request));
     _future!.then(
       (_) {
         if (mounted) setState(() => _fetching = false);

@@ -56,16 +56,11 @@ class OwnedExpansionsSection extends StatelessWidget {
     required this.expansions,
   });
 
-  ({int min, int max}) get _range =>
-      playerRangeWithExpansions(baseGame, expansions);
-
-  bool get _stretchesPlayers =>
-      _range.min != baseGame.minPlayers || _range.max != baseGame.maxPlayers;
-
   @override
   Widget build(BuildContext context) {
     if (expansions.isEmpty) return const SizedBox.shrink();
     final theme = Theme.of(context);
+    final stretched = stretchedPlayerRange(baseGame, expansions);
     return Padding(
       key: const ValueKey('owned-expansions'),
       padding: const EdgeInsets.only(top: 16),
@@ -76,13 +71,12 @@ class OwnedExpansionsSection extends StatelessWidget {
             style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
             textAlign: TextAlign.center,
           ),
-          if (_stretchesPlayers)
+          if (stretched != null)
             Padding(
               padding: const EdgeInsets.only(top: 2),
               child: Text(
-                _range.min == _range.max
-                    ? 'Seats ${_range.max} players with them'
-                    : 'Seats ${_range.min}-${_range.max} players with them',
+                'Seats ${playerRangeLabel(stretched, suffix: ' players')} '
+                'with them',
                 key: const ValueKey('owned-expansions-seats'),
                 style: theme.textTheme.bodySmall?.copyWith(
                   color: theme.colorScheme.onSurfaceVariant,
@@ -174,6 +168,50 @@ class UnfoldedExpansions extends StatelessWidget {
         baseName: baseName,
         expansions: expansions,
       ),
+    );
+  }
+}
+
+/// The fold state a list page keeps for its rows' owned expansions: which
+/// rows are unfolded, the [ExpansionsFoldToggle] for a row, and the row with
+/// its [UnfoldedExpansions] band beneath when unfolded. The state lives in
+/// the page, not the row, so a row scrolled away and back keeps its fold.
+/// Keys start with [expansionsKeyPrefix]: `<prefix>-expansions-toggle-<id>`
+/// for the toggle and `<prefix>-expansions-<id>` for the band.
+mixin FoldedExpansions<T extends StatefulWidget> on State<T> {
+  final Set<int> _unfolded = {};
+
+  String get expansionsKeyPrefix;
+
+  /// The toggle that folds and unfolds the expansions of [baseId].
+  Widget expansionsFoldToggle(int baseId, int count) => ExpansionsFoldToggle(
+    key: ValueKey('$expansionsKeyPrefix-expansions-toggle-$baseId'),
+    count: count,
+    unfolded: _unfolded.contains(baseId),
+    onTap: () => setState(() {
+      if (!_unfolded.remove(baseId)) _unfolded.add(baseId);
+    }),
+  );
+
+  /// [row] with [expansions] beneath it when the row is unfolded.
+  Widget withUnfoldedExpansions(
+    Widget row, {
+    required int baseId,
+    required String baseName,
+    required List<Game> expansions,
+  }) {
+    if (expansions.isEmpty || !_unfolded.contains(baseId)) return row;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        row,
+        UnfoldedExpansions(
+          key: ValueKey('$expansionsKeyPrefix-expansions-$baseId'),
+          baseId: baseId,
+          baseName: baseName,
+          expansions: expansions,
+        ),
+      ],
     );
   }
 }

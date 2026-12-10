@@ -10,6 +10,7 @@ import 'package:how_many_mobile_meeple/model/game_night.dart';
 import 'package:how_many_mobile_meeple/model/game_sources.dart';
 import 'package:how_many_mobile_meeple/model/item.dart';
 import 'package:how_many_mobile_meeple/model/model.dart';
+import 'package:how_many_mobile_meeple/model/owned_expansions.dart';
 import 'package:how_many_mobile_meeple/model/settings.dart';
 import 'package:how_many_mobile_meeple/platform/router.dart' as r;
 import 'package:share_plus/share_plus.dart';
@@ -119,10 +120,15 @@ class _GameNightViewState extends State<GameNightView> {
     if (count != null) {
       // A game counts as seating the group with the expansions the primary
       // player owns for it, e.g. a 4-player game with its 5-6 extension.
-      pool = pool.where((g) {
-        final range = widget.model.playerRangeFor(g);
-        return range.min <= count && count <= range.max;
-      }).toList();
+      pool = pool
+          .where(
+            (g) => seatsWithExpansions(
+              g,
+              widget.model.ownedExpansionsFor(g.id),
+              count,
+            ),
+          )
+          .toList();
     }
     if (_playFilter == _PlayFilter.all || !widget.model.playsLoaded) {
       return pool;
@@ -705,11 +711,7 @@ class _GameNightViewState extends State<GameNightView> {
     final shown = showAll || hidden <= 0
         ? expansions
         : expansions.take(suggested).toList();
-    // The main keeps the unprefixed keys it had before other slots had any.
-    final keyPrefix = slot == GameNightSlot.main
-        ? 'game-night'
-        : 'game-night-${slot.name}';
-    final slotLabel = slot == GameNightSlot.main ? 'main' : slot.name;
+    final keyPrefix = 'game-night-${slot.name}';
     return Card(
       key: ValueKey('$keyPrefix-expansions'),
       color: scheme.surfaceContainerLow,
@@ -729,8 +731,8 @@ class _GameNightViewState extends State<GameNightView> {
                 const SizedBox(width: 4),
                 Text(
                   expansions.length == 1
-                      ? 'Expansion · Add to the $slotLabel'
-                      : 'Expansions · Add to the $slotLabel',
+                      ? 'Expansion · Add to the ${slot.name}'
+                      : 'Expansions · Add to the ${slot.name}',
                   style: Theme.of(context).textTheme.titleSmall?.copyWith(
                     color: scheme.onSurface,
                     fontWeight: FontWeight.w700,
@@ -1006,10 +1008,8 @@ class _GameNightViewState extends State<GameNightView> {
     );
   }
 
-  static String _playerRange(Game game) {
-    if (game.minPlayers == game.maxPlayers) return '${game.maxPlayers} players';
-    return '${game.minPlayers}-${game.maxPlayers} players';
-  }
+  static String _playerRange(Game game) =>
+      playerRangeLabel(game.playerRange, suffix: ' players');
 
   static String _formatDuration(int minutes) {
     final hours = minutes / 60;

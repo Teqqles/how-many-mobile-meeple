@@ -197,6 +197,17 @@ void main() {
       expands: [baseId],
     );
 
+    Game base(int id, String name) => Game(
+      id: id,
+      name: name,
+      maxPlayers: 4,
+      minPlayers: 1,
+      maxPlaytime: 60,
+      imageUrl: '',
+      averageRating: 8,
+      averageWeight: 3,
+    );
+
     testWidgets('sums up the owned expansions and the most expanded', (
       tester,
     ) async {
@@ -206,7 +217,7 @@ void main() {
       );
       model.setPlaysForTest(
         collectionGameIds: {1, 2},
-        collectionGameNames: {1: 'Gloomhaven', 2: 'Azul'},
+        collectionBaseGames: [base(1, 'Gloomhaven'), base(2, 'Azul')],
         playsData: {
           1: PlayData(gameId: 1, gameName: 'Gloomhaven', totalPlays: 5),
         },

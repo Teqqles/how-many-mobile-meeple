@@ -38,7 +38,10 @@ class ShelfOfShamePage extends StatefulWidget {
 }
 
 class _ShelfOfShamePageState extends State<ShelfOfShamePage>
-    with AppPage, ScreenTools {
+    with AppPage, ScreenTools, FoldedExpansions {
+  @override
+  String get expansionsKeyPrefix => 'shelf';
+
   Games? _fullCollection;
   bool _loading = true;
   String? _error;
@@ -48,7 +51,6 @@ class _ShelfOfShamePageState extends State<ShelfOfShamePage>
   final RetryScheduler _targetPlaysRetry = RetryScheduler();
 
   /// Games whose owned expansions are unfolded under their tile.
-  final Set<int> _unfolded = {};
 
   @override
   void initState() {
@@ -415,19 +417,11 @@ class _ShelfOfShamePageState extends State<ShelfOfShamePage>
     final expansions = _isViewingOtherPlayer(model)
         ? const <Game>[]
         : model.ownedExpansionsFor(game.id);
-    final tile = _buildGameTile(context, game, index, expansions.length);
-    if (expansions.isEmpty || !_unfolded.contains(game.id)) return tile;
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        tile,
-        UnfoldedExpansions(
-          key: ValueKey('shelf-expansions-${game.id}'),
-          baseId: game.id,
-          baseName: game.name,
-          expansions: expansions,
-        ),
-      ],
+    return withUnfoldedExpansions(
+      _buildGameTile(context, game, index, expansions.length),
+      baseId: game.id,
+      baseName: game.name,
+      expansions: expansions,
     );
   }
 
@@ -531,14 +525,7 @@ class _ShelfOfShamePageState extends State<ShelfOfShamePage>
     return Row(
       key: ValueKey('shelf-expansions-line-${game.id}'),
       children: [
-        ExpansionsFoldToggle(
-          key: ValueKey('shelf-expansions-toggle-${game.id}'),
-          count: count,
-          unfolded: _unfolded.contains(game.id),
-          onTap: () => setState(() {
-            if (!_unfolded.remove(game.id)) _unfolded.add(game.id);
-          }),
-        ),
+        expansionsFoldToggle(game.id, count),
         const SizedBox(width: 4),
         Flexible(
           child: Text(

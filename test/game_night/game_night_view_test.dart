@@ -683,7 +683,8 @@ void main() {
         expansion(20 + i, 'Epic: Faction $i', [2]),
     ];
 
-    Finder tile(int id) => find.byKey(ValueKey('game-night-expansion-$id'));
+    Finder tile(int id) =>
+        find.byKey(ValueKey('game-night-main-expansion-$id'));
 
     testWidgets('suggests an owned expansion for the main', (tester) async {
       await tester.pumpWidget(
@@ -696,14 +697,14 @@ void main() {
       );
 
       expect(
-        find.byKey(const ValueKey('game-night-expansions')),
+        find.byKey(const ValueKey('game-night-main-expansions')),
         findsOneWidget,
       );
       expect(find.text('Expansion · Add to the main'), findsOneWidget);
       // The main's name is trimmed off the tile.
       expect(find.text('Rising Tide'), findsOneWidget);
       expect(
-        find.byKey(const ValueKey('game-night-expansions-more')),
+        find.byKey(const ValueKey('game-night-main-expansions-more')),
         findsNothing,
       );
     });
@@ -735,10 +736,10 @@ void main() {
       expect(find.text('+2 more you own'), findsOneWidget);
 
       await tester.ensureVisible(
-        find.byKey(const ValueKey('game-night-expansions-more')),
+        find.byKey(const ValueKey('game-night-main-expansions-more')),
       );
       await tester.tap(
-        find.byKey(const ValueKey('game-night-expansions-more')),
+        find.byKey(const ValueKey('game-night-main-expansions-more')),
       );
       await tester.pump();
 
@@ -747,7 +748,7 @@ void main() {
       expect(find.text('Show fewer'), findsOneWidget);
 
       await tester.tap(
-        find.byKey(const ValueKey('game-night-expansions-more')),
+        find.byKey(const ValueKey('game-night-main-expansions-more')),
       );
       await tester.pump();
 
@@ -759,10 +760,10 @@ void main() {
       await tester.pumpWidget(_wrap(AppModel(), expansions: epicExpansions(4)));
 
       await tester.ensureVisible(
-        find.byKey(const ValueKey('game-night-expansions-more')),
+        find.byKey(const ValueKey('game-night-main-expansions-more')),
       );
       await tester.tap(
-        find.byKey(const ValueKey('game-night-expansions-more')),
+        find.byKey(const ValueKey('game-night-main-expansions-more')),
       );
       await tester.pump();
       expect(tile(23), findsOneWidget);
@@ -789,7 +790,10 @@ void main() {
         ),
       );
 
-      expect(find.byKey(const ValueKey('game-night-expansions')), findsNothing);
+      expect(
+        find.byKey(const ValueKey('game-night-main-expansions')),
+        findsNothing,
+      );
       expect(find.text('Quick: More'), findsNothing);
     });
 
@@ -871,7 +875,10 @@ void main() {
     testWidgets('no suggestion without expansions', (tester) async {
       await tester.pumpWidget(_wrap(AppModel()));
 
-      expect(find.byKey(const ValueKey('game-night-expansions')), findsNothing);
+      expect(
+        find.byKey(const ValueKey('game-night-main-expansions')),
+        findsNothing,
+      );
     });
 
     testWidgets('tapping a tile opens its expansion page', (tester) async {

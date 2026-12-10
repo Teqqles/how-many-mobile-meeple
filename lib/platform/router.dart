@@ -97,35 +97,35 @@ class Router {
       ),
       GoRoute(
         path: '$gameNightRoute/:payload',
-        pageBuilder: (_, state) => _page(state, pages.homePage()),
+        pageBuilder: (_, state) => page(state, pages.homePage()),
       ),
       GoRoute(
         path: listRoute,
         pageBuilder: (_, state) =>
-            _page(state, _deferred(pages.listGamesLoader, pages.listGamesPage)),
+            page(state, _deferred(pages.listGamesLoader, pages.listGamesPage)),
       ),
       GoRoute(
         path: '$listRoute/:payload',
         pageBuilder: (_, state) =>
-            _page(state, _deferred(pages.listGamesLoader, pages.listGamesPage)),
+            page(state, _deferred(pages.listGamesLoader, pages.listGamesPage)),
       ),
       GoRoute(
         path: randomRoute,
-        pageBuilder: (_, state) => _page(
+        pageBuilder: (_, state) => page(
           state,
           _deferred(pages.randomGameLoader, pages.randomGamePage),
         ),
       ),
       GoRoute(
         path: '$randomRoute/:payload',
-        pageBuilder: (_, state) => _page(
+        pageBuilder: (_, state) => page(
           state,
           _deferred(pages.randomGameLoader, pages.randomGamePage),
         ),
       ),
       GoRoute(
         path: settingsRoute,
-        pageBuilder: (_, state) => _page(
+        pageBuilder: (_, state) => page(
           state,
           _deferred(
             settings_page.loadLibrary,
@@ -135,7 +135,7 @@ class Router {
       ),
       GoRoute(
         path: favouritesRoute,
-        pageBuilder: (_, state) => _page(
+        pageBuilder: (_, state) => page(
           state,
           _deferred(
             game_list.loadLibrary,
@@ -151,7 +151,7 @@ class Router {
       ),
       GoRoute(
         path: ignoredRoute,
-        pageBuilder: (_, state) => _page(
+        pageBuilder: (_, state) => page(
           state,
           _deferred(
             game_list.loadLibrary,
@@ -167,14 +167,14 @@ class Router {
       ),
       GoRoute(
         path: playLogRoute,
-        pageBuilder: (_, state) => _page(
+        pageBuilder: (_, state) => page(
           state,
           _deferred(play_log.loadLibrary, () => play_log.PlayLogPage()),
         ),
       ),
       GoRoute(
         path: insightsRoute,
-        pageBuilder: (_, state) => _page(
+        pageBuilder: (_, state) => page(
           state,
           _deferred(
             collection_insights.loadLibrary,
@@ -185,7 +185,7 @@ class Router {
       GoRoute(
         path: aboutRoute,
         pageBuilder: (_, state) =>
-            _page(state, _deferred(about.loadLibrary, () => about.AboutPage())),
+            page(state, _deferred(about.loadLibrary, () => about.AboutPage())),
       ),
       GoRoute(
         path: helpRoute,
@@ -235,9 +235,6 @@ class Router {
     ];
   }
 
-  static Page<dynamic> _page(GoRouterState state, Widget child) =>
-      page(state, child);
-
   /// Keys the page by go_router's page key and the full location. The location
   /// remounts a re-visited shared link whose query changed; the page key keeps
   /// each push distinct, so pushing a location already on the stack (game,
@@ -256,13 +253,13 @@ class Router {
   static Page<dynamic> _homePage(Widget child) =>
       MaterialPage(key: const ValueKey('home'), child: child);
 
-  static Page<dynamic> _helpPage(GoRouterState state, String? section) => _page(
+  static Page<dynamic> _helpPage(GoRouterState state, String? section) => page(
     state,
     _deferred(help.loadLibrary, () => help.HelpPage(initialSectionId: section)),
   );
 
   static Page<dynamic> _shelfPage(GoRouterState state, String? username) =>
-      _page(
+      page(
         state,
         _deferred(
           shelf_of_shame.loadLibrary,
@@ -273,9 +270,9 @@ class Router {
   static Page<dynamic> _gameDetailPage(GoRouterState state, String? idStr) {
     final gameId = int.tryParse(idStr ?? '');
     if (gameId == null) {
-      return _page(state, Pages.platformPages().homePage());
+      return page(state, Pages.platformPages().homePage());
     }
-    return _page(
+    return page(
       state,
       _deferred(
         game_detail.loadLibrary,

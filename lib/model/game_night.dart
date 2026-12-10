@@ -6,7 +6,8 @@ import 'package:how_many_mobile_meeple/model/item.dart';
 
 /// The slots that make up an evening's lineup. The outro is a wind-down game
 /// played after the main on a long night. The expansion suggestion is not a
-/// slot: it follows the main (see [GameNightPlanner.pickExpansions]).
+/// slot: suggestions follow the main and the backup (see
+/// [GameNightPlanner.pickExpansions]).
 enum GameNightSlot { filler, main, backup, outro }
 
 /// Splits fetched games into the base-game pool the slots draw from and the

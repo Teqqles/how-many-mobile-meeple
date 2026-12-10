@@ -57,13 +57,19 @@ class _GameNightViewState extends State<GameNightView> {
   final Map<GameNightSlot, String> _slotMechanics = {};
   GameNightLineup _lineup = const GameNightLineup();
 
-  /// Owned expansions for the main game, tonight's suggestion first (see
-  /// [GameNightPlanner.pickExpansions]). Re-drawn whenever the lineup is.
-  List<Game> _expansions = const [];
+  /// The slots whose game gets owned expansions suggested under it: the main,
+  /// and the backup that stands in for it. Filler and outro are short by
+  /// design, so expansions would work against them.
+  static const _expandableSlots = [GameNightSlot.main, GameNightSlot.backup];
 
-  /// Whether the expansions beyond the suggestion are shown. Collapses again
-  /// on every re-plan, as the suggestion changes.
-  bool _showAllExpansions = false;
+  /// Owned expansions for each expandable slot's game, tonight's suggestion
+  /// first (see [GameNightPlanner.pickExpansions]). Re-drawn whenever the
+  /// lineup is.
+  Map<GameNightSlot, List<Game>> _expansions = const {};
+
+  /// The slots whose expansions beyond the suggestion are shown. Collapses
+  /// again on every re-plan, as the suggestion changes.
+  final Set<GameNightSlot> _showAllExpansions = {};
   _PlayFilter _playFilter = _PlayFilter.all;
 
   /// The source shown on each filled slot's chip.
@@ -102,18 +108,21 @@ class _GameNightViewState extends State<GameNightView> {
       widget.model.settings.setting(Settings.gameNightOutro.name).getBool();
 
   /// The pool the planner draws from: ignored games dropped, the chosen player
-  /// count applied, then the play-history filter. Player count is filtered here
-  /// rather than at fetch so [widget.pool] stays whole and a shared lineup can
-  /// still pin a game the count excludes (pinned games bypass this pool). The
-  /// play-history filter waits for plays to load, else every game looks
-  /// unplayed.
+  /// count applied (counting the primary player's owned expansions), then the
+  /// play-history filter. Player count is filtered here rather than at fetch
+  /// so [widget.pool] stays whole and a shared lineup can still pin a game the
+  /// count excludes (pinned games bypass this pool). The play-history filter
+  /// waits for plays to load, else every game looks unplayed.
   List<Game> get _effectivePool {
     var pool = _withoutIgnored(widget.pool);
     final count = _playerCount;
     if (count != null) {
-      pool = pool
-          .where((g) => g.minPlayers <= count && count <= g.maxPlayers)
-          .toList();
+      // A game counts as seating the group with the expansions the primary
+      // player owns for it, e.g. a 4-player game with its 5-6 extension.
+      pool = pool.where((g) {
+        final range = widget.model.playerRangeFor(g);
+        return range.min <= count && count <= range.max;
+      }).toList();
     }
     if (_playFilter == _PlayFilter.all || !widget.model.playsLoaded) {
       return pool;
@@ -252,11 +261,14 @@ class _GameNightViewState extends State<GameNightView> {
         playCounts: _playCounts,
         lockedEmpty: lockedEmpty,
       );
-      _expansions = widget.planner.pickExpansions(
-        _lineup.main,
-        widget.expansions,
-      );
-      _showAllExpansions = false;
+      _expansions = {
+        for (final slot in _expandableSlots)
+          slot: widget.planner.pickExpansions(
+            _lineup.slot(slot),
+            widget.expansions,
+          ),
+      };
+      _showAllExpansions.clear();
       _syncSlotSources();
     });
   }
@@ -436,7 +448,7 @@ class _GameNightViewState extends State<GameNightView> {
           if (_lineup.filler != null && _lineup.main != null)
             _buildChangeover(context, GameNightSlot.main, _lineup.main!),
           _buildSlot(context, GameNightSlot.main, 'Main', 'The centrepiece', 1),
-          if (_expansions.isNotEmpty) _buildExpansions(context),
+          _buildExpansions(context, GameNightSlot.main),
           _buildSlot(
             context,
             GameNightSlot.backup,
@@ -444,6 +456,7 @@ class _GameNightViewState extends State<GameNightView> {
             'If the mood shifts',
             2,
           ),
+          _buildExpansions(context, GameNightSlot.backup),
           if (_outroApplies && _includeOutro) ...[
             if (_lineup.main != null && _lineup.outro != null)
               _buildChangeover(context, GameNightSlot.outro, _lineup.outro!),
@@ -678,18 +691,27 @@ class _GameNightViewState extends State<GameNightView> {
     );
   }
 
-  /// The owned expansions for the main, under it as a lighter card: up to
+  /// The owned expansions for [slot]'s game, under it as a lighter card: up to
   /// [GameNightPlanner.maxSuggestedExpansions] as compact tiles, with the rest
-  /// behind a "+N more" toggle. They follow the main, so none has a pin.
-  Widget _buildExpansions(BuildContext context) {
+  /// behind a "+N more" toggle. They follow their game, so none has a pin.
+  /// Nothing when the game has no owned expansions.
+  Widget _buildExpansions(BuildContext context, GameNightSlot slot) {
+    final expansions = _expansions[slot] ?? const <Game>[];
+    if (expansions.isEmpty) return const SizedBox.shrink();
     final scheme = Theme.of(context).colorScheme;
     const suggested = GameNightPlanner.maxSuggestedExpansions;
-    final hidden = _expansions.length - suggested;
-    final shown = _showAllExpansions || hidden <= 0
-        ? _expansions
-        : _expansions.take(suggested).toList();
+    final showAll = _showAllExpansions.contains(slot);
+    final hidden = expansions.length - suggested;
+    final shown = showAll || hidden <= 0
+        ? expansions
+        : expansions.take(suggested).toList();
+    // The main keeps the unprefixed keys it had before other slots had any.
+    final keyPrefix = slot == GameNightSlot.main
+        ? 'game-night'
+        : 'game-night-${slot.name}';
+    final slotLabel = slot == GameNightSlot.main ? 'main' : slot.name;
     return Card(
-      key: const ValueKey('game-night-expansions'),
+      key: ValueKey('$keyPrefix-expansions'),
       color: scheme.surfaceContainerLow,
       margin: const EdgeInsets.only(left: 24, bottom: 12),
       shape: RoundedRectangleBorder(
@@ -706,9 +728,9 @@ class _GameNightViewState extends State<GameNightView> {
                 Icon(Icons.extension, size: 16, color: scheme.onSurfaceVariant),
                 const SizedBox(width: 4),
                 Text(
-                  _expansions.length == 1
-                      ? 'Expansion · Add to the main'
-                      : 'Expansions · Add to the main',
+                  expansions.length == 1
+                      ? 'Expansion · Add to the $slotLabel'
+                      : 'Expansions · Add to the $slotLabel',
                   style: Theme.of(context).textTheme.titleSmall?.copyWith(
                     color: scheme.onSurface,
                     fontWeight: FontWeight.w700,
@@ -723,11 +745,11 @@ class _GameNightViewState extends State<GameNightView> {
               children: [
                 for (final expansion in shown)
                   GameExpansionCard(
-                    key: ValueKey('game-night-expansion-${expansion.id}'),
+                    key: ValueKey('$keyPrefix-expansion-${expansion.id}'),
                     expansion: expansion,
                     label: shortExpansionName(
                       expansion.name,
-                      _lineup.main?.name,
+                      _lineup.slot(slot)?.name,
                     ),
                     onTap: () => _openGameDetail(context, expansion),
                   ),
@@ -737,12 +759,13 @@ class _GameNightViewState extends State<GameNightView> {
               Align(
                 alignment: Alignment.centerLeft,
                 child: TextButton(
-                  key: const ValueKey('game-night-expansions-more'),
-                  onPressed: () =>
-                      setState(() => _showAllExpansions = !_showAllExpansions),
-                  child: Text(
-                    _showAllExpansions ? 'Show fewer' : '+$hidden more you own',
-                  ),
+                  key: ValueKey('$keyPrefix-expansions-more'),
+                  onPressed: () => setState(() {
+                    if (!_showAllExpansions.remove(slot)) {
+                      _showAllExpansions.add(slot);
+                    }
+                  }),
+                  child: Text(showAll ? 'Show fewer' : '+$hidden more you own'),
                 ),
               ),
           ],

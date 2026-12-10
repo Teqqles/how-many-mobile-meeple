@@ -23,8 +23,10 @@ import '../../network_content_widget.dart';
 import '../../screen_tools.dart';
 
 import 'package:how_many_mobile_meeple/components/game_thumbnail.dart';
+import 'package:how_many_mobile_meeple/components/owned_expansions_strip.dart';
 import 'package:how_many_mobile_meeple/components/rating_badge.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
+import 'package:how_many_mobile_meeple/model/owned_expansions.dart';
 import 'package:how_many_mobile_meeple/model/settings.dart';
 
 class EnhancedListGamesDisplayPage extends NetworkWidget with AppPage {
@@ -84,6 +86,9 @@ class _GameListBody extends StatefulWidget {
 
 class _GameListBodyState extends State<_GameListBody> with ScreenTools {
   bool _showIgnored = false;
+
+  /// Base games whose owned expansions are unfolded under their row.
+  final Set<int> _unfolded = {};
 
   @override
   void initState() {
@@ -367,11 +372,77 @@ class _GameListBodyState extends State<_GameListBody> with ScreenTools {
           return true;
         }
       },
-      child: _buildRow(context, game, index, isFav),
+      child: _buildRowWithExpansions(context, game, index, isFav),
     );
   }
 
-  Widget _buildRow(BuildContext context, Game game, int index, bool isFav) {
+  /// The game's row, with the primary player's owned expansions for it folded
+  /// underneath: a toggle in the row opens them as a strip of cards.
+  Widget _buildRowWithExpansions(
+    BuildContext context,
+    Game game,
+    int index,
+    bool isFav,
+  ) {
+    final expansions = game.isExpansion
+        ? const <Game>[]
+        : widget.model.ownedExpansionsFor(game.id);
+    final row = _buildRow(context, game, index, isFav, expansions);
+    if (expansions.isEmpty || !_unfolded.contains(game.id)) return row;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        row,
+        UnfoldedExpansions(
+          key: ValueKey('list-expansions-${game.id}'),
+          baseId: game.id,
+          baseName: game.name,
+          expansions: expansions,
+        ),
+      ],
+    );
+  }
+
+  /// The player range [game] reaches with [expansions], after its own range,
+  /// when they stretch it: a 2-4 game with a 5-6 extension adds "2-6p".
+  List<Widget> _expansionSeats(
+    BuildContext context,
+    Game game,
+    List<Game> expansions,
+  ) {
+    if (expansions.isEmpty) return const [];
+    final range = playerRangeWithExpansions(game, expansions);
+    if (range.min == game.minPlayers && range.max == game.maxPlayers) {
+      return const [];
+    }
+    final color = Theme.of(context).colorScheme.primary;
+    return [
+      const SizedBox(width: 4),
+      Tooltip(
+        message: 'With your expansions',
+        child: Row(
+          key: ValueKey('list-expansion-seats-${game.id}'),
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.extension, size: 11, color: color),
+            const SizedBox(width: 2),
+            Text(
+              playerRangeLabel(range),
+              style: TextStyle(fontSize: 11, color: color),
+            ),
+          ],
+        ),
+      ),
+    ];
+  }
+
+  Widget _buildRow(
+    BuildContext context,
+    Game game,
+    int index,
+    bool isFav,
+    List<Game> expansions,
+  ) {
     final isEven = index % 2 == 0;
     final isWide = isWideScreen(context);
     final favGame = FavouriteGame(
@@ -438,6 +509,7 @@ class _GameListBodyState extends State<_GameListBody> with ScreenTools {
                             color: Theme.of(context).colorScheme.secondary,
                           ),
                         ),
+                        ..._expansionSeats(context, game, expansions),
                         if (widget.model.primaryPlayer != null &&
                             widget.model.isInCollection(game.id)) ...[
                           const SizedBox(width: 6),
@@ -461,6 +533,19 @@ class _GameListBodyState extends State<_GameListBody> with ScreenTools {
                                   : Theme.of(context).colorScheme.error
                                         .withAlpha(180),
                             ),
+                          ),
+                        ],
+                        if (expansions.isNotEmpty) ...[
+                          const SizedBox(width: 6),
+                          ExpansionsFoldToggle(
+                            key: ValueKey('list-expansions-toggle-${game.id}'),
+                            count: expansions.length,
+                            unfolded: _unfolded.contains(game.id),
+                            onTap: () => setState(() {
+                              if (!_unfolded.remove(game.id)) {
+                                _unfolded.add(game.id);
+                              }
+                            }),
                           ),
                         ],
                       ],

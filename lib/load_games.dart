@@ -9,6 +9,8 @@ import 'package:how_many_mobile_meeple/model/game_request.dart';
 import 'package:how_many_mobile_meeple/model/item.dart';
 
 import 'model/game.dart';
+import 'model/owned_expansions.dart';
+import 'model/settings.dart';
 import 'model/game_sources.dart';
 import 'model/games.dart';
 
@@ -37,6 +39,63 @@ class LoadGames {
     }
 
     return (games: games, sources: GameSources.fromSources(loaded));
+  }
+
+  /// Fetches the pool for [request], plus the games only expansions seat
+  /// (see [expansionSeatedGames]).
+  static Future<Games> fetchGamesWithExpansionSeats(
+    GameRequest request,
+    Map<int, List<Game>> ownedExpansionsByBase,
+  ) async {
+    final games = await fetchGames(request);
+    final extras = await expansionSeatedGames(
+      request,
+      games,
+      ownedExpansionsByBase,
+    );
+    return extras.isEmpty ? games : games.addGames(Games(gamesByName: extras));
+  }
+
+  /// The base games, keyed by name, that [games] - fetched for [request] -
+  /// lacks but that seat the requested player count thanks to expansions the
+  /// primary player owns ([ownedExpansionsByBase], keyed by base game id).
+  /// The API filters on a game's own player counts, so these are fetched again
+  /// without the player filters - every other filter still applies - and kept
+  /// only if the game with its expansions seats the count. No request is made
+  /// unless an owned expansion seats the count for a game [games] lacks.
+  static Future<Map<String, Game>> expansionSeatedGames(
+    GameRequest request,
+    Games games,
+    Map<int, List<Game>> ownedExpansionsByBase,
+  ) async {
+    final count = int.tryParse(
+      request.headers[Settings.filterNumberOfPlayers.header!] ?? '',
+    );
+    if (count == null || ownedExpansionsByBase.isEmpty) return const {};
+
+    final present = {for (final g in games.games) g.id};
+    final candidates = {
+      for (final entry in ownedExpansionsByBase.entries)
+        if (!present.contains(entry.key) &&
+            entry.value.any(
+              (e) => e.minPlayers <= count && count <= e.maxPlayers,
+            ))
+          entry.key,
+    };
+    if (candidates.isEmpty) return const {};
+
+    final unfiltered = Map<String, String>.from(request.headers)
+      ..remove(Settings.filterNumberOfPlayers.header)
+      ..remove(Settings.filterUsingUserRecommendations.header);
+    final everyCount = await fetchGames(
+      GameRequest(items: request.items, headers: unfiltered),
+    );
+    return {
+      for (final game in everyCount.games)
+        if (candidates.contains(game.id) &&
+            seatsWithExpansions(game, ownedExpansionsByBase[game.id]!, count))
+          game.name: game,
+    };
   }
 
   static Future<http.Response> _fetchItem(

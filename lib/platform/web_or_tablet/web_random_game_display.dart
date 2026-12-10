@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:how_many_mobile_meeple/components/feature_drawer.dart';
 import 'package:how_many_mobile_meeple/components/plays_loading_indicator.dart';
 import 'package:how_many_mobile_meeple/components/game_image_with_stats.dart';
+import 'package:how_many_mobile_meeple/components/owned_expansions_strip.dart';
 import 'package:how_many_mobile_meeple/components/recommendations_widget.dart';
 import 'package:how_many_mobile_meeple/favourites/game_action_buttons.dart';
 import 'package:how_many_mobile_meeple/favourites/ignored_games_service.dart';
@@ -81,6 +82,10 @@ class WebRandomGameDisplayPage extends GameDisplayPage {
               ),
               AppDefaultPadding(child: GameImageWithStats(game: game)),
               GameActionButtons(game: game),
+              OwnedExpansionsSection(
+                baseGame: game,
+                expansions: model.ownedExpansionsFor(game.id),
+              ),
               RecommendationsWidget(sourceGame: game, model: model),
             ],
           ),

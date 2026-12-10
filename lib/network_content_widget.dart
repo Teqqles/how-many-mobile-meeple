@@ -247,7 +247,10 @@ class _GameFetcherState extends State<_GameFetcher> {
     final request = widget.model.buildRequest();
     _fetching = true;
     _inflightRequest = request;
-    _future = LoadGames.fetchGames(request).then((games) => (games, request));
+    _future = LoadGames.fetchGamesWithExpansionSeats(
+      request,
+      widget.model.ownedExpansionsByBase,
+    ).then((games) => (games, request));
     _future!.then(
       (_) {
         if (mounted) setState(() => _fetching = false);

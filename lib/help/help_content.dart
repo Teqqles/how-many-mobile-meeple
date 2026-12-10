@@ -273,7 +273,12 @@ class HelpContent {
           body:
               'A game lists all its expansions, with a tick on the ones your '
               'primary player owns. An expansion links back to the games it '
-              'expands and shows the rest of its family.',
+              'expands and shows the rest of its family. The expansions your '
+              'primary player owns also show under the random pick and the '
+              'Game Night main and backup, and fold under each game in the '
+              'list, favourites and Shelf of Shame. They count toward player '
+              'counts too: with a 5-6 player extension, a 4-player game shows '
+              'up for six.',
         ),
         HelpItem(
           icon: Icons.open_in_new,

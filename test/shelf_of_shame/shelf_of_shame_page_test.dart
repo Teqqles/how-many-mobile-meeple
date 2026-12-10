@@ -233,6 +233,48 @@ void main() {
       expect(find.text('Wingspan'), findsNothing);
     });
 
+    testWidgets('nudges about expansions bought for an unplayed game', (
+      tester,
+    ) async {
+      HttpRetryClient.setTestClient(
+        mockApiClient(
+          collection: [
+            _gameJson(1, 'Wingspan'),
+            _gameJson(2, 'Catan'),
+            {
+              ..._gameJson(20, 'Catan: Seafarers'),
+              'image': '',
+              'expansion': true,
+              'expands': [2],
+            },
+          ],
+          plays: [],
+        ),
+      );
+
+      final model = AppModel();
+      await model.addItem(Item('testuser'));
+
+      await tester.pumpWidget(_buildTestApp(model));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.byKey(const ValueKey('shelf-expansions-toggle-2')),
+        findsOneWidget,
+      );
+      expect(find.text('You even bought the expansion!'), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('shelf-expansions-toggle-1')),
+        findsNothing,
+      );
+
+      await tester.tap(find.byKey(const ValueKey('shelf-expansions-toggle-2')));
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const ValueKey('shelf-expansions-2')), findsOneWidget);
+      expect(find.text('Seafarers'), findsOneWidget);
+    });
+
     testWidgets('shows unplayed count in banner', (tester) async {
       HttpRetryClient.setTestClient(
         mockApiClient(

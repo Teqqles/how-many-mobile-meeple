@@ -3,6 +3,12 @@
 All notable changes to this project are documented here.
 This file is auto-generated from conventional commits on each release.
 
+## [v3.4.0] - 2026-12-10
+
+### Added
+- suggest owned expansions in Game Night and list a game's expansions
+- credit a game night slot to the owner with the most expansions
+
 ## [v3.2.0] - 2026-12-03
 
 ### Added

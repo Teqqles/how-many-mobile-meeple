@@ -1,6 +1,11 @@
 {
-  "version": "3.4.0",
+  "version": "3.5.0",
   "recent_changes": [
+    {
+      "type": "feat",
+      "scope": "",
+      "description": "show the primary player's owned expansions across the app"
+    },
     {
       "type": "feat",
       "scope": "",

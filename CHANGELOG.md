@@ -3,6 +3,11 @@
 All notable changes to this project are documented here.
 This file is auto-generated from conventional commits on each release.
 
+## [v3.2.0] - 2026-12-03
+
+### Added
+- share the current search from the list and random pages
+
 ## [v3.1.0] - 2026-09-19
 
 ### Added

@@ -117,6 +117,40 @@ void main() {
       expect(games.games.map((g) => g.name), ['Party']);
     });
 
+    group('with the base games from the collection', () {
+      Game base(int id, String name, int min, int max) =>
+          Game.fromJson(_json(id, name, min, max));
+
+      test('still adds a game its extension stretches to the count', () async {
+        final games = await LoadGames.fetchGamesWithExpansionSeats(
+          _request(),
+          {
+            2: [_extension(20, 2, 5, 6)],
+          },
+          {2: base(2, 'Catan', 2, 4)},
+        );
+
+        expect(
+          games.games.map((g) => g.name),
+          unorderedEquals(['Party', 'Catan']),
+        );
+      });
+
+      test('skips a game that seats the count on its own', () async {
+        // A 2-6 game missing from a 6-player fetch was left out by another
+        // filter, so fetching it again cannot help.
+        await LoadGames.fetchGamesWithExpansionSeats(
+          _request(),
+          {
+            2: [_extension(20, 2, 5, 6)],
+          },
+          {2: base(2, 'Catan', 2, 6)},
+        );
+
+        expect(requests, hasLength(1));
+      });
+    });
+
     test('makes no second request without a player filter', () async {
       await LoadGames.fetchGamesWithExpansionSeats(_request(players: null), {
         2: [_extension(20, 2, 5, 6)],

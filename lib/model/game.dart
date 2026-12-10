@@ -50,6 +50,9 @@ class Game {
     this.expands = const [],
   });
 
+  /// The game's own player counts, as a range.
+  ({int min, int max}) get playerRange => (min: minPlayers, max: maxPlayers);
+
   factory Game.fromJson(Map<String, dynamic> json) {
     return Game(
       id: json['id'],

@@ -59,7 +59,7 @@ class AppModel extends ChangeNotifier {
   Set<int> _collectionGameIds = {};
   Set<int> _ownedExpansionIds = {};
   Map<int, List<Game>> _ownedExpansionsByBase = {};
-  Map<int, String> _collectionGameNames = {};
+  Map<int, Game> _collectionBaseGames = {};
   Map<int, String> _collectionThumbnails = {};
   PlayLogService? _playLog;
   bool _disposed = false;
@@ -84,7 +84,7 @@ class AppModel extends ChangeNotifier {
     _collectionGameIds = {};
     _ownedExpansionIds = {};
     _ownedExpansionsByBase = {};
-    _collectionGameNames = {};
+    _collectionBaseGames = {};
     _collectionThumbnails = {};
     _persistPrimaryPlayer();
     notifyListeners();
@@ -116,30 +116,32 @@ class AppModel extends ChangeNotifier {
 
   /// The names of the base games in the primary player's collection, by id.
   /// Empty until [loadPlays] has run.
-  Map<int, String> get collectionGameNames => _collectionGameNames;
+  Map<int, String> get collectionGameNames => {
+    for (final game in _collectionBaseGames.values) game.id: game.name,
+  };
 
-  /// The player counts [game] seats with the primary player's expansions for
-  /// it added (see [playerRangeWithExpansions]). The game's own range when
-  /// they own none.
-  ({int min, int max}) playerRangeFor(Game game) =>
-      playerRangeWithExpansions(game, ownedExpansionsFor(game.id));
+  /// Fetches the pool for [request], with the base games that only the
+  /// primary player's owned expansions seat at its player count added (see
+  /// LoadGames.expansionSeatedGames).
+  Future<Games> fetchPool(GameRequest request) =>
+      LoadGames.fetchGamesWithExpansionSeats(
+        request,
+        _ownedExpansionsByBase,
+        _collectionBaseGames,
+      );
 
   @visibleForTesting
   void setPlaysForTest({
     required Map<int, PlayData> playsData,
     required Set<int> collectionGameIds,
-    Set<int> ownedExpansionIds = const {},
     List<Game> ownedExpansions = const [],
-    Map<int, String> collectionGameNames = const {},
+    List<Game> collectionBaseGames = const [],
     bool loaded = true,
   }) {
-    _collectionGameNames = collectionGameNames;
+    _collectionBaseGames = {for (final g in collectionBaseGames) g.id: g};
     _playsData = playsData;
     _collectionGameIds = collectionGameIds;
-    _ownedExpansionIds = {
-      ...ownedExpansionIds,
-      for (final e in ownedExpansions) e.id,
-    };
+    _ownedExpansionIds = {for (final e in ownedExpansions) e.id};
     _ownedExpansionsByBase = groupExpansionsByBase(ownedExpansions);
     _playsLoaded = loaded;
     notifyListeners();
@@ -328,10 +330,10 @@ class AppModel extends ChangeNotifier {
           if (g['expansion'] == true) Game.fromJson(g as Map<String, dynamic>),
       ];
       _ownedExpansionIds = {for (final e in expansions) e.id};
-      _collectionGameNames = {
+      _collectionBaseGames = {
         for (final g in collection)
           if (g['expansion'] != true && g['name'] is String)
-            g['id'] as int: g['name'] as String,
+            g['id'] as int: Game.fromJson(g as Map<String, dynamic>),
       };
       _ownedExpansionsByBase = groupExpansionsByBase(expansions);
       unawaited(_topUpCacheForExpansionSeats());
@@ -365,6 +367,7 @@ class AppModel extends ChangeNotifier {
         request,
         cache.games,
         _ownedExpansionsByBase,
+        _collectionBaseGames,
       );
       if (extras.isEmpty || _disposed) return;
       if (!identical(cache, _bggCache) || request != buildRequest()) return;

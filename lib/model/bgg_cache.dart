@@ -96,9 +96,8 @@ class BggCache {
     );
     if (fresh.gamesByName.isEmpty) return;
     _games.addGames(fresh);
-    _remainingPool
-      ..addAll(_buildWeightedPool(from: fresh.games))
-      ..shuffle();
+    // Draws pick a random index, so the new entries need no shuffling in.
+    _remainingPool.addAll(_buildWeightedPool(from: fresh.games));
   }
 
   Game? randomIncludingIgnored() {

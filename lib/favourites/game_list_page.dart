@@ -6,6 +6,7 @@ import 'package:how_many_mobile_meeple/components/game_thumbnail.dart';
 import 'package:how_many_mobile_meeple/components/list_empty_state.dart';
 import 'package:how_many_mobile_meeple/components/owned_expansions_strip.dart';
 import 'package:how_many_mobile_meeple/how_many_meeple_app_bar.dart';
+import 'package:how_many_mobile_meeple/model/game.dart';
 import 'package:how_many_mobile_meeple/model/model.dart';
 import 'package:how_many_mobile_meeple/platform/router.dart' as r;
 import 'package:provider/provider.dart';
@@ -33,11 +34,14 @@ class GameListPage extends StatefulWidget {
   State<GameListPage> createState() => _GameListPageState();
 }
 
-class _GameListPageState extends State<GameListPage> with AppPage {
+class _GameListPageState extends State<GameListPage>
+    with AppPage, FoldedExpansions {
+  @override
+  String get expansionsKeyPrefix => 'game-list';
+
   GameListService? _service;
 
   /// Games whose owned expansions are unfolded under their tile.
-  final Set<int> _unfolded = {};
 
   @override
   void initState() {
@@ -87,6 +91,11 @@ class _GameListPageState extends State<GameListPage> with AppPage {
       );
     }
 
+    // Rebuilds the list only when the owned expansions change, not on every
+    // model notification.
+    final expansionsByBase = context.select(
+      (AppModel model) => model.ownedExpansionsByBase,
+    );
     return ListView.builder(
       itemCount: games.length,
       itemBuilder: (context, index) {
@@ -101,7 +110,12 @@ class _GameListPageState extends State<GameListPage> with AppPage {
             child: const Icon(Icons.delete, color: Colors.white),
           ),
           onDismissed: (_) => _service!.remove(game.id),
-          child: _buildGameTileWithExpansions(context, game, index),
+          child: _buildGameTileWithExpansions(
+            context,
+            game,
+            index,
+            expansionsByBase[game.id] ?? const [],
+          ),
         );
       },
     );
@@ -113,22 +127,13 @@ class _GameListPageState extends State<GameListPage> with AppPage {
     BuildContext context,
     FavouriteGame game,
     int index,
+    List<Game> expansions,
   ) {
-    final expansions = Provider.of<AppModel>(context)
-        .ownedExpansionsFor(game.id);
-    final tile = _buildGameTile(context, game, index, expansions.length);
-    if (expansions.isEmpty || !_unfolded.contains(game.id)) return tile;
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        tile,
-        UnfoldedExpansions(
-          key: ValueKey('game-list-expansions-${game.id}'),
-          baseId: game.id,
-          baseName: game.name,
-          expansions: expansions,
-        ),
-      ],
+    return withUnfoldedExpansions(
+      _buildGameTile(context, game, index, expansions.length),
+      baseId: game.id,
+      baseName: game.name,
+      expansions: expansions,
     );
   }
 
@@ -150,14 +155,7 @@ class _GameListPageState extends State<GameListPage> with AppPage {
             ? null
             : Align(
                 alignment: Alignment.centerLeft,
-                child: ExpansionsFoldToggle(
-                  key: ValueKey('game-list-expansions-toggle-${game.id}'),
-                  count: expansionCount,
-                  unfolded: _unfolded.contains(game.id),
-                  onTap: () => setState(() {
-                    if (!_unfolded.remove(game.id)) _unfolded.add(game.id);
-                  }),
-                ),
+                child: expansionsFoldToggle(game.id, expansionCount),
               ),
         trailing: IconButton(
           icon: Icon(

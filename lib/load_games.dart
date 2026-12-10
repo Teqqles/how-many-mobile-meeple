@@ -45,13 +45,15 @@ class LoadGames {
   /// (see [expansionSeatedGames]).
   static Future<Games> fetchGamesWithExpansionSeats(
     GameRequest request,
-    Map<int, List<Game>> ownedExpansionsByBase,
-  ) async {
+    Map<int, List<Game>> ownedExpansionsByBase, [
+    Map<int, Game> ownedBaseGames = const {},
+  ]) async {
     final games = await fetchGames(request);
     final extras = await expansionSeatedGames(
       request,
       games,
       ownedExpansionsByBase,
+      ownedBaseGames,
     );
     return extras.isEmpty ? games : games.addGames(Games(gamesByName: extras));
   }
@@ -63,24 +65,33 @@ class LoadGames {
   /// without the player filters - every other filter still applies - and kept
   /// only if the game with its expansions seats the count. No request is made
   /// unless an owned expansion seats the count for a game [games] lacks.
+  ///
+  /// [ownedBaseGames] - the base games in the primary player's collection, by
+  /// id - narrows that further: a base game that seats the count on its own
+  /// was left out by another filter, so fetching it again cannot help.
   static Future<Map<String, Game>> expansionSeatedGames(
     GameRequest request,
     Games games,
-    Map<int, List<Game>> ownedExpansionsByBase,
-  ) async {
+    Map<int, List<Game>> ownedExpansionsByBase, [
+    Map<int, Game> ownedBaseGames = const {},
+  ]) async {
     final count = int.tryParse(
       request.headers[Settings.filterNumberOfPlayers.header!] ?? '',
     );
     if (count == null || ownedExpansionsByBase.isEmpty) return const {};
 
+    bool mightSeat(int baseId, List<Game> expansions) {
+      final base = ownedBaseGames[baseId];
+      final seatsAlone = base != null && rangeSeats(base.playerRange, count);
+      return !seatsAlone &&
+          expansions.any((e) => rangeSeats(e.playerRange, count));
+    }
+
     final present = {for (final g in games.games) g.id};
     final candidates = {
-      for (final entry in ownedExpansionsByBase.entries)
-        if (!present.contains(entry.key) &&
-            entry.value.any(
-              (e) => e.minPlayers <= count && count <= e.maxPlayers,
-            ))
-          entry.key,
+      for (final MapEntry(key: baseId, value: expansions)
+          in ownedExpansionsByBase.entries)
+        if (!present.contains(baseId) && mightSeat(baseId, expansions)) baseId,
     };
     if (candidates.isEmpty) return const {};
 

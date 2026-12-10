@@ -344,7 +344,7 @@ void main() {
       model.setPlaysForTest(
         playsData: const {},
         collectionGameIds: const {68448},
-        ownedExpansionIds: const {111661},
+        ownedExpansions: [cities],
       );
       final expansions = _FakeExpansionsFetcher({
         68448: [armada, cities, leaders],

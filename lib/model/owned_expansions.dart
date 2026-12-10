@@ -36,17 +36,31 @@ Map<int, List<Game>> groupExpansionsByBase(Iterable<Game> expansions) {
   return (min: min, max: max);
 }
 
-/// Whether [base] seats [count] players once [expansions] are added (see
-/// [playerRangeWithExpansions]).
-bool seatsWithExpansions(Game base, Iterable<Game> expansions, int count) {
+/// The range [base] seats with [expansions] added, or null when they add no
+/// player counts to its own.
+({int min, int max})? stretchedPlayerRange(
+  Game base,
+  Iterable<Game> expansions,
+) {
   final range = playerRangeWithExpansions(base, expansions);
-  return range.min <= count && count <= range.max;
+  return range == base.playerRange ? null : range;
 }
 
+/// Whether [range] includes [count] players.
+bool rangeSeats(({int min, int max}) range, int count) =>
+    range.min <= count && count <= range.max;
+
+/// Whether [base] seats [count] players once [expansions] are added (see
+/// [playerRangeWithExpansions]).
+bool seatsWithExpansions(Game base, Iterable<Game> expansions, int count) =>
+    rangeSeats(playerRangeWithExpansions(base, expansions), count);
+
 /// A player range as the app writes it: "4p" when it is a single count,
-/// "2-6p" otherwise.
-String playerRangeLabel(({int min, int max}) range) =>
-    range.min == range.max ? '${range.min}p' : '${range.min}-${range.max}p';
+/// "2-6p" otherwise. [suffix] replaces the "p", e.g. " players".
+String playerRangeLabel(({int min, int max}) range, {String suffix = 'p'}) =>
+    range.min == range.max
+    ? '${range.min}$suffix'
+    : '${range.min}-${range.max}$suffix';
 
 /// The base games with the most owned expansions, most first and then by
 /// name, at most [limit]. Only games named in [baseNames] - the base games

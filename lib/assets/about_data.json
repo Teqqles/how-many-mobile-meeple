@@ -1,6 +1,11 @@
 {
-  "version": "3.6.0",
+  "version": "3.7.0",
   "recent_changes": [
+    {
+      "type": "feat",
+      "scope": "",
+      "description": "year in review story (#153)"
+    },
     {
       "type": "feat",
       "scope": "",
@@ -52,13 +57,6 @@
     {
       "number": 154,
       "title": "Rivals: head-to-head records against the people you play with",
-      "labels": [
-        "enhancement"
-      ]
-    },
-    {
-      "number": 153,
-      "title": "Year in Review: a graphical, shareable summary of a year of plays",
       "labels": [
         "enhancement"
       ]
@@ -202,6 +200,16 @@
     {
       "number": 98,
       "title": "Play log - Server-side backup and cross-device sync",
+      "labels": []
+    },
+    {
+      "number": 94,
+      "title": "Scope Consumer widgets to reduce unnecessary rebuilds",
+      "labels": []
+    },
+    {
+      "number": 89,
+      "title": "Setting to hide Shelf of Shame and play stats",
       "labels": []
     }
   ]

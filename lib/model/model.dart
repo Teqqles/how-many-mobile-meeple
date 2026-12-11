@@ -3,12 +3,14 @@ import 'dart:convert';
 
 import 'package:flutter/cupertino.dart';
 import 'package:how_many_mobile_meeple/api/collection_analytics_service.dart';
+import 'package:how_many_mobile_meeple/api/game_detail_service.dart';
 import 'package:how_many_mobile_meeple/model/collection_analytics.dart';
 import 'package:how_many_mobile_meeple/api/http_retry_client.dart';
 import 'package:how_many_mobile_meeple/api/plays_service.dart';
 import 'package:how_many_mobile_meeple/model/filter_seeder.dart';
 import 'package:how_many_mobile_meeple/model/game_night.dart';
 import 'package:how_many_mobile_meeple/model/play_data.dart';
+import 'package:how_many_mobile_meeple/play_log/play_log_entry.dart';
 import 'package:how_many_mobile_meeple/play_log/play_log_service.dart';
 import 'package:how_many_mobile_meeple/platform/web/url_fragment_extractor.dart';
 import 'package:how_many_mobile_meeple/storage/preferences_history_interface.dart';
@@ -28,7 +30,9 @@ import 'package:how_many_mobile_meeple/model/item.dart';
 import '../api/prefetch_service.dart';
 import '../app_common.dart';
 import '../load_games.dart';
+import 'game_play.dart';
 import 'owned_expansions.dart';
+import 'thumbnail_lookups.dart';
 import 'game.dart';
 import 'games.dart';
 import 'items.dart';
@@ -61,6 +65,12 @@ class AppModel extends ChangeNotifier {
   Map<int, List<Game>> _ownedExpansionsByBase = {};
   Map<int, Game> _collectionBaseGames = {};
   Map<int, String> _collectionThumbnails = {};
+
+  /// Thumbnails looked up for played games outside the collection, as their
+  /// rows come on screen. Kept across player changes and reloads: a game's
+  /// thumbnail is the same for everyone. Notifies on its own, so an arrival
+  /// rebuilds the thumbnails waiting on it, not every page on this model.
+  final ThumbnailLookups thumbnailLookups;
   PlayLogService? _playLog;
   bool _disposed = false;
 
@@ -167,8 +177,10 @@ class AppModel extends ChangeNotifier {
     return username;
   }
 
-  /// Thumbnail URL for a game if we have it (from the collection), else null.
-  String? thumbnailFor(int gameId) => _collectionThumbnails[gameId];
+  /// Thumbnail URL for a game if we have it - from the collection, or looked
+  /// up by [thumbnailLookups] - else null.
+  String? thumbnailFor(int gameId) =>
+      _collectionThumbnails[gameId] ?? thumbnailLookups[gameId];
 
   /// Every individual play loaded from BGG, flattened across games and paired
   /// with the game it belongs to. Aggregated-only games contribute nothing.
@@ -181,6 +193,25 @@ class AppModel extends ChangeNotifier {
           thumbnail: _collectionThumbnails[data.gameId],
           play: play,
         ),
+  ];
+
+  /// Every play the primary player has made, as summaries see them: each
+  /// individual BGG play plus each play logged here, unordered.
+  List<GamePlay> get allPlays => [
+    for (final record in bggPlays)
+      GamePlay(
+        gameId: record.gameId,
+        name: record.gameName,
+        thumbnail: record.thumbnail,
+        date: record.play.date,
+      ),
+    for (final entry in _playLog?.entries ?? const <PlayLogEntry>[])
+      GamePlay(
+        gameId: entry.gameId,
+        name: entry.name,
+        thumbnail: entry.thumbnail,
+        date: entry.playedAt,
+      ),
   ];
 
   /// Attaches the local play log so locally logged plays are counted alongside
@@ -382,6 +413,7 @@ class AppModel extends ChangeNotifier {
   void dispose() {
     _disposed = true;
     _playsRetry.cancel();
+    thumbnailLookups.dispose();
     _analyticsRetry.cancel();
     // Flush any pending debounced write so a change made just before the user
     // navigates away is not lost.
@@ -437,9 +469,15 @@ class AppModel extends ChangeNotifier {
   AppModel({
     PreferencesHistoryInterface? preferencesHistory,
     UrlFragmentExtractor? urlExtractor,
+    ThumbnailLookup? lookUpThumbnail,
+    ThumbnailStore? thumbnailStore,
   }) : _preferencesHistory =
            preferencesHistory ?? StorageFactory.getPreferencesHistory(),
-       _extractor = urlExtractor ?? UrlFragmentExtractor(Uri.base) {
+       _extractor = urlExtractor ?? UrlFragmentExtractor(Uri.base),
+       thumbnailLookups = ThumbnailLookups(
+         lookUpThumbnail ?? GameDetailService.fetchThumbnail,
+         store: thumbnailStore ?? const PrefsThumbnailStore(),
+       ) {
     _settings = Settings.defaultSettings();
   }
 

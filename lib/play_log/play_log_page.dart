@@ -2,14 +2,19 @@ import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:how_many_mobile_meeple/app_page.dart';
 import 'package:how_many_mobile_meeple/components/feature_drawer.dart';
-import 'package:how_many_mobile_meeple/components/game_thumbnail.dart';
+import 'package:how_many_mobile_meeple/components/lazy_game_thumbnail.dart';
 import 'package:how_many_mobile_meeple/components/list_empty_state.dart';
 import 'package:how_many_mobile_meeple/how_many_meeple_app_bar.dart';
+import 'package:how_many_mobile_meeple/model/game_play.dart';
 import 'package:how_many_mobile_meeple/model/model.dart';
 import 'package:how_many_mobile_meeple/model/play_data.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'log_play_dialog.dart';
 import 'play_date_format.dart';
+import 'play_grid.dart';
+import 'play_grid_view.dart';
+import 'play_log_file.dart';
 import 'play_log_entry.dart';
 import 'play_log_service.dart';
 
@@ -30,11 +35,18 @@ class _HistoryItem {
 
   String? get thumbnail => local?.thumbnail ?? bgg?.thumbnail;
 
+  /// When it was played: null for a BGG play recorded without a date.
+  DateTime? get playedOn => local?.playedAt ?? bgg!.play.date;
+
   /// A stable date used for sorting; BGG plays with no date sort last.
-  DateTime get date =>
-      local?.playedAt ??
-      bgg!.play.date ??
-      DateTime.fromMillisecondsSinceEpoch(0);
+  DateTime get date => playedOn ?? DateTime.fromMillisecondsSinceEpoch(0);
+
+  GamePlay get gamePlay => GamePlay(
+    gameId: gameId,
+    name: name,
+    thumbnail: thumbnail,
+    date: playedOn,
+  );
 }
 
 /// Chronological history of plays, newest first.
@@ -42,21 +54,29 @@ class _HistoryItem {
 /// Merges locally logged plays with individual plays loaded from BGG. Local
 /// plays can be edited or removed; BGG plays are shown read-only and badged.
 /// A nudge appears when a previously regular game hasn't been played in a
-/// while.
+/// while. The app bar menu exports and imports the locally logged plays.
 class PlayLogPage extends StatefulWidget {
-  const PlayLogPage({super.key});
+  /// How play log files are saved and opened; defaults to the platform's.
+  final PlayLogFiles? files;
+
+  const PlayLogPage({super.key, this.files});
 
   @override
   State<PlayLogPage> createState() => _PlayLogPageState();
 }
 
 class _PlayLogPageState extends State<PlayLogPage> with AppPage {
+  /// Remembers whether the history was last shown as the thumbnail grid.
+  static const String gridViewKey = 'play_log_grid_view';
+
   PlayLogService? _service;
+  bool _gridView = false;
 
   @override
   void initState() {
     super.initState();
     _loadService();
+    _loadGridView();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       final model = AppModel.of(context, listen: false);
@@ -70,6 +90,18 @@ class _PlayLogPageState extends State<PlayLogPage> with AppPage {
     final service = await PlayLogService.instance();
     service.addListener(_onChanged);
     if (mounted) setState(() => _service = service);
+  }
+
+  Future<void> _loadGridView() async {
+    final prefs = await SharedPreferences.getInstance();
+    final saved = prefs.getBool(gridViewKey);
+    if (saved != null && mounted) setState(() => _gridView = saved);
+  }
+
+  Future<void> _setGridView(bool grid) async {
+    setState(() => _gridView = grid);
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(gridViewKey, grid);
   }
 
   void _onChanged() {
@@ -89,6 +121,7 @@ class _PlayLogPageState extends State<PlayLogPage> with AppPage {
         'Play History',
         context: context,
         helpSection: 'play-log',
+        actions: [if (_service != null) _buildFileMenu()],
       ),
       drawer: const FeatureDrawer(),
       endDrawer: pageDrawer(context),
@@ -96,6 +129,65 @@ class _PlayLogPageState extends State<PlayLogPage> with AppPage {
           ? const Center(child: CircularProgressIndicator())
           : _buildBody(context, AppModel.of(context)),
     );
+  }
+
+  PlayLogFiles get _files => widget.files ?? PlayLogFiles.platform;
+
+  /// Export of every play, logged here or loaded from BGG, and import of
+  /// logged plays (see [PlayLogService.importJson]).
+  Widget _buildFileMenu() {
+    final bggPlays = AppModel.of(context).bggPlays;
+    final canExport = _service!.entries.isNotEmpty || bggPlays.isNotEmpty;
+    final canImport = _files.pick != null;
+    return PopupMenuButton<VoidCallback>(
+      key: const ValueKey('play-log-file-menu'),
+      icon: const Icon(Icons.import_export, size: 20),
+      tooltip: 'Export or import plays',
+      onSelected: (action) => action(),
+      itemBuilder: (_) => [
+        PopupMenuItem(
+          key: const ValueKey('play-log-export'),
+          value: () => _exportPlays(bggPlays),
+          enabled: canExport,
+          child: const ListTile(
+            leading: Icon(Icons.download),
+            title: Text('Export play log'),
+          ),
+        ),
+        if (canImport)
+          PopupMenuItem(
+            key: const ValueKey('play-log-import'),
+            value: _importPlays,
+            child: const ListTile(
+              leading: Icon(Icons.upload),
+              title: Text('Import play log'),
+            ),
+          ),
+      ],
+    );
+  }
+
+  Future<void> _exportPlays(List<BggPlayRecord> bggPlays) async {
+    final now = DateTime.now();
+    final username = AppModel.of(context, listen: false).primaryPlayer;
+    await _files.save(
+      PlayLogFiles.fileName(now, username: username),
+      _service!.exportJson(now: now, username: username, bggPlays: bggPlays),
+    );
+  }
+
+  Future<void> _importPlays() async {
+    final contents = await _files.pick!();
+    if (contents == null || !mounted) return;
+    String message;
+    try {
+      final added = _service!.importJson(contents);
+      message = 'Imported $added new ${added == 1 ? 'play' : 'plays'}';
+    } on FormatException catch (e) {
+      message = "Couldn't import: ${e.message}";
+    }
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(message)));
   }
 
   List<_HistoryItem> _mergedItems(AppModel model) {
@@ -114,6 +206,51 @@ class _PlayLogPageState extends State<PlayLogPage> with AppPage {
     }
 
     final nudge = _buildNudge(context, items);
+    return Column(
+      children: [
+        _buildViewToggle(context),
+        Expanded(
+          child: _gridView
+              ? PlayGridView(
+                  grid: PlayGrid.from(items.map((i) => i.gamePlay)),
+                  header: nudge,
+                )
+              : _buildList(items, nudge),
+        ),
+      ],
+    );
+  }
+
+  /// Switches between the list of plays and the thumbnail grid.
+  Widget _buildViewToggle(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+      child: Align(
+        alignment: Alignment.centerRight,
+        child: SegmentedButton<bool>(
+          key: const ValueKey('play-log-view-toggle'),
+          showSelectedIcon: false,
+          style: const ButtonStyle(visualDensity: VisualDensity.compact),
+          segments: const [
+            ButtonSegment(
+              value: false,
+              icon: Icon(Icons.view_list, key: ValueKey('play-log-view-list')),
+              tooltip: 'List',
+            ),
+            ButtonSegment(
+              value: true,
+              icon: Icon(Icons.grid_view, key: ValueKey('play-log-view-grid')),
+              tooltip: 'Thumbnails by month',
+            ),
+          ],
+          selected: {_gridView},
+          onSelectionChanged: (selection) => _setGridView(selection.single),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildList(List<_HistoryItem> items, Widget? nudge) {
     return ListView.builder(
       itemCount: items.length + (nudge != null ? 1 : 0),
       itemBuilder: (context, index) {
@@ -221,7 +358,7 @@ class _PlayLogPageState extends State<PlayLogPage> with AppPage {
           ? Colors.transparent
           : Theme.of(context).colorScheme.primary.withAlpha(8),
       child: ListTile(
-        leading: GameThumbnail(thumbnail: thumbnail),
+        leading: LazyGameThumbnail(gameId: item.gameId, thumbnail: thumbnail),
         title: Row(
           children: [
             Flexible(child: Text(item.name)),

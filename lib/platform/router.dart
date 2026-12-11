@@ -19,6 +19,8 @@ import 'package:how_many_mobile_meeple/platform/common/game_detail_page.dart'
     deferred as game_detail;
 import 'package:how_many_mobile_meeple/play_log/play_log_page.dart'
     deferred as play_log;
+import 'package:how_many_mobile_meeple/privacy/privacy_page.dart'
+    deferred as privacy;
 import 'package:how_many_mobile_meeple/settings_summary_page.dart'
     deferred as settings_page;
 import 'package:how_many_mobile_meeple/shelf_of_shame/shelf_of_shame_page.dart'
@@ -37,6 +39,7 @@ class Router {
   static const String helpRoute = '/help';
   static const String shelfOfShameRoute = '/shelf-of-shame';
   static const String insightsRoute = '/insights';
+  static const String privacyRoute = '/privacy';
 
   /// Path prefix for a shared Game Night link, e.g. `/gameNight/teqqles`. The
   /// prefix - not a query flag - is what puts the recipient in Game Night mode.
@@ -184,6 +187,13 @@ class Router {
         path: aboutRoute,
         pageBuilder: (_, state) =>
             _page(state, _deferred(about.loadLibrary, () => about.AboutPage())),
+      ),
+      GoRoute(
+        path: privacyRoute,
+        pageBuilder: (_, state) => _page(
+          state,
+          _deferred(privacy.loadLibrary, () => privacy.PrivacyPage()),
+        ),
       ),
       GoRoute(
         path: helpRoute,

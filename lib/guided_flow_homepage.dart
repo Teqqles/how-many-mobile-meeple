@@ -12,7 +12,7 @@ import 'package:how_many_mobile_meeple/guided_flow/step2_whos_playing.dart';
 import 'package:how_many_mobile_meeple/guided_flow/step3_time_available.dart';
 import 'package:how_many_mobile_meeple/guided_flow/step4_game_style.dart';
 import 'package:how_many_mobile_meeple/guided_flow/step5_final_actions.dart';
-import 'package:how_many_mobile_meeple/components/pwa_install_banner.dart';
+import 'package:how_many_mobile_meeple/components/home_banner.dart';
 import 'package:how_many_mobile_meeple/components/pwa_update_banner.dart';
 import 'package:how_many_mobile_meeple/components/disclaimer_text.dart';
 import 'package:how_many_mobile_meeple/components/empty_widget.dart';
@@ -176,7 +176,7 @@ class _GuidedFlowHomePageState extends State<GuidedFlowHomePage> {
           body: Column(
             children: [
               const PwaUpdateBanner(),
-              const PwaInstallBanner(),
+              const HomeBanner(),
               _buildModeToggle(context, model),
               Expanded(child: _buildModeBody(context, model)),
             ],

@@ -91,7 +91,13 @@ class AppModel extends ChangeNotifier {
 
   String? get primaryPlayer => _primaryPlayer;
 
-  set primaryPlayer(String? value) {
+  set primaryPlayer(String? value) => _switchPrimaryPlayer(value);
+
+  /// Every change of primary player comes through here: the last player's
+  /// plays and collection go, so nothing shows them under the new name.
+  /// The new player's plays start loading at once: what shows only with
+  /// plays (Year in Review in the drawer, say) waits on them.
+  void _switchPrimaryPlayer(String? value) {
     if (_primaryPlayer == value) return;
     _playsRetry.cancel();
     _primaryPlayer = value;
@@ -105,9 +111,9 @@ class AppModel extends ChangeNotifier {
     _collectionMinPlaytimes = {};
     _persistPrimaryPlayer();
     notifyListeners();
-    if (value != null) {
-      loadPlays();
-    }
+    // Nothing awaits this load; a failure leaves the plays unloaded, for
+    // the next page that wants them to try again.
+    if (value != null) unawaited(loadPlays().catchError((_) {}));
   }
 
   Map<int, PlayData> get playsData => _playsData;
@@ -347,6 +353,9 @@ class AppModel extends ChangeNotifier {
   bool isInCollection(int gameId) => _collectionGameIds.contains(gameId);
 
   Future<void>? _loadPlaysInFlight;
+
+  /// Whose plays [_loadPlaysInFlight] is loading.
+  String? _loadingPlaysFor;
   final RetryScheduler _playsRetry = RetryScheduler();
 
   String? _analyticsSeededFor;
@@ -398,10 +407,19 @@ class AppModel extends ChangeNotifier {
   @visibleForTesting
   Future<void>? analyticsSeedFuture;
 
+  /// Loads the primary player's plays and collection. A load already under
+  /// way for the same player is shared; one for a previous primary player
+  /// is left to finish unheard.
   Future<void> loadPlays() {
-    if (_primaryPlayer == null) return Future.value();
-    analyticsSeedFuture = _seedFiltersFromAnalytics(_primaryPlayer!);
-    return _loadPlaysInFlight ??= _doLoadPlays();
+    final player = _primaryPlayer;
+    if (player == null) return Future.value();
+    analyticsSeedFuture = _seedFiltersFromAnalytics(player);
+    if (_loadPlaysInFlight case final loading?
+        when _loadingPlaysFor == player) {
+      return loading;
+    }
+    _loadingPlaysFor = player;
+    return _loadPlaysInFlight = _doLoadPlays(player);
   }
 
   // Analytics compute async; early requests can be not-ready (non-200, or an
@@ -446,15 +464,17 @@ class AppModel extends ChangeNotifier {
     );
   }
 
-  Future<void> _doLoadPlays() async {
+  Future<void> _doLoadPlays(String player) async {
     try {
       // The collection was warmed when it was added as a source; this
       // readies the plays for next time without holding up this load.
-      unawaited(PrefetchService.warmPlayer(_primaryPlayer!));
+      unawaited(PrefetchService.warmPlayer(player));
       final results = await Future.wait([
-        PlaysService.fetchPlays(_primaryPlayer!),
-        fetchCollection(_primaryPlayer!),
+        PlaysService.fetchPlays(player),
+        fetchCollection(player),
       ]);
+      // Switched player while this loaded: theirs is loading instead.
+      if (player != _primaryPlayer) return;
       final playsResult = results[0] as PlaysResult;
       final collection = CollectionSnapshot.fromJson(
         results[1] as List<dynamic>,
@@ -474,7 +494,10 @@ class AppModel extends ChangeNotifier {
         _schedulePlaysRetry(playsResult.retryAfterSeconds);
       }
     } finally {
-      _loadPlaysInFlight = null;
+      if (_loadingPlaysFor == player) {
+        _loadPlaysInFlight = null;
+        _loadingPlaysFor = null;
+      }
     }
   }
 
@@ -658,10 +681,7 @@ class AppModel extends ChangeNotifier {
     _items.itemList.add(item);
     final establishedPrimary =
         item.itemType == ItemType.collection && _primaryPlayer == null;
-    if (establishedPrimary) {
-      _primaryPlayer = item.name;
-      _persistPrimaryPlayer();
-    }
+    if (establishedPrimary) _switchPrimaryPlayer(item.name);
     invalidateCache();
     await updateStore();
     // New primary player: seed filter defaults now, not on the next refresh.
@@ -815,10 +835,9 @@ class AppModel extends ChangeNotifier {
       final nextCollection = _items.itemList
           .where((i) => i.itemType == ItemType.collection)
           .toList();
-      _primaryPlayer = nextCollection.isNotEmpty
-          ? nextCollection.first.name
-          : null;
-      _persistPrimaryPlayer();
+      _switchPrimaryPlayer(
+        nextCollection.isNotEmpty ? nextCollection.first.name : null,
+      );
     }
     invalidateCache();
     await _storeItems(_items);

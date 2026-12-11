@@ -458,15 +458,68 @@ class _FigureAndGames extends StatelessWidget {
   final List<GameTally> games;
   final bool active;
 
+  /// Games to pick out: ringed, with their play count, ahead of the rest,
+  /// which are dimmed. Null treats every game alike.
+  final bool Function(GameTally game)? highlight;
+
   const _FigureAndGames({
     required this.figure,
     required this.caption,
     required this.games,
     required this.active,
+    this.highlight,
   });
+
+  /// [games], the highlighted ones first, each group in its own order.
+  List<GameTally> get _ordered {
+    final picked = highlight;
+    if (picked == null) return games;
+    return [...games.where(picked), ...games.where((g) => !picked(g))];
+  }
+
+  Widget _tileFor(GameTally game) {
+    final thumb = _Thumb(game, size: _tile);
+    final picked = highlight;
+    if (picked == null) return thumb;
+    if (!picked(game)) return Opacity(opacity: 0.4, child: thumb);
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        thumb,
+        Positioned.fill(
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(6),
+              border: Border.all(color: Colors.amberAccent, width: 2.5),
+            ),
+          ),
+        ),
+        Positioned(
+          right: -6,
+          bottom: -6,
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+            decoration: BoxDecoration(
+              color: Colors.amberAccent,
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: Text(
+              '${game.plays}×',
+              style: const TextStyle(
+                color: Colors.black87,
+                fontSize: 11,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
+    final games = _ordered;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -487,7 +540,7 @@ class _FigureAndGames extends StatelessWidget {
                   for (final (i, game) in games.take(shown).indexed)
                     Tooltip(
                       message: game.name,
-                      child: _Thumb(game, size: _tile).pop(
+                      child: _tileFor(game).pop(
                         active,
                         delay: Duration(
                           milliseconds: 400 + 25 * math.min(i, 40),
@@ -557,6 +610,7 @@ class _NewOnShelfCard extends StatelessWidget {
             '${played > 0 ? ', and $played of them hit the table' : ''}.',
         games: added,
         active: active,
+        highlight: (game) => game.plays > 0,
       ),
     );
   }

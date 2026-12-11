@@ -10,7 +10,7 @@ import 'package:how_many_mobile_meeple/components/time_filter_widget.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
 import 'package:how_many_mobile_meeple/components/app_default_padding.dart';
-import 'package:how_many_mobile_meeple/components/pwa_install_banner.dart';
+import 'package:how_many_mobile_meeple/components/home_banner.dart';
 
 import 'app_page.dart';
 
@@ -65,7 +65,7 @@ class HomePage extends StatelessWidget with AppPage {
       ),
       body: const Column(
         children: <Widget>[
-          PwaInstallBanner(),
+          HomeBanner(),
           Expanded(
             child: SingleChildScrollView(
               child: Column(

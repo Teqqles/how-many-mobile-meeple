@@ -9,6 +9,7 @@ import 'package:go_router/go_router.dart';
 import 'package:how_many_mobile_meeple/components/list_empty_state.dart';
 import 'package:how_many_mobile_meeple/api/plays_service.dart';
 import 'package:how_many_mobile_meeple/model/collection_snapshot.dart';
+import 'package:how_many_mobile_meeple/year_in_review/curtains.dart';
 import 'package:how_many_mobile_meeple/model/game_play.dart';
 import 'package:how_many_mobile_meeple/model/model.dart';
 import 'package:how_many_mobile_meeple/platform/router.dart' as r;
@@ -73,13 +74,19 @@ class _YearInReviewPageState extends State<YearInReviewPage> {
 
   final _pages = PageController();
   final _focus = FocusNode();
-  final _cardKeys = <StoryCardKind, GlobalKey>{};
+
+  /// Each card on screen, by kind, for rendering it to an image. Not
+  /// GlobalKeys: those on lazily built pages trip the framework when
+  /// pages are swiped back and forth quickly.
+  final _cardContexts = <StoryCardKind, BuildContext>{};
   int? _year;
   int _current = 0;
 
   /// Someone else's history, from a shared link; null until loaded.
   PlayerHistory? _guest;
-  bool _guestLoading = false;
+
+  /// True until the first load of someone else's history settles.
+  bool _guestLoading = true;
 
   /// Their collection, which can arrive long after the plays; the story
   /// shows without it and fills in when it lands.
@@ -172,20 +179,19 @@ class _YearInReviewPageState extends State<YearInReviewPage> {
               final plays = isGuest
                   ? guest?.plays ?? const <GamePlay>[]
                   : model.allPlays;
-              final now = widget.now ?? DateTime.now();
-              final years = YearInReview.reviewableYears(plays, now);
-              // A year that isn't reviewable (too early, or still under way)
-              // opens on the latest one that is.
-              final year = years.contains(_year) ? _year : years.firstOrNull;
-              if (year == null) {
-                return _buildEmpty(
-                  context,
-                  loading: loading,
-                  hasPlays: plays.isNotEmpty,
-                );
-              }
-              final review = _reviewOf(model, guest, plays, year, now);
-              return _buildStory(context, review, years);
+              // Curtains stay shut until this player's plays are in, so
+              // the last player's year (or a partial one) never shows.
+              return Stack(
+                children: [
+                  Curtains(
+                    open: !loading,
+                    child: loading
+                        ? const SizedBox.shrink()
+                        : _buildContent(context, model, guest, plays),
+                  ),
+                  if (loading) _closeButton(context),
+                ],
+              );
             },
           ),
         ),
@@ -193,18 +199,28 @@ class _YearInReviewPageState extends State<YearInReviewPage> {
     );
   }
 
-  Widget _buildEmpty(
-    BuildContext context, {
-    required bool loading,
-    required bool hasPlays,
-  }) {
+  Widget _buildContent(
+    BuildContext context,
+    AppModel model,
+    PlayerHistory? guest,
+    List<GamePlay> plays,
+  ) {
+    final now = widget.now ?? DateTime.now();
+    final years = YearInReview.reviewableYears(plays, now);
+    // A year that isn't reviewable (too early, or still under way) opens on
+    // the latest one that is.
+    final year = years.contains(_year) ? _year : years.firstOrNull;
+    if (year == null) return _buildEmpty(context, hasPlays: plays.isNotEmpty);
+    final review = _reviewOf(model, guest, plays, year, now);
+    return _buildStory(context, review, years);
+  }
+
+  Widget _buildEmpty(BuildContext context, {required bool hasPlays}) {
     return Theme(
       data: ThemeData.dark(),
       child: Stack(
         children: [
-          if (loading)
-            const Center(child: CircularProgressIndicator())
-          else if (hasPlays)
+          if (hasPlays)
             ListEmptyState(
               icon: Icons.auto_awesome,
               title:
@@ -273,24 +289,20 @@ class _YearInReviewPageState extends State<YearInReviewPage> {
                               itemCount: cards.length,
                               onPageChanged: (page) =>
                                   setState(() => _current = page),
-                              itemBuilder: (context, index) => RepaintBoundary(
-                                key: _cardKeys.putIfAbsent(
-                                  cards[index],
-                                  GlobalKey.new,
+                              itemBuilder: (context, index) => _CardBoundary(
+                                key: ValueKey(
+                                  'year-in-review-card-${cards[index].name}',
                                 ),
-                                child: KeyedSubtree(
-                                  key: ValueKey(
-                                    'year-in-review-card-${cards[index].name}',
-                                  ),
-                                  // Cards are for looking at: any drag or tap
-                                  // is the story's, so nothing inside (like the
-                                  // heatmap's own scroll) swallows a swipe.
-                                  child: IgnorePointer(
-                                    child: buildStoryCard(
-                                      cards[index],
-                                      review,
-                                      index == current,
-                                    ),
+                                kind: cards[index],
+                                contexts: _cardContexts,
+                                // Cards are for looking at: any drag or tap
+                                // is the story's, so nothing inside (like the
+                                // heatmap's own scroll) swallows a swipe.
+                                child: IgnorePointer(
+                                  child: buildStoryCard(
+                                    cards[index],
+                                    review,
+                                    index == current,
                                   ),
                                 ),
                               ),
@@ -517,9 +529,10 @@ class _YearInReviewPageState extends State<YearInReviewPage> {
     StoryCardKind card,
     CardImageSaver export,
   ) async {
-    final boundary =
-        _cardKeys[card]?.currentContext?.findRenderObject()
-            as RenderRepaintBoundary?;
+    final context = _cardContexts[card];
+    final boundary = context != null && context.mounted
+        ? context.findRenderObject() as RenderRepaintBoundary?
+        : null;
     if (boundary == null) return;
     final image = await boundary.toImage(
       pixelRatio: _imageWidth / boundary.size.width,
@@ -531,5 +544,39 @@ class _YearInReviewPageState extends State<YearInReviewPage> {
       'howmanymeeple-$year-${card.name}.png',
       png.buffer.asUint8List(),
     );
+  }
+}
+
+/// A card's repaint boundary, which registers itself in [contexts] while
+/// mounted so the card can be rendered to an image.
+class _CardBoundary extends StatefulWidget {
+  final StoryCardKind kind;
+  final Map<StoryCardKind, BuildContext> contexts;
+  final Widget child;
+
+  const _CardBoundary({
+    super.key,
+    required this.kind,
+    required this.contexts,
+    required this.child,
+  });
+
+  @override
+  State<_CardBoundary> createState() => _CardBoundaryState();
+}
+
+class _CardBoundaryState extends State<_CardBoundary> {
+  @override
+  void dispose() {
+    if (identical(widget.contexts[widget.kind], context)) {
+      widget.contexts.remove(widget.kind);
+    }
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    widget.contexts[widget.kind] = context;
+    return RepaintBoundary(child: widget.child);
   }
 }

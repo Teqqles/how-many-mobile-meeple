@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:how_many_mobile_meeple/model/game_play.dart';
 import 'package:how_many_mobile_meeple/model/model.dart';
 import 'package:how_many_mobile_meeple/platform/router.dart' as r;
 
@@ -85,6 +86,70 @@ class YearInReviewBanner extends StatelessWidget {
                   Icon(Icons.chevron_right, color: scheme.onPrimary),
                 ],
               ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// A slim strip across the top of the home page, in December, when this
+/// year has plays to review: takes the place of the install prompt (see
+/// HomeBanner).
+class YearInReviewStrip extends StatelessWidget {
+  final int year;
+
+  const YearInReviewStrip({super.key, required this.year});
+
+  /// The year to promote [today]: this one, in December, if it has plays.
+  static int? yearToPromote(List<GamePlay> plays, DateTime today) =>
+      YearInReview.inSeason(today) &&
+          YearInReview.reviewableYears(plays, today).contains(today.year)
+      ? today.year
+      : null;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Material(
+      key: const ValueKey('year-in-review-strip'),
+      child: Ink(
+        decoration: BoxDecoration(
+          gradient: LinearGradient(colors: [scheme.primary, scheme.tertiary]),
+        ),
+        child: InkWell(
+          onTap: () => context.push(
+            r.Router.yearInReviewPath(
+              username: AppModel.of(context, listen: false).primaryPlayer,
+              year: year,
+            ),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+            child: Row(
+              children: [
+                Icon(Icons.auto_awesome, size: 20, color: scheme.onPrimary),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    'Your $year in board games is ready',
+                    style: Theme.of(context).textTheme.bodySmall
+                        ?.copyWith(color: scheme.onPrimary),
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                  child: Text(
+                    'See it',
+                    style: TextStyle(
+                      color: scheme.onPrimary,
+                      fontWeight: FontWeight.bold,
+                      fontSize: 13,
+                    ),
+                  ),
+                ),
+              ],
             ),
           ),
         ),

@@ -1,20 +1,29 @@
 @Tags(['widget'])
 library;
 
+import 'dart:async';
+import 'dart:convert';
+
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:how_many_mobile_meeple/api/http_retry_client.dart';
+import 'package:how_many_mobile_meeple/components/home_banner.dart';
+import 'package:how_many_mobile_meeple/components/pwa_install_banner.dart';
 import 'package:how_many_mobile_meeple/model/game.dart';
 import 'package:how_many_mobile_meeple/model/game_play.dart';
 import 'package:how_many_mobile_meeple/model/model.dart';
 import 'package:how_many_mobile_meeple/play_log/play_log_entry.dart';
 import 'package:how_many_mobile_meeple/play_log/play_log_service.dart';
+import 'package:how_many_mobile_meeple/year_in_review/curtains.dart';
 import 'package:how_many_mobile_meeple/year_in_review/story_card.dart';
 import 'package:how_many_mobile_meeple/year_in_review/story_cards.dart';
 import 'package:how_many_mobile_meeple/year_in_review/year_in_review.dart';
 import 'package:how_many_mobile_meeple/year_in_review/year_in_review_banner.dart';
 import 'package:how_many_mobile_meeple/year_in_review/year_in_review_page.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:network_image_mock/network_image_mock.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -218,6 +227,44 @@ void main() {
       expect(find.text('3 plays · 2 games'), findsOneWidget);
     });
 
+    testWidgets("keeps the curtains shut until the player's plays load", (
+      tester,
+    ) async {
+      final remote = Completer<http.Response>();
+      HttpRetryClient.setTestClient(
+        MockClient(
+          (request) => request.url.path.startsWith('/plays/')
+              ? remote.future
+              : Future.value(http.Response('[]', 200)),
+        ),
+      );
+      addTearDown(HttpRetryClient.resetTestClient);
+      final model = await _modelWith(tester, plays);
+      model.primaryPlayer = 'someone';
+      await _show(tester, model, year: 2027);
+
+      // Locally logged plays are there, but not yet the player's own.
+      expect(find.byType(Curtains), findsOneWidget);
+      expect(find.text('3 plays · 2 games'), findsNothing);
+      expect(
+        find.byKey(const ValueKey('year-in-review-close')),
+        findsOneWidget,
+      );
+
+      remote.complete(
+        http.Response(
+          jsonEncode({
+            'plays': [],
+            'meta': {'complete': true},
+          }),
+          200,
+        ),
+      );
+      await _settle(tester);
+
+      expect(find.text('3 plays · 2 games'), findsOneWidget);
+    });
+
     testWidgets('the arrow keys move between cards', (tester) async {
       final model = await _modelWith(tester, plays);
       await _show(tester, model, year: 2027);
@@ -257,6 +304,33 @@ void main() {
         expect(find.text('Month by month'), findsOneWidget);
       });
     }
+
+    testWidgets('survives swiping back and forth quickly', (tester) async {
+      // A busy year, so the story has most of its cards.
+      final model = await _modelWith(tester, [
+        for (var i = 0; i < 120; i++)
+          (i % 15, 'Game ${i % 15}', DateTime(2027, 1 + i % 12, 1 + i % 28)),
+      ]);
+      await _show(tester, model, year: 2027);
+      final pages = find.byKey(const ValueKey('year-in-review-pages'));
+
+      // Forwards and back faster than each turn animates, by key and swipe.
+      for (var i = 0; i < 40; i++) {
+        await tester.sendKeyEvent(
+          i % 7 < 4
+              ? LogicalKeyboardKey.arrowRight
+              : LogicalKeyboardKey.arrowLeft,
+        );
+        await tester.pump(const Duration(milliseconds: 40));
+        if (i % 5 == 0) {
+          await tester.fling(pages, Offset(i.isEven ? -400 : 400, 0), 3000);
+          await tester.pump(const Duration(milliseconds: 16));
+        }
+      }
+      await _settle(tester);
+
+      expect(tester.takeException(), isNull);
+    });
 
     testWidgets('switches year from the picker', (tester) async {
       final model = await _modelWith(tester, plays);
@@ -421,6 +495,33 @@ void main() {
       expect(find.text('hours'), findsOneWidget);
     });
 
+    testWidgets('puts the new games that hit the table first', (tester) async {
+      await showCard(
+        tester,
+        StoryCardKind.newOnShelf,
+        reviewOf(
+          [
+            _play(2, DateTime(2027, 3, 1)),
+            _play(2, DateTime(2027, 3, 8)),
+            _play(5, DateTime(2027, 6, 1)),
+          ],
+          ownedGames: [
+            for (var id = 1; id <= 6; id++) _owned(id, DateTime(2027, id, 1)),
+          ],
+        ),
+      );
+
+      final order = [
+        for (final tip in tester.widgetList<Tooltip>(find.byType(Tooltip)))
+          tip.message,
+      ];
+      expect(order.take(2), ['Owned 5', 'Owned 2']);
+      expect(order, hasLength(6));
+      expect(find.text('2×'), findsOneWidget);
+      expect(find.text('1×'), findsOneWidget);
+      expect(find.textContaining('2 of them hit the table'), findsOneWidget);
+    });
+
     testWidgets('closes on how much the collection grew', (tester) async {
       await showCard(
         tester,
@@ -505,6 +606,58 @@ void main() {
         YearInReview.reviewableYears(plays, DateTime(2026, 6, 1)),
         isEmpty,
       );
+    });
+  });
+
+  group('HomeBanner', () {
+    Future<void> showHome(
+      WidgetTester tester,
+      List<(int, String, DateTime)> plays,
+      DateTime now,
+    ) async {
+      final model = await _modelWith(tester, plays);
+      await tester.pumpWidget(
+        ChangeNotifierProvider<AppModel>.value(
+          value: model,
+          child: MaterialApp(
+            home: Scaffold(body: HomeBanner(now: now)),
+          ),
+        ),
+      );
+    }
+
+    final strip = find.byKey(const ValueKey('year-in-review-strip'));
+
+    testWidgets('points to this year in December', (tester) async {
+      await showHome(tester, [
+        (1, 'Catan', DateTime(2026, 3, 1)),
+      ], DateTime(2026, 12, 11));
+
+      expect(strip, findsOneWidget);
+      expect(find.text('Your 2026 in board games is ready'), findsOneWidget);
+      expect(find.byType(PwaInstallBanner), findsNothing);
+    });
+
+    testWidgets('leaves the install prompt the rest of the year', (
+      tester,
+    ) async {
+      await showHome(tester, [
+        (1, 'Catan', DateTime(2026, 3, 1)),
+      ], DateTime(2026, 11, 30));
+
+      expect(strip, findsNothing);
+      expect(find.byType(PwaInstallBanner), findsOneWidget);
+    });
+
+    testWidgets('leaves the install prompt without plays this year', (
+      tester,
+    ) async {
+      await showHome(tester, [
+        (1, 'Catan', DateTime(2026, 3, 1)),
+      ], DateTime(2027, 12, 11));
+
+      expect(strip, findsNothing);
+      expect(find.byType(PwaInstallBanner), findsOneWidget);
     });
   });
 

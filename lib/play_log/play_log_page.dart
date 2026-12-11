@@ -7,6 +7,7 @@ import 'package:how_many_mobile_meeple/components/list_empty_state.dart';
 import 'package:how_many_mobile_meeple/how_many_meeple_app_bar.dart';
 import 'package:how_many_mobile_meeple/model/game_play.dart';
 import 'package:how_many_mobile_meeple/model/model.dart';
+import 'package:how_many_mobile_meeple/year_in_review/year_in_review_banner.dart';
 import 'package:how_many_mobile_meeple/model/play_data.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -208,6 +209,10 @@ class _PlayLogPageState extends State<PlayLogPage> with AppPage {
     final nudge = _buildNudge(context, items);
     return Column(
       children: [
+        const YearInReviewBanner(
+          seasonal: true,
+          margin: EdgeInsets.fromLTRB(12, 12, 12, 0),
+        ),
         _buildViewToggle(context),
         Expanded(
           child: _gridView

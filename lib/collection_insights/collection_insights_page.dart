@@ -12,6 +12,8 @@ import 'package:how_many_mobile_meeple/model/model.dart';
 import 'package:how_many_mobile_meeple/model/owned_expansions.dart';
 import 'package:how_many_mobile_meeple/model/play_insights.dart';
 
+import 'package:how_many_mobile_meeple/year_in_review/year_in_review_banner.dart';
+
 import 'play_calendar.dart';
 
 /// A dashboard summarising the primary player's collection from the analytics
@@ -167,7 +169,10 @@ class _CollectionInsightsPageState extends State<CollectionInsightsPage>
 
     if (stats != null) _addPlaySections(model, stats, sections);
 
-    return ListView(padding: const EdgeInsets.all(16), children: sections);
+    return ListView(
+      padding: const EdgeInsets.all(16),
+      children: [const YearInReviewBanner(), ...sections],
+    );
   }
 
   void _addPlaySections(

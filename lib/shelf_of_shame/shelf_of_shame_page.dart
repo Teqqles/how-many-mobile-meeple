@@ -362,7 +362,7 @@ class _ShelfOfShamePageState extends State<ShelfOfShamePage>
   /// True when viewing a permalinked shelf for someone other than the primary
   /// player.
   bool _isViewingOtherPlayer(AppModel model) =>
-      widget.username != null && widget.username != model.primaryPlayer;
+      widget.username != null && !model.isPrimaryPlayer(widget.username);
 
   Widget _buildCollectionBanner(
     BuildContext context,

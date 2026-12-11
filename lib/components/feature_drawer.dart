@@ -8,6 +8,7 @@ import 'package:how_many_mobile_meeple/model/model.dart';
 import 'package:how_many_mobile_meeple/platform/router.dart' as r;
 import 'package:how_many_mobile_meeple/recently_viewed/recently_viewed_game.dart';
 import 'package:how_many_mobile_meeple/recently_viewed/recently_viewed_service.dart';
+import 'package:how_many_mobile_meeple/year_in_review/year_in_review.dart';
 import 'package:how_many_mobile_meeple/app_common.dart';
 
 class FeatureDrawer extends StatelessWidget {
@@ -96,6 +97,23 @@ class FeatureDrawer extends StatelessWidget {
                     context.push(r.Router.insightsRoute);
                   },
                 ),
+                if (YearInReview.reviewableYears(
+                  model.allPlays,
+                  DateTime.now(),
+                ).isNotEmpty)
+                  _buildItem(
+                    context,
+                    icon: Icons.auto_awesome,
+                    label: 'Year in Review',
+                    onTap: () {
+                      Navigator.of(context).pop();
+                      context.push(
+                        r.Router.yearInReviewPath(
+                          username: model.primaryPlayer,
+                        ),
+                      );
+                    },
+                  ),
                 const Divider(),
                 _buildSectionTitle(context, 'My Games'),
                 _buildItem(

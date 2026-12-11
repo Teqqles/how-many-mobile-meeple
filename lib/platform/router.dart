@@ -24,6 +24,8 @@ import 'package:how_many_mobile_meeple/settings_summary_page.dart'
     deferred as settings_page;
 import 'package:how_many_mobile_meeple/shelf_of_shame/shelf_of_shame_page.dart'
     deferred as shelf_of_shame;
+import 'package:how_many_mobile_meeple/year_in_review/year_in_review_page.dart'
+    deferred as year_in_review;
 
 class Router {
   static const String homeRoute = '/';
@@ -39,10 +41,38 @@ class Router {
   static const String helpRoute = '/help';
   static const String shelfOfShameRoute = '/shelf-of-shame';
   static const String insightsRoute = '/insights';
+  static const String yearInReviewRoute = '/year-in-review';
 
   /// Path prefix for a shared Game Night link, e.g. `/gameNight/teqqles`. The
   /// prefix - not a query flag - is what puts the recipient in Game Night mode.
   static const String gameNightRoute = '/gameNight';
+
+  /// Pages whose links never carry an encoded collection. A trailing segment
+  /// on these is a page parameter (a game id, a username, a help section, a
+  /// year), never a collection - reading it as one seeds a bogus source.
+  /// A collection link can be any bare name (`/teqqles`), so a new page's
+  /// route must be listed here too.
+  static const List<String> pageRoutes = [
+    settingsRoute,
+    gameDetailRoute,
+    expansionRoute,
+    favouritesRoute,
+    ignoredRoute,
+    playLogRoute,
+    aboutRoute,
+    helpRoute,
+    shelfOfShameRoute,
+    insightsRoute,
+    yearInReviewRoute,
+  ];
+
+  /// Whether [location] is one of [pageRoutes], bare or with parameters.
+  static bool isPageRoute(String location) {
+    final path = location.split('?').first;
+    return pageRoutes.any(
+      (route) => path == route || path.startsWith('$route/'),
+    );
+  }
 
   /// Bare routes that carry no encoded model. [UrlFragmentExtractor] uses this
   /// to tell a plain navigation target (`/list`, `/gameNight`) from a
@@ -183,6 +213,18 @@ class Router {
         ),
       ),
       GoRoute(
+        path: yearInReviewRoute,
+        pageBuilder: (_, state) => _yearInReviewPage(state),
+      ),
+      GoRoute(
+        path: '$yearInReviewRoute/:user',
+        pageBuilder: (_, state) => _yearInReviewPage(state),
+      ),
+      GoRoute(
+        path: '$yearInReviewRoute/:user/:year',
+        pageBuilder: (_, state) => _yearInReviewPage(state),
+      ),
+      GoRoute(
         path: aboutRoute,
         pageBuilder: (_, state) =>
             page(state, _deferred(about.loadLibrary, () => about.AboutPage())),
@@ -257,6 +299,30 @@ class Router {
     state,
     _deferred(help.loadLibrary, () => help.HelpPage(initialSectionId: section)),
   );
+
+  static Page<dynamic> _yearInReviewPage(GoRouterState state) => page(
+    state,
+    _deferred(
+      year_in_review.loadLibrary,
+      () => year_in_review.YearInReviewPage(
+        username: switch (state.pathParameters['user']) {
+          final user? => Uri.decodeComponent(user),
+          null => null,
+        },
+        year: int.tryParse(state.pathParameters['year'] ?? ''),
+      ),
+    ),
+  );
+
+  /// The path to [username]'s Year in Review, at [year] if given; without a
+  /// username, the primary player's own.
+  static String yearInReviewPath({String? username, int? year}) => [
+    yearInReviewRoute,
+    if (username != null) ...[
+      '/${Uri.encodeComponent(username)}',
+      if (year != null) '/$year',
+    ],
+  ].join();
 
   static Page<dynamic> _shelfPage(GoRouterState state, String? username) =>
       page(

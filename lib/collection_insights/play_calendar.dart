@@ -44,11 +44,6 @@ class PlayCalendar extends StatefulWidget {
 }
 
 class _PlayCalendarState extends State<PlayCalendar> {
-  static const List<String> _weekdays = [
-    'Monday', 'Tuesday', 'Wednesday', 'Thursday', //
-    'Friday', 'Saturday', 'Sunday',
-  ];
-
   /// The year shown; null for the last 12 months.
   int? _year;
 
@@ -64,7 +59,7 @@ class _PlayCalendarState extends State<PlayCalendar> {
       children: [
         _rangePicker(activity.years),
         const SizedBox(height: 12),
-        _CalendarGrid(
+        PlayHeatmap(
           activity: activity,
           onDayTap: (day) => _showDay(context, activity, day),
         ),
@@ -91,7 +86,7 @@ class _PlayCalendarState extends State<PlayCalendar> {
         ),
         if (activity.totalPlays > 0) ...[
           const SizedBox(height: 16),
-          _weekdayBreakdown(context, activity.weekdayPlays),
+          _weekdayBreakdown(context, activity),
         ],
         if (activity.undated > 0) ...[
           const SizedBox(height: 8),
@@ -123,9 +118,9 @@ class _PlayCalendarState extends State<PlayCalendar> {
     );
   }
 
-  Widget _weekdayBreakdown(BuildContext context, List<int> weekdayPlays) {
-    final top = weekdayPlays.reduce((a, b) => a > b ? a : b);
-    final favourite = _weekdays[weekdayPlays.indexOf(top)];
+  Widget _weekdayBreakdown(BuildContext context, PlayActivity activity) {
+    final weekdayPlays = activity.weekdayPlays;
+    final favourite = PlayDateFormat.weekdayName(activity.favouriteWeekday + 1);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -138,9 +133,9 @@ class _PlayCalendarState extends State<PlayCalendar> {
           data: [
             for (final (index, plays) in weekdayPlays.indexed)
               BarDatum(
-                label: _weekdays[index].substring(0, 3),
+                label: PlayDateFormat.weekdayName(index + 1).substring(0, 3),
                 value: plays,
-                highlighted: plays == top,
+                highlighted: index == activity.favouriteWeekday,
               ),
           ],
         ),
@@ -193,15 +188,40 @@ class _PlayCalendarState extends State<PlayCalendar> {
 /// The heatmap: a column per week, Monday at the top, each day shaded by its
 /// plays on a single-hue ramp, with month labels above and a key below.
 /// Scrolls sideways on narrow screens, starting at the latest week.
-class _CalendarGrid extends StatelessWidget {
+class PlayHeatmap extends StatelessWidget {
   static const double cell = 13;
   static const double gap = 3;
   static const double _labelWidth = 28;
 
   final PlayActivity activity;
-  final ValueChanged<DateTime> onDayTap;
 
-  const _CalendarGrid({required this.activity, required this.onDayTap});
+  /// Called with a day that had plays when it's tapped; null when days
+  /// aren't tappable.
+  final ValueChanged<DateTime>? onDayTap;
+
+  /// Shrinks the whole range to the width given, rather than scrolling
+  /// to the latest weeks: for a still picture of a year.
+  final bool fit;
+
+  /// The days shown, within [activity]'s range; all of it by default.
+  final DateTime? from;
+  final DateTime? to;
+
+  /// Shows the "Less ... More" key under the grid.
+  final bool showKey;
+
+  const PlayHeatmap({
+    super.key,
+    required this.activity,
+    this.onDayTap,
+    this.fit = false,
+    this.from,
+    this.to,
+    this.showKey = true,
+  });
+
+  DateTime get _start => from ?? activity.start;
+  DateTime get _end => to ?? activity.end;
 
   /// The Monday on or before [day].
   static DateTime _weekStart(DateTime day) =>
@@ -215,17 +235,25 @@ class _CalendarGrid extends StatelessWidget {
     );
     final weeks = <DateTime>[];
     for (
-      var week = _weekStart(activity.start);
-      !week.isAfter(activity.end);
+      var week = _weekStart(_start);
+      !week.isAfter(_end);
       week = DateTime(week.year, week.month, week.day + 7)
     ) {
       weeks.add(week);
     }
 
-    return Column(
+    final grid = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _monthLabels(weeks, labelStyle),
+        Row(children: [for (final week in weeks) _weekColumn(theme, week)]),
+      ],
+    );
+    final heatmap = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Row(
+          mainAxisSize: fit ? MainAxisSize.min : MainAxisSize.max,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Padding(
@@ -246,47 +274,51 @@ class _CalendarGrid extends StatelessWidget {
                 ),
               ),
             ),
-            Flexible(
-              child: SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                reverse: true,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    _monthLabels(weeks, labelStyle),
-                    Row(
-                      children: [
-                        for (final week in weeks) _weekColumn(theme, week),
-                      ],
-                    ),
-                  ],
+            if (fit)
+              grid
+            else
+              Flexible(
+                child: SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  reverse: true,
+                  child: grid,
                 ),
               ),
-            ),
           ],
         ),
-        const SizedBox(height: 8),
-        _key(theme, labelStyle),
+        if (showKey) ...[const SizedBox(height: 8), _key(theme, labelStyle)],
       ],
     );
+    return fit
+        ? FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.topLeft,
+            child: heatmap,
+          )
+        : heatmap;
   }
 
-  /// A month's short name over the first week starting in it.
+  /// A month's short name over the first week starting in it. A first
+  /// week that starts before the range shown is named for the range's first
+  /// month, not the one its Monday falls in.
   Widget _monthLabels(List<DateTime> weeks, TextStyle? style) {
+    final months = [
+      for (final week in weeks) (week.isBefore(_start) ? _start : week).month,
+    ];
     return SizedBox(
       height: 16,
       child: Row(
         children: [
-          for (final (index, week) in weeks.indexed)
+          for (final (index, month) in months.indexed)
             SizedBox(
               width: cell + gap,
-              child: index > 0 && weeks[index - 1].month == week.month
+              child: index > 0 && months[index - 1] == month
                   ? null
                   : OverflowBox(
                       alignment: Alignment.centerLeft,
                       maxWidth: 40,
                       child: Text(
-                        PlayDateFormat.monthName(week.month).substring(0, 3),
+                        PlayDateFormat.monthName(month).substring(0, 3),
                         style: style,
                       ),
                     ),
@@ -316,7 +348,11 @@ class _CalendarGrid extends StatelessWidget {
   }
 
   Widget _day(ThemeData theme, DateTime day) {
-    final inRange = !day.isBefore(activity.start) && !day.isAfter(activity.end);
+    final inRange =
+        !day.isBefore(_start) &&
+        !day.isAfter(_end) &&
+        !day.isBefore(activity.start) &&
+        !day.isAfter(activity.end);
     final plays = inRange ? activity.playsOn(day).length : 0;
     final square = Container(
       width: cell,
@@ -342,7 +378,7 @@ class _CalendarGrid extends StatelessWidget {
           key: ValueKey(
             'play-calendar-day-${day.year}-${day.month}-${day.day}',
           ),
-          onTap: plays > 0 ? () => onDayTap(day) : null,
+          onTap: plays > 0 && onDayTap != null ? () => onDayTap!(day) : null,
           child: square,
         ),
       ),

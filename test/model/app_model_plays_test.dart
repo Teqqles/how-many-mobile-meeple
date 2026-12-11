@@ -1,6 +1,7 @@
 @Tags(['unit'])
 library;
 
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -11,6 +12,7 @@ import 'package:how_many_mobile_meeple/model/item.dart';
 import 'package:how_many_mobile_meeple/model/model.dart';
 import 'package:how_many_mobile_meeple/model/settings.dart';
 import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:how_many_mobile_meeple/play_log/play_log_entry.dart';
 import 'package:how_many_mobile_meeple/play_log/play_log_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -44,6 +46,85 @@ void main() {
     test('isUnplayed returns true when plays not loaded', () {
       final model = AppModel();
       expect(model.isUnplayed(123), isTrue);
+    });
+
+    test(
+      "a switch of player mid-load keeps only the new player's plays",
+      () async {
+        final firstPlays = Completer<http.Response>();
+        HttpRetryClient.setTestClient(
+          MockClient((request) {
+            if (request.url.path == '/plays/first') return firstPlays.future;
+            if (request.url.path == '/plays/second') {
+              return Future.value(
+                http.Response(
+                  jsonEncode({
+                    'plays': [
+                      {'game_id': 2, 'game_name': 'Catan', 'total_plays': 3},
+                    ],
+                    'meta': {'complete': true},
+                  }),
+                  200,
+                ),
+              );
+            }
+            return Future.value(http.Response('[]', 200));
+          }),
+        );
+
+        final model = AppModel();
+        model.primaryPlayer = 'first';
+        final firstLoad = model.loadPlays();
+        model.primaryPlayer = 'second';
+        await model.loadPlays();
+        firstPlays.complete(
+          http.Response(
+            jsonEncode({
+              'plays': [
+                {'game_id': 1, 'game_name': 'Wingspan', 'total_plays': 5},
+              ],
+              'meta': {'complete': true},
+            }),
+            200,
+          ),
+        );
+        await firstLoad;
+
+        expect(model.getPlayCount(2), 3);
+        expect(model.getPlayCount(1), 0);
+        expect(model.playsLoaded, isTrue);
+      },
+    );
+
+    test("swapping collections drops the last player's plays", () async {
+      HttpRetryClient.setTestClient(
+        mockApiClient(
+          plays: [
+            {'game_id': 1, 'game_name': 'Wingspan', 'total_plays': 5},
+          ],
+        ),
+      );
+      final model = AppModel();
+      await model.addItem(Item('first'));
+      await model.loadPlays();
+      expect(model.getPlayCount(1), 5);
+
+      HttpRetryClient.setTestClient(
+        mockApiClient(
+          plays: [
+            {'game_id': 2, 'game_name': 'Catan', 'total_plays': 3},
+          ],
+        ),
+      );
+      await model.deleteItem(Item('first'));
+      await model.addItem(Item('second'));
+
+      expect(model.primaryPlayer, 'second');
+      expect(model.getPlayCount(1), 0, reason: 'cleared at once');
+      await pumpEventQueue();
+      expect(model.playsLoaded, isTrue, reason: 'loading began on the swap');
+      expect(model.getPlayCount(2), 3);
+      expect(model.getPlayCount(1), 0);
     });
 
     test('loadPlays fetches and stores play data', () async {

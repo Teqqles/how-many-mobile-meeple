@@ -4,7 +4,7 @@ class Settings {
   static Setting fieldsToReturnFromApi = Setting(
     "fieldsToUse",
     header: "Bgg-Field-Whitelist",
-    value: "id,name,maxplayers,minplayers,maxplaytime,image,thumbnail,stats,lastmodified",
+    value: "id,name,maxplayers,minplayers,minplaytime,maxplaytime,image,thumbnail,stats,lastmodified",
     enabled: true,
   );
 

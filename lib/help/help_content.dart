@@ -179,6 +179,28 @@ class HelpContent {
               'Record a play from a game detail page. Your history is stored '
               'on this device.',
         ),
+        HelpItem(
+          icon: Icons.grid_view,
+          title: 'Thumbnail View',
+          body:
+              'Switch the history to thumbnails with the toggle at the top: '
+              'one tile per game for each month, under year and month '
+              'headings, with the number of plays that month on its corner. '
+              'Hover or long-press a tile for its play dates, or tap it to '
+              'open the game. Plays with no date sit under Undated. The view '
+              'you pick is remembered.',
+        ),
+        HelpItem(
+          icon: Icons.import_export,
+          title: 'Export and Import',
+          body:
+              'Use the export/import menu at the top to save all your plays - '
+              'logged here and loaded from BGG - as a JSON file, as a backup '
+              'or to move them to another browser. Importing a file adds any '
+              'plays logged here that you don\'t already have, so importing '
+              'the same file twice is safe. Its BGG plays are skipped, as '
+              'they load from BGG.',
+        ),
       ],
     ),
     HelpSection(
@@ -227,6 +249,15 @@ class HelpContent {
           body:
               'For each player count, the solid bar is how many games play '
               'best there; the faint bar is how many support it.',
+        ),
+        HelpItem(
+          icon: Icons.calendar_month,
+          title: 'Play Calendar',
+          body:
+              'A square for every day of the last 12 months - or a year you '
+              'pick - shaded by how many games you played. Shows your longest '
+              'and current streaks, your busiest day and your favourite '
+              'weekday. Tap a day to see what you played.',
         ),
       ],
     ),

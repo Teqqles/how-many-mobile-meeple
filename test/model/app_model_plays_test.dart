@@ -640,6 +640,47 @@ void main() {
       expect(model.primaryPlayerName, isNull);
     });
 
+    test('allPlays merges BGG plays with plays logged here', () async {
+      HttpRetryClient.setTestClient(
+        mockApiClient(
+          plays: [
+            {
+              'game_id': 1,
+              'game_name': 'Wingspan',
+              'total_plays': 1,
+              'plays': [
+                {'play_id': 10, 'date': '2026-01-01', 'players': []},
+              ],
+            },
+          ],
+          collection: [
+            {'id': 1, 'name': 'Wingspan', 'thumbnail': 'wing.jpg'},
+          ],
+        ),
+      );
+      final model = AppModel();
+      await model.addItem(Item('testuser'));
+      await model.loadPlays();
+      final playLog = await PlayLogService.instance();
+      playLog.logPlay(
+        PlayLogEntry(
+          id: 'local',
+          gameId: 2,
+          name: 'Catan',
+          playedAt: DateTime(2026, 2, 3),
+        ),
+      );
+      model.attachPlayLog(playLog);
+
+      expect(
+        model.allPlays.map((p) => (p.gameId, p.name, p.thumbnail, p.date)),
+        unorderedEquals([
+          (1, 'Wingspan', 'wing.jpg', DateTime(2026, 1, 1)),
+          (2, 'Catan', null, DateTime(2026, 2, 3)),
+        ]),
+      );
+    });
+
     test('bggPlays is empty for aggregated-only data', () async {
       HttpRetryClient.setTestClient(
         mockApiClient(
@@ -654,6 +695,66 @@ void main() {
       await model.loadPlays();
 
       expect(model.bggPlays, isEmpty);
+    });
+
+    group('thumbnails for played games outside the collection', () {
+      final plays = [
+        {
+          'game_id': 1,
+          'game_name': 'Wingspan',
+          'total_plays': 1,
+          'plays': [
+            {'play_id': 10, 'date': '2026-01-01', 'players': []},
+          ],
+        },
+        {
+          'game_id': 2,
+          'game_name': 'Catan',
+          'total_plays': 1,
+          'plays': [
+            {'play_id': 20, 'date': '2026-02-01', 'players': []},
+          ],
+        },
+      ];
+      final collection = [
+        {'id': 1, 'name': 'Wingspan', 'thumbnail': 'owned.jpg'},
+      ];
+
+      /// A model with [plays] and [collection] loaded, whose lookups find
+      /// `looked-up-<id>.jpg` and record the ids they were asked for.
+      Future<(AppModel, List<int>)> loadedModel() async {
+        HttpRetryClient.setTestClient(
+          mockApiClient(plays: plays, collection: collection),
+        );
+        final lookedUp = <int>[];
+        final model = AppModel(
+          lookUpThumbnail: (gameId) async {
+            lookedUp.add(gameId);
+            return 'looked-up-$gameId.jpg';
+          },
+        );
+        await model.addItem(Item('testuser'));
+        await model.loadPlays();
+        await pumpEventQueue();
+        return (model, lookedUp);
+      }
+
+      test('looks nothing up until a thumbnail is asked for', () async {
+        final (model, lookedUp) = await loadedModel();
+
+        expect(lookedUp, isEmpty);
+        expect(model.thumbnailFor(2), isNull);
+      });
+
+      test('thumbnailFor falls back to a looked-up thumbnail', () async {
+        final (model, lookedUp) = await loadedModel();
+        model.thumbnailLookups.request(2);
+        await pumpEventQueue();
+
+        expect(lookedUp, [2]);
+        expect(model.thumbnailFor(1), 'owned.jpg');
+        expect(model.thumbnailFor(2), 'looked-up-2.jpg');
+      });
     });
 
     test('primaryPlayer setter resets plays state', () async {

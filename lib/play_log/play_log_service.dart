@@ -3,6 +3,8 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'package:how_many_mobile_meeple/model/play_data.dart';
+
 import 'play_log_entry.dart';
 
 /// Stores a chronological history of games the user has played.
@@ -12,6 +14,12 @@ import 'play_log_entry.dart';
 /// persisted to [SharedPreferences] as JSON and always exposed newest-first.
 class PlayLogService extends ChangeNotifier {
   static const String storageKey = 'play_log';
+
+  // Envelope written around exported plays so an import can tell a play log
+  // file from any other JSON, and so the format can evolve.
+  static const String exportApp = 'howmanymeeple';
+  static const String exportType = 'play_log';
+  static const int exportVersion = 1;
 
   static PlayLogService? _instance;
   static Future<PlayLogService>? _instanceFuture;
@@ -89,6 +97,74 @@ class PlayLogService extends ChangeNotifier {
     _rebuildDerived();
     _save();
     notifyListeners();
+  }
+
+  /// The logged plays as a versioned JSON document the user can keep as a
+  /// backup or carry to another device, with [bggPlays] alongside so the file
+  /// holds the whole history. [now] stamps the export time; [username] names
+  /// whose plays they are.
+  String exportJson({
+    DateTime? now,
+    String? username,
+    List<BggPlayRecord> bggPlays = const [],
+  }) => jsonEncode({
+    'app': exportApp,
+    'type': exportType,
+    'version': exportVersion,
+    'exported': (now ?? DateTime.now()).millisecondsSinceEpoch,
+    'username': ?username,
+    'plays': _entries.map((e) => e.toJson()).toList(),
+    'bgg_plays': bggPlays.map((p) => p.toJson()).toList(),
+  });
+
+  /// Merges plays from [json] (an [exportJson] document, or a bare list of
+  /// entries) into the log and returns how many were new.
+  ///
+  /// Entries are matched by id, so importing the same file twice adds nothing;
+  /// an imported entry replaces a logged one with the same id. The file's BGG
+  /// plays are skipped: they load from BGG, so importing them would count
+  /// each twice. Throws a
+  /// [FormatException] if [json] isn't a play log, leaving the log untouched.
+  int importJson(String json) {
+    final imported = _parsePlays(json);
+    final byId = {for (final e in _entries) e.id: e};
+    for (final entry in imported) {
+      byId[entry.id] = entry;
+    }
+    final added = byId.length - _entries.length;
+    _entries = byId.values.toList();
+    _rebuildDerived();
+    _save();
+    notifyListeners();
+    return added;
+  }
+
+  static List<PlayLogEntry> _parsePlays(String json) {
+    final Object? decoded;
+    try {
+      decoded = jsonDecode(json);
+    } on FormatException {
+      throw const FormatException('Not a JSON file');
+    }
+    final plays = switch (decoded) {
+      List<dynamic> list => list,
+      {'type': exportType, 'version': int version, 'plays': List<dynamic> list}
+          when version <= exportVersion =>
+        list,
+      {'type': exportType, 'version': int _} => throw const FormatException(
+        'Play log is from a newer version of the app',
+      ),
+      _ => throw const FormatException('Not a play log file'),
+    };
+    try {
+      return plays
+          .map((e) => PlayLogEntry.fromJson(e as Map<String, dynamic>))
+          .toList();
+    } catch (_) {
+      // fromJson's casts throw TypeErrors on malformed entries; surface them
+      // the same way as any other bad file.
+      throw const FormatException('Play log contains an unreadable play');
+    }
   }
 
   /// Sorts entries newest-first and rebuilds the per-game count/last-played

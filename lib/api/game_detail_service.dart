@@ -36,30 +36,48 @@ class GameDetailService {
     return _inFlight[gameId] ??= _doFetch(gameId);
   }
 
+  /// Just [gameId]'s thumbnail URL, null if it has none. Asks the API for
+  /// that field alone and skips the game cache, so filling in a long list of
+  /// thumbnails stays light.
+  static Future<String?> fetchThumbnail(int gameId) async {
+    final json = await _getGame(gameId, fields: 'id,name,thumbnail');
+    return json['thumbnail'] as String?;
+  }
+
   static Future<Game> _doFetch(int gameId) async {
+    try {
+      // The expansion fields let the detail page tell an expansion from a
+      // base game and link it back to the games it expands.
+      final game = Game.fromJson(
+        await _getGame(
+          gameId,
+          fields: '${Settings.fieldsToReturnFromApi.value},expansion,expands',
+        ),
+      );
+      _cache[gameId] = _CachedGame(game, _nowMs());
+      return game;
+    } finally {
+      _inFlight.remove(gameId);
+    }
+  }
+
+  /// The API's JSON for [gameId], limited to the comma-separated [fields].
+  static Future<Map<String, dynamic>> _getGame(
+    int gameId, {
+    required String fields,
+  }) async {
     final url = Uri.parse('${AppCommon.boardGameGeekProxyUrl}/game/$gameId');
     final client = _testClient ?? http.Client();
-
     try {
       final response = await client.get(
         url,
-        headers: {
-          // The expansion fields let the detail page tell an expansion from a
-          // base game and link it back to the games it expands.
-          Settings.fieldsToReturnFromApi.header!:
-              '${Settings.fieldsToReturnFromApi.value},expansion,expands',
-        },
+        headers: {Settings.fieldsToReturnFromApi.header!: fields},
       );
-
-      if (response.statusCode == 200) {
-        final game = Game.fromJson(jsonDecode(response.body));
-        _cache[gameId] = _CachedGame(game, _nowMs());
-        return game;
+      if (response.statusCode != 200) {
+        throw Exception('Failed to load game $gameId');
       }
-
-      throw Exception('Failed to load game $gameId');
+      return jsonDecode(response.body) as Map<String, dynamic>;
     } finally {
-      _inFlight.remove(gameId);
       if (_testClient == null) client.close();
     }
   }

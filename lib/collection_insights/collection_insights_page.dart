@@ -12,6 +12,8 @@ import 'package:how_many_mobile_meeple/model/model.dart';
 import 'package:how_many_mobile_meeple/model/owned_expansions.dart';
 import 'package:how_many_mobile_meeple/model/play_insights.dart';
 
+import 'play_calendar.dart';
+
 /// A dashboard summarising the primary player's collection from the analytics
 /// endpoint. Reads [AppModel.collectionAnalytics] reactively and degrades to a
 /// soft empty state — no error, no blocking spinner — until data arrives.
@@ -163,12 +165,16 @@ class _CollectionInsightsPageState extends State<CollectionInsightsPage>
 
     _addExpansionsSection(model, sections);
 
-    if (stats != null) _addPlaySections(stats, sections);
+    if (stats != null) _addPlaySections(model, stats, sections);
 
     return ListView(padding: const EdgeInsets.all(16), children: sections);
   }
 
-  void _addPlaySections(PlayInsights stats, List<Widget> sections) {
+  void _addPlaySections(
+    AppModel model,
+    PlayInsights stats,
+    List<Widget> sections,
+  ) {
     if (stats.hasPlays) {
       sections.add(
         _Section(
@@ -191,6 +197,18 @@ class _CollectionInsightsPageState extends State<CollectionInsightsPage>
               StatTile(label: 'Repeated', value: '${stats.playedRepeatedly}'),
             ],
           ),
+        ),
+      );
+    }
+
+    final plays = model.allPlays;
+    if (plays.any((play) => play.date != null)) {
+      sections.add(
+        _Section(
+          key: const ValueKey('insights-play-calendar'),
+          title: 'Play Calendar',
+          subtitle: 'Days you played, from BGG and logged here',
+          child: PlayCalendar(plays: plays, now: DateTime.now()),
         ),
       );
     }

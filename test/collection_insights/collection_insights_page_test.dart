@@ -168,6 +168,13 @@ void main() {
 
     final listView = find.byType(Scrollable).first;
     await tester.scrollUntilVisible(
+      find.byKey(const ValueKey('insights-play-calendar')),
+      200,
+      scrollable: listView,
+    );
+    expect(find.text('Play Calendar'), findsOneWidget);
+
+    await tester.scrollUntilVisible(
       find.text('Most Played'),
       200,
       scrollable: listView,

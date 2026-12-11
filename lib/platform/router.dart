@@ -283,9 +283,20 @@ class Router {
 
   /// The detail path for [game]: `/expansion/<name>/<id>` for an expansion,
   /// `/game/<name>/<id>` otherwise. Spaces in the name become `+`.
-  static String gameDetailPath(Game game) {
-    final route = game.isExpansion ? expansionRoute : gameDetailRoute;
-    return '$route/${game.name.replaceAll(' ', '+')}/${game.id}';
+  static String gameDetailPath(Game game) => gameDetailPathFor(
+    name: game.name,
+    id: game.id,
+    isExpansion: game.isExpansion,
+  );
+
+  /// [gameDetailPath] for a game known only by its name and id.
+  static String gameDetailPathFor({
+    required String name,
+    required int id,
+    bool isExpansion = false,
+  }) {
+    final route = isExpansion ? expansionRoute : gameDetailRoute;
+    return '$route/${name.replaceAll(' ', '+')}/$id';
   }
 
   /// Encodes the current model (collection + settings) onto [name] as a

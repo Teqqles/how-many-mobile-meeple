@@ -1,6 +1,11 @@
 {
-  "version": "3.5.1",
+  "version": "3.6.0",
   "recent_changes": [
+    {
+      "type": "feat",
+      "scope": "",
+      "description": "play history thumbnail grid, play calendar heatmap, play log export/import"
+    },
     {
       "type": "feat",
       "scope": "",
@@ -23,6 +28,41 @@
     }
   ],
   "upcoming": [
+    {
+      "number": 157,
+      "title": "Milestones and challenges",
+      "labels": [
+        "enhancement"
+      ]
+    },
+    {
+      "number": 156,
+      "title": "Shelf of Shame: Hot on BGG view",
+      "labels": [
+        "enhancement"
+      ]
+    },
+    {
+      "number": 155,
+      "title": "Shelf of Shame: Trade pile view",
+      "labels": [
+        "enhancement"
+      ]
+    },
+    {
+      "number": 154,
+      "title": "Rivals: head-to-head records against the people you play with",
+      "labels": [
+        "enhancement"
+      ]
+    },
+    {
+      "number": 153,
+      "title": "Year in Review: a graphical, shareable summary of a year of plays",
+      "labels": [
+        "enhancement"
+      ]
+    },
     {
       "number": 138,
       "title": "Client: host controls (close voting)",
@@ -162,31 +202,6 @@
     {
       "number": 98,
       "title": "Play log - Server-side backup and cross-device sync",
-      "labels": []
-    },
-    {
-      "number": 97,
-      "title": "Play log - Export and import play history as JSON",
-      "labels": []
-    },
-    {
-      "number": 94,
-      "title": "Scope Consumer widgets to reduce unnecessary rebuilds",
-      "labels": []
-    },
-    {
-      "number": 89,
-      "title": "Setting to hide Shelf of Shame and play stats",
-      "labels": []
-    },
-    {
-      "number": 73,
-      "title": "Collection overlap - Games we both own",
-      "labels": []
-    },
-    {
-      "number": 72,
-      "title": "Quick filter chips on list page",
       "labels": []
     }
   ]

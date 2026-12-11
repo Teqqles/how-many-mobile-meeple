@@ -1,0 +1,94 @@
+import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
+import 'package:how_many_mobile_meeple/model/model.dart';
+import 'package:how_many_mobile_meeple/platform/router.dart' as r;
+
+import 'year_in_review.dart';
+
+/// A way into Year in Review, for the latest reviewable year. With
+/// [seasonal], shown only in December, to promote the year just reviewed.
+class YearInReviewBanner extends StatelessWidget {
+  final bool seasonal;
+
+  /// The current time; defaults to now. For tests.
+  final DateTime? now;
+
+  /// Space around the banner when it shows.
+  final EdgeInsets margin;
+
+  const YearInReviewBanner({
+    super.key,
+    this.seasonal = false,
+    this.margin = const EdgeInsets.only(bottom: 16),
+    this.now,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final today = now ?? DateTime.now();
+    if (seasonal && !YearInReview.inSeason(today)) {
+      return const SizedBox.shrink();
+    }
+    final years = YearInReview.reviewableYears(
+      AppModel.of(context).allPlays,
+      today,
+    );
+    final year = years.firstOrNull;
+    final fresh = year == today.year;
+    if (year == null || (seasonal && !fresh)) return const SizedBox.shrink();
+
+    final scheme = Theme.of(context).colorScheme;
+    return Padding(
+      padding: margin,
+      child: Material(
+        key: const ValueKey('year-in-review-banner'),
+        borderRadius: BorderRadius.circular(12),
+        clipBehavior: Clip.antiAlias,
+        child: Ink(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(colors: [scheme.primary, scheme.tertiary]),
+          ),
+          child: InkWell(
+            onTap: () => context.push(
+              r.Router.yearInReviewPath(
+                username: AppModel.of(context, listen: false).primaryPlayer,
+                year: year,
+              ),
+            ),
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Row(
+                children: [
+                  Icon(Icons.auto_awesome, color: scheme.onPrimary, size: 32),
+                  const SizedBox(width: 16),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Your $year in board games',
+                          style: Theme.of(context).textTheme.titleMedium
+                              ?.copyWith(
+                                color: scheme.onPrimary,
+                                fontWeight: FontWeight.bold,
+                              ),
+                        ),
+                        Text(
+                          fresh
+                              ? 'Your Year in Review is ready - take a look'
+                              : 'Look back at your year of plays',
+                          style: TextStyle(color: scheme.onPrimary),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Icon(Icons.chevron_right, color: scheme.onPrimary),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}

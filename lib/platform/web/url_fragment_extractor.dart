@@ -19,8 +19,7 @@ class UrlFragmentExtractor {
     hasModelData =
         location.isNotEmpty &&
         !Router.routeList.contains(location) &&
-        !_isGameDetailFragment(location) &&
-        !_isShelfOfShameFragment(location);
+        !Router.isPageRoute(location);
   }
 
   /// Clean-path routing only exists on the web, where [Uri.base] is an
@@ -31,25 +30,6 @@ class UrlFragmentExtractor {
     if (!uri.isScheme('http') && !uri.isScheme('https')) return '';
     return uri.hasQuery ? '${uri.path}?${uri.query}' : uri.path;
   }
-
-  /// A game detail deep link (e.g. `/game/Gloomhaven/174430`) encodes no
-  /// sources or settings - the trailing segment is a game id, not a collection.
-  /// Treating it as a model would wire that id in as a source, so we exclude it
-  /// and let stored parameters load instead.
-  bool _isGameDetailFragment(String location) =>
-      location == Router.gameDetailRoute ||
-      location.startsWith('${Router.gameDetailRoute}/') ||
-      location == Router.expansionRoute ||
-      location.startsWith('${Router.expansionRoute}/');
-
-  /// A shelf of shame deep link (e.g. `/shelf-of-shame/teqqles`) carries the
-  /// collection owner's username as a route parameter, which the page consumes
-  /// directly - it is not an encoded model. Treating it as one seeds the
-  /// username as a bogus source and churns model state, spinning the page in a
-  /// reload loop that hammers the collection API, so we exclude it here.
-  bool _isShelfOfShameFragment(String location) =>
-      location == Router.shelfOfShameRoute ||
-      location.startsWith('${Router.shelfOfShameRoute}/');
 
   /// A Game Night deep link (e.g. `/gameNight/teqqles`). The `/gameNight` prefix
   /// carries the collection like any other model link, but also signals Game

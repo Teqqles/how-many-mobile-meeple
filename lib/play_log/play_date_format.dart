@@ -13,6 +13,14 @@ class PlayDateFormat {
   /// The full name of [month], 1-12: "January".
   static String monthName(int month) => _monthNames[month - 1];
 
+  static const List<String> _weekdayNames = [
+    'Monday', 'Tuesday', 'Wednesday', 'Thursday', //
+    'Friday', 'Saturday', 'Sunday',
+  ];
+
+  /// The name of [weekday], [DateTime.monday] to [DateTime.sunday].
+  static String weekdayName(int weekday) => _weekdayNames[weekday - 1];
+
   /// Today / Yesterday / "5 Jan 2026".
   static String absolute(DateTime date) {
     switch (_dayDelta(date)) {

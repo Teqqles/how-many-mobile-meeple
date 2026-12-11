@@ -4,29 +4,37 @@ library;
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:how_many_mobile_meeple/model/thumbnail_lookups.dart';
+import 'package:how_many_mobile_meeple/model/game_lookups.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-class _MemoryStore implements ThumbnailStore {
+class _MemoryStore implements LookupStore<String> {
   final Completer<Map<int, String>> loaded = Completer();
   Map<int, String>? saved;
+  int saves = 0;
 
   @override
   Future<Map<int, String>> load() => loaded.future;
 
   @override
-  Future<void> save(Map<int, String> thumbnails) async => saved = thumbnails;
+  Future<void> save(Map<int, String> thumbnails) async {
+    saves++;
+    saved = thumbnails;
+    await blockSaves;
+  }
+
+  /// Holds each save open until it completes.
+  Future<void>? blockSaves;
 }
 
 void main() {
   late Map<int, Completer<String?>> pending;
   late List<int> started;
-  late ThumbnailLookups lookups;
+  late GameLookups<String> lookups;
 
   setUp(() {
     pending = {};
     started = [];
-    lookups = ThumbnailLookups((gameId) {
+    lookups = GameLookups<String>((gameId) {
       started.add(gameId);
       return (pending[gameId] = Completer<String?>()).future;
     }, concurrency: 2);
@@ -105,7 +113,7 @@ void main() {
 
     setUp(() {
       store = _MemoryStore();
-      lookups = ThumbnailLookups((gameId) {
+      lookups = GameLookups<String>((gameId) {
         started.add(gameId);
         return (pending[gameId] = Completer<String?>()).future;
       }, store: store);
@@ -132,6 +140,24 @@ void main() {
       expect(store.saved, {1: 'saved.jpg', 2: 'two.jpg'});
     });
 
+    test('saves finds that land mid-save together', () async {
+      final writing = Completer<void>();
+      store.blockSaves = writing.future;
+      store.loaded.complete({});
+      await pumpEventQueue();
+      requestAll([1, 2, 3]);
+      pending[1]!.complete('one.jpg');
+      await pumpEventQueue();
+      pending[2]!.complete('two.jpg');
+      pending[3]!.complete('three.jpg');
+      await pumpEventQueue();
+      writing.complete();
+      await pumpEventQueue();
+
+      expect(store.saves, 2);
+      expect(store.saved, {1: 'one.jpg', 2: 'two.jpg', 3: 'three.jpg'});
+    });
+
     test('looks thumbnails up when restoring fails', () async {
       lookups.request(1);
       store.loaded.completeError(Exception('corrupt'));
@@ -141,12 +167,20 @@ void main() {
     });
   });
 
-  test('PrefsThumbnailStore round-trips through SharedPreferences', () async {
+  test('PrefsLookupStore round-trips through SharedPreferences', () async {
     SharedPreferences.setMockInitialValues({});
-    const store = PrefsThumbnailStore();
+    const store = PrefsLookupStore<String>('looked_up_thumbnails');
 
     expect(await store.load(), isEmpty);
     await store.save({1: 'one.jpg', 22: 'two.jpg'});
     expect(await store.load(), {1: 'one.jpg', 22: 'two.jpg'});
+  });
+
+  test('PrefsLookupStore keeps numbers as numbers', () async {
+    SharedPreferences.setMockInitialValues({});
+    const store = PrefsLookupStore<int>('looked_up_min_playtimes');
+
+    await store.save({1: 30, 22: 90});
+    expect(await store.load(), {1: 30, 22: 90});
   });
 }

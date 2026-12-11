@@ -2,7 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
-import 'package:share_plus/share_plus.dart';
+import 'package:how_many_mobile_meeple/util/file_saver.dart';
 import 'package:universal_html/html.dart' as html;
 
 /// Hands [contents] to the user as a file called [fileName].
@@ -26,8 +26,8 @@ class PlayLogFiles {
   /// share sheet and import is unavailable: the app only ships as web, so a
   /// native file picker isn't worth the extra dependency.
   static PlayLogFiles get platform => kIsWeb
-      ? const PlayLogFiles(save: _downloadInBrowser, pick: _pickInBrowser)
-      : const PlayLogFiles(save: _shareFile);
+      ? const PlayLogFiles(save: _saveJson, pick: _pickInBrowser)
+      : const PlayLogFiles(save: _saveJson);
 
   /// "howmanymeeple-plays-teqqles-2026-12-11.json" for [username]'s plays
   /// exported on [date]. The username is cut down to characters safe in a
@@ -42,14 +42,8 @@ class PlayLogFiles {
 
 const String _jsonMimeType = 'application/json';
 
-Future<void> _downloadInBrowser(String fileName, String contents) async {
-  final blob = html.Blob([contents], _jsonMimeType);
-  final url = html.Url.createObjectUrlFromBlob(blob);
-  html.AnchorElement(href: url)
-    ..download = fileName
-    ..click();
-  html.Url.revokeObjectUrl(url);
-}
+Future<void> _saveJson(String fileName, String contents) =>
+    saveFile(fileName, utf8.encode(contents), mimeType: _jsonMimeType);
 
 Future<String?> _pickInBrowser() {
   final completer = Completer<String?>();
@@ -73,19 +67,4 @@ Future<String?> _pickInBrowser() {
   });
   input.click();
   return completer.future;
-}
-
-Future<void> _shareFile(String fileName, String contents) async {
-  await SharePlus.instance.share(
-    ShareParams(
-      files: [
-        XFile.fromData(
-          utf8.encode(contents),
-          mimeType: _jsonMimeType,
-          name: fileName,
-        ),
-      ],
-      fileNameOverrides: [fileName],
-    ),
-  );
 }

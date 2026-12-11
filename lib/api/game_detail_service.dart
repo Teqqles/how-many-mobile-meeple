@@ -44,6 +44,15 @@ class GameDetailService {
     return json['thumbnail'] as String?;
   }
 
+  /// Just [gameId]'s minimum playtime in minutes, null if BGG has none.
+  static Future<int?> fetchMinPlaytime(int gameId) async {
+    final json = await _getGame(gameId, fields: 'id,name,minplaytime');
+    return switch (json['minplaytime']) {
+      final int minutes when minutes > 0 => minutes,
+      _ => null,
+    };
+  }
+
   static Future<Game> _doFetch(int gameId) async {
     try {
       // The expansion fields let the detail page tell an expansion from a

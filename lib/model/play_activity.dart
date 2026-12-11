@@ -30,6 +30,15 @@ class PlayActivity {
   /// Plays in range by weekday: index 0 is Monday, 6 is Sunday.
   final List<int> weekdayPlays;
 
+  /// The [weekdayPlays] index with the most plays, the earliest on a tie.
+  int get favouriteWeekday {
+    var best = 0;
+    for (var day = 1; day < weekdayPlays.length; day++) {
+      if (weekdayPlays[day] > weekdayPlays[best]) best = day;
+    }
+    return best;
+  }
+
   /// Plays recorded without a date.
   final int undated;
 
@@ -107,9 +116,18 @@ class PlayActivity {
       busiestDay: busiest,
       weekdayPlays: weekdayPlays,
       undated: undated,
-      years: years.toList()..sort((a, b) => b.compareTo(a)),
+      years: _newestFirst(years),
     );
   }
+
+  /// Years with dated [plays], newest first.
+  static List<int> yearsOf(Iterable<GamePlay> plays) => _newestFirst({
+    for (final play in plays)
+      if (play.date case final date?) date.year,
+  });
+
+  static List<int> _newestFirst(Set<int> years) =>
+      years.toList()..sort((a, b) => b.compareTo(a));
 
   /// Midnight, local time, on [date]'s day.
   static DateTime dayOf(DateTime date) =>

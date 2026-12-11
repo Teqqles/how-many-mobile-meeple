@@ -4,6 +4,7 @@ library;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:how_many_mobile_meeple/model/game_play.dart';
 import 'package:how_many_mobile_meeple/model/play_activity.dart';
+import 'package:how_many_mobile_meeple/play_log/play_date_format.dart';
 
 GamePlay _play(DateTime? date, {int gameId = 1}) =>
     GamePlay(gameId: gameId, name: 'Game $gameId', thumbnail: null, date: date);
@@ -136,6 +137,33 @@ void main() {
       ], now: now);
 
       expect(activity.weekdayPlays, [1, 0, 0, 0, 2, 0, 1]);
+    });
+  });
+
+  group('favouriteWeekday', () {
+    test('is the weekday with the most plays', () {
+      final activity = PlayActivity.from([
+        _play(DateTime(2026, 6, 6)), // Saturday
+        _play(DateTime(2026, 6, 13)), // Saturday
+        _play(DateTime(2026, 6, 10)), // Wednesday
+      ], now: now);
+
+      expect(
+        PlayDateFormat.weekdayName(activity.favouriteWeekday + 1),
+        'Saturday',
+      );
+    });
+
+    test('is the earlier day on a tie', () {
+      final activity = PlayActivity.from([
+        _play(DateTime(2026, 6, 13)), // Saturday
+        _play(DateTime(2026, 6, 10)), // Wednesday
+      ], now: now);
+
+      expect(
+        PlayDateFormat.weekdayName(activity.favouriteWeekday + 1),
+        'Wednesday',
+      );
     });
   });
 }

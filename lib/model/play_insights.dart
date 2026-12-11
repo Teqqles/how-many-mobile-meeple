@@ -1,3 +1,5 @@
+import 'play_ranking.dart';
+
 import 'package:how_many_mobile_meeple/model/play_data.dart';
 
 /// One game in the "most played" ranking.
@@ -94,10 +96,7 @@ class PlayInsights {
       }
     }
 
-    ranked.sort((a, b) {
-      final byPlays = b.plays.compareTo(a.plays);
-      return byPlays != 0 ? byPlays : a.name.compareTo(b.name);
-    });
+    ranked.sort((a, b) => byPlaysThenName(a.plays, a.name, b.plays, b.name));
 
     var totalMinutes = 0;
     var playsThisYear = 0;

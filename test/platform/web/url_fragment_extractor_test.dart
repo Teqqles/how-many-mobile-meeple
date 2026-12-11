@@ -63,6 +63,30 @@ main() {
       expect(extractor.containsModel(), false);
     });
 
+    for (final location in [
+      '/year-in-review',
+      '/year-in-review/2026',
+      '/help/collection-insights',
+      '/play-log',
+      '/about',
+      '/insights',
+      '/favourites',
+    ]) {
+      test('returns false for the $location page', () {
+        expect(
+          UrlFragmentExtractor.fromLocation(location).containsModel(),
+          false,
+        );
+      });
+    }
+
+    test('still reads a collection whose name starts like a page', () {
+      expect(
+        UrlFragmentExtractor.fromLocation('/helpful').containsModel(),
+        true,
+      );
+    });
+
     test('returns false for the bare shelf of shame route', () {
       final extractor = UrlFragmentExtractor.fromLocation('/shelf-of-shame');
       expect(extractor.containsModel(), false);

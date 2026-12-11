@@ -259,6 +259,15 @@ class HelpContent {
               'and current streaks, your busiest day and your favourite '
               'weekday. Tap a day to see what you played.',
         ),
+        HelpItem(
+          icon: Icons.auto_awesome,
+          title: 'Year in Review',
+          body:
+              'Your year in board games as a story: your top games, what was '
+              'new to you, your busiest month, h-index, time at the table and '
+              'who you played with. It opens each December, and past years stay to look back on. Open it from the banner here or the menu, '
+              'swipe or tap through, and save any card as an image to share.',
+        ),
       ],
     ),
     HelpSection(

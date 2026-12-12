@@ -63,6 +63,56 @@ void main() {
       expect(find.text('No plays logged yet'), findsOneWidget);
     });
 
+    testWidgets('logs a play from the empty history', (tester) async {
+      await tester.pumpWidget(_buildTestApp(AppModel()));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Log a Play'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('What did you play?'), findsOneWidget);
+    });
+
+    testWidgets('logs a play from beside the view switch, on a small phone', (
+      tester,
+    ) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(320, 640);
+      addTearDown(tester.view.reset);
+      final service = await PlayLogService.instance();
+      service.logPlay(
+        PlayLogEntry(
+          id: 'a',
+          gameId: 1,
+          name: 'Catan',
+          playedAt: DateTime.now(),
+        ),
+      );
+
+      await mockNetworkImagesFor(() async {
+        await tester.pumpWidget(
+          _buildTestApp(AppModel()..attachPlayLog(service)),
+        );
+        await tester.pumpAndSettle();
+        final button = find.byKey(const ValueKey('play-log-log-a-play'));
+        final toggle = find.byKey(const ValueKey('play-log-view-toggle'));
+        expect(
+          tester.getRect(button).right,
+          lessThan(tester.getRect(toggle).left),
+        );
+
+        await tester.tap(button);
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const ValueKey('pick-game-1')));
+        await tester.pumpAndSettle();
+        await tester.ensureVisible(find.text('Save play'));
+        await tester.tap(find.text('Save play'));
+        await tester.pumpAndSettle();
+      });
+
+      expect(service.entries, hasLength(2));
+      expect(find.text('Catan'), findsNWidgets(2));
+    });
+
     testWidgets('lists logged plays newest first', (tester) async {
       final service = await PlayLogService.instance();
       service.logPlay(

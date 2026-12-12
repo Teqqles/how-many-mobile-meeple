@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
 
-import '../model/game.dart';
+import 'known_games.dart';
 import 'play_date_format.dart';
 import 'play_log_entry.dart';
+import 'player_suggestions.dart';
 
 /// Bottom sheet for recording or editing a play.
 ///
@@ -12,8 +14,11 @@ import 'play_log_entry.dart';
 /// and enter scores. Returns the assembled [PlayLogEntry] on save (reusing the
 /// existing id when editing), or null if dismissed without saving.
 class LogPlayDialog extends StatefulWidget {
-  final Game? game;
+  final GameRef? game;
   final PlayLogEntry? existing;
+
+  /// People to suggest, most regular first. Offered as chips, narrowed to the
+  /// matching names as the user types.
   final List<String> suggestedPlayers;
 
   /// The user's own name (BGG primary player), pre-filled as a participant when
@@ -37,11 +42,15 @@ class LogPlayDialog extends StatefulWidget {
   String get gameName => existing?.name ?? game!.name;
   String? get thumbnail => existing?.thumbnail ?? game?.thumbnail;
 
+  /// Opens the sheet. [suggestedPlayers] is read again whenever
+  /// [suggestionsChanged] notifies, so names from plays still loading turn up
+  /// while the sheet is open.
   static Future<PlayLogEntry?> show(
     BuildContext context, {
-    Game? game,
+    GameRef? game,
     PlayLogEntry? existing,
-    List<String> suggestedPlayers = const [],
+    List<String> Function()? suggestedPlayers,
+    Listenable? suggestionsChanged,
     String? primaryPlayer,
   }) {
     return showModalBottomSheet<PlayLogEntry>(
@@ -50,11 +59,14 @@ class LogPlayDialog extends StatefulWidget {
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
-      builder: (_) => LogPlayDialog(
-        game: game,
-        existing: existing,
-        suggestedPlayers: suggestedPlayers,
-        primaryPlayer: primaryPlayer,
+      builder: (_) => ListenableBuilder(
+        listenable: suggestionsChanged ?? const AlwaysStoppedAnimation(0),
+        builder: (_, _) => LogPlayDialog(
+          game: game,
+          existing: existing,
+          suggestedPlayers: suggestedPlayers?.call() ?? const [],
+          primaryPlayer: primaryPlayer,
+        ),
       ),
     );
   }
@@ -64,6 +76,9 @@ class LogPlayDialog extends StatefulWidget {
 }
 
 class _LogPlayDialogState extends State<LogPlayDialog> {
+  /// Suggestions shown at once; typing reaches the rest.
+  static const int _maxSuggestions = 8;
+
   late DateTime _playedAt;
   final List<PlayerResult> _players = [];
   final TextEditingController _addPlayerController = TextEditingController();
@@ -115,11 +130,17 @@ class _LogPlayDialogState extends State<LogPlayDialog> {
   void _addPlayer(String name) {
     final trimmed = name.trim();
     if (trimmed.isEmpty) return;
-    if (_players.any((p) => p.name.toLowerCase() == trimmed.toLowerCase())) {
+    final lower = trimmed.toLowerCase();
+    if (_players.any((p) => p.name.toLowerCase() == lower)) {
       return;
     }
+    // A known name typed in full keeps its usual spelling, so "steve" and
+    // "Steve" don't become two people.
+    final known = widget.suggestedPlayers
+        .where((s) => s.toLowerCase() == lower)
+        .firstOrNull;
     setState(() {
-      _players.add(PlayerResult(name: trimmed));
+      _players.add(PlayerResult(name: known ?? trimmed));
       _addPlayerController.clear();
     });
   }
@@ -162,12 +183,6 @@ class _LogPlayDialogState extends State<LogPlayDialog> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final unusedSuggestions = widget.suggestedPlayers
-        .where(
-          (s) => !_players.any((p) => p.name.toLowerCase() == s.toLowerCase()),
-        )
-        .toList();
-
     return SingleChildScrollView(
       child: Padding(
         padding: EdgeInsets.only(
@@ -209,7 +224,7 @@ class _LogPlayDialogState extends State<LogPlayDialog> {
             const SizedBox(height: 24),
             _buildDateRow(theme),
             const SizedBox(height: 24),
-            _buildPlayersSection(theme, unusedSuggestions),
+            _buildPlayersSection(theme),
             const SizedBox(height: 28),
             FilledButton.icon(
               onPressed: _save,
@@ -222,8 +237,28 @@ class _LogPlayDialogState extends State<LogPlayDialog> {
                 padding: const EdgeInsets.symmetric(vertical: 16),
               ),
             ),
+            const SizedBox(height: 12),
+            _buildBgStatsLink(theme),
           ],
         ),
+      ),
+    );
+  }
+
+  Widget _buildBgStatsLink(ThemeData theme) {
+    return TextButton.icon(
+      onPressed: () => launchUrl(
+        Uri.parse('https://www.bgstatsapp.com/'),
+        mode: LaunchMode.externalApplication,
+      ),
+      icon: const Icon(Icons.open_in_new, size: 16),
+      iconAlignment: IconAlignment.end,
+      label: Text(
+        'Need advanced play logging features? Take a look at BG Stats',
+        style: theme.textTheme.bodySmall?.copyWith(
+          color: theme.colorScheme.primary,
+        ),
+        textAlign: TextAlign.center,
       ),
     );
   }
@@ -249,7 +284,7 @@ class _LogPlayDialogState extends State<LogPlayDialog> {
     );
   }
 
-  Widget _buildPlayersSection(ThemeData theme, List<String> unusedSuggestions) {
+  Widget _buildPlayersSection(ThemeData theme) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -276,29 +311,47 @@ class _LogPlayDialogState extends State<LogPlayDialog> {
         ..._players.asMap().entries.map((e) => _buildPlayerRow(theme, e.key)),
         const SizedBox(height: 8),
         _buildAddPlayerField(theme),
-        if (unusedSuggestions.isNotEmpty) ...[
-          const SizedBox(height: 12),
-          Text(
-            'You often play with',
-            style: theme.textTheme.bodySmall?.copyWith(
-              color: theme.colorScheme.onSurfaceVariant,
-            ),
+        // Only the suggestions follow the typing, not the whole sheet.
+        ValueListenableBuilder(
+          valueListenable: _addPlayerController,
+          builder: (_, typed, _) => _buildSuggestions(theme, typed.text),
+        ),
+      ],
+    );
+  }
+
+  /// The regulars not yet added whose names match [query], as chips.
+  Widget _buildSuggestions(ThemeData theme, String query) {
+    final added = {for (final player in _players) player.name.toLowerCase()};
+    final suggestions = matchPlayers(widget.suggestedPlayers, query)
+        .where((name) => !added.contains(name.toLowerCase()))
+        .take(_maxSuggestions)
+        .toList();
+    if (suggestions.isEmpty) return const SizedBox.shrink();
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const SizedBox(height: 12),
+        Text(
+          query.trim().isEmpty ? 'You often play with' : 'Tap to add',
+          style: theme.textTheme.bodySmall?.copyWith(
+            color: theme.colorScheme.onSurfaceVariant,
           ),
-          const SizedBox(height: 6),
-          Wrap(
-            spacing: 8,
-            runSpacing: 4,
-            children: unusedSuggestions
-                .map(
-                  (name) => ActionChip(
-                    avatar: const Icon(Icons.add, size: 16),
-                    label: Text(name),
-                    onPressed: () => _addPlayer(name),
-                  ),
-                )
-                .toList(),
-          ),
-        ],
+        ),
+        const SizedBox(height: 6),
+        Wrap(
+          spacing: 8,
+          runSpacing: 4,
+          children: [
+            for (final name in suggestions)
+              ActionChip(
+                avatar: const Icon(Icons.add, size: 16),
+                label: Text(name),
+                onPressed: () => _addPlayer(name),
+              ),
+          ],
+        ),
       ],
     );
   }
@@ -352,6 +405,9 @@ class _LogPlayDialogState extends State<LogPlayDialog> {
     return TextField(
       controller: _addPlayerController,
       textInputAction: TextInputAction.done,
+      textCapitalization: TextCapitalization.words,
+      // Scrolls the suggestions under the field clear of the keyboard too.
+      scrollPadding: const EdgeInsets.fromLTRB(20, 20, 20, 160),
       decoration: InputDecoration(
         hintText: 'Add a player',
         prefixIcon: const Icon(Icons.person_add_alt),

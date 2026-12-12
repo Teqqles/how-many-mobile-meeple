@@ -85,32 +85,6 @@ void main() {
       expect(service.playCount(99), 0);
     });
 
-    test('frequentPlayers orders by appearance count', () async {
-      final service = await PlayLogService.instance();
-      service.logPlay(
-        entry(
-          'a',
-          1,
-          DateTime(2026, 1, 1),
-          players: [
-            PlayerResult(name: 'Alice'),
-            PlayerResult(name: 'Bob'),
-          ],
-        ),
-      );
-      service.logPlay(
-        entry(
-          'b',
-          1,
-          DateTime(2026, 2, 1),
-          players: [PlayerResult(name: 'Alice')],
-        ),
-      );
-      final frequent = service.frequentPlayers();
-      expect(frequent.first, 'Alice');
-      expect(frequent, containsAll(['Alice', 'Bob']));
-    });
-
     test('update replaces an entry by id', () async {
       final service = await PlayLogService.instance();
       service.logPlay(entry('a', 1, DateTime(2026, 1, 1), name: 'Catan'));

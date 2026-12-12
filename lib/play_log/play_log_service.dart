@@ -61,20 +61,6 @@ class PlayLogService extends ChangeNotifier {
   /// How many times [gameId] has been logged.
   int playCount(int gameId) => _playCounts[gameId] ?? 0;
 
-  /// Distinct player names ordered by how often they appear across all plays,
-  /// most frequent first. Used to suggest people the user plays with regularly.
-  List<String> frequentPlayers() {
-    final counts = <String, int>{};
-    for (final entry in _entries) {
-      for (final player in entry.players) {
-        counts.update(player.name, (c) => c + 1, ifAbsent: () => 1);
-      }
-    }
-    final names = counts.keys.toList()
-      ..sort((a, b) => counts[b]!.compareTo(counts[a]!));
-    return names;
-  }
-
   void logPlay(PlayLogEntry entry) {
     _entries.add(entry);
     _rebuildDerived();

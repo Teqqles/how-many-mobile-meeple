@@ -6,7 +6,6 @@ import 'package:flutter_spinkit/flutter_spinkit.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
-import 'package:url_launcher/url_launcher.dart';
 import 'package:how_many_mobile_meeple/api/http_retry_client.dart';
 import 'package:how_many_mobile_meeple/api/plays_service.dart';
 import 'package:how_many_mobile_meeple/app_common.dart';
@@ -341,11 +340,8 @@ class _ShelfOfShamePageState extends State<ShelfOfShamePage>
         _buildCollectionBanner(context, model, unplayedGames.length),
         Expanded(
           child: ListView.builder(
-            itemCount: unplayedGames.length + 1,
+            itemCount: unplayedGames.length,
             itemBuilder: (context, index) {
-              if (index == unplayedGames.length) {
-                return _buildBgStatsPlug(context);
-              }
               return _buildGameTileWithExpansions(
                 context,
                 model,
@@ -591,50 +587,4 @@ class _ShelfOfShamePageState extends State<ShelfOfShamePage>
 
   String _monthYear(DateTime date) =>
       '${_monthAbbreviations[date.month - 1]} ${date.year}';
-
-  Widget _buildBgStatsPlug(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.all(16),
-      child: Card(
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Row(
-            children: [
-              Icon(
-                Icons.bar_chart,
-                size: 24,
-                color: Theme.of(context).colorScheme.primary,
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Track your plays',
-                      style: Theme.of(context).textTheme.titleSmall,
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      'Log plays with BG Stats to keep your shelf of shame up to date',
-                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: Theme.of(context).colorScheme.onSurfaceVariant,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              IconButton(
-                icon: const Icon(Icons.open_in_new),
-                onPressed: () => launchUrl(
-                  Uri.parse('https://www.bgstatsapp.com/'),
-                  mode: LaunchMode.externalApplication,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
 }

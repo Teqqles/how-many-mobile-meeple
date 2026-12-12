@@ -12,6 +12,7 @@ import 'package:how_many_mobile_meeple/year_in_review/year_in_review_banner.dart
 import 'package:how_many_mobile_meeple/model/play_data.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'log_play.dart';
 import 'log_play_dialog.dart';
 import 'play_date_format.dart';
 import 'play_grid.dart';
@@ -215,7 +216,7 @@ class _PlayLogPageState extends State<PlayLogPage> with AppPage {
           seasonal: true,
           margin: EdgeInsets.fromLTRB(12, 12, 12, 0),
         ),
-        _buildViewToggle(context),
+        _buildToolbar(context),
         Expanded(
           child: _gridView
               ? PlayGridView(
@@ -228,32 +229,54 @@ class _PlayLogPageState extends State<PlayLogPage> with AppPage {
     );
   }
 
-  /// Switches between the list of plays and the thumbnail grid.
-  Widget _buildViewToggle(BuildContext context) {
+  /// Logging a play, and the switch between the list of plays and the
+  /// thumbnail grid.
+  Widget _buildToolbar(BuildContext context) {
     return Padding(
       padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
-      child: Align(
-        alignment: Alignment.centerRight,
-        child: SegmentedButton<bool>(
-          key: const ValueKey('play-log-view-toggle'),
-          showSelectedIcon: false,
-          style: const ButtonStyle(visualDensity: VisualDensity.compact),
-          segments: const [
-            ButtonSegment(
-              value: false,
-              icon: Icon(Icons.view_list, key: ValueKey('play-log-view-list')),
-              tooltip: 'List',
-            ),
-            ButtonSegment(
-              value: true,
-              icon: Icon(Icons.grid_view, key: ValueKey('play-log-view-grid')),
-              tooltip: 'Thumbnails by month',
-            ),
-          ],
-          selected: {_gridView},
-          onSelectionChanged: (selection) => _setGridView(selection.single),
-        ),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          // Gives way to the switch on a narrow screen or with large text.
+          Flexible(child: _buildLogButton(context)),
+          const SizedBox(width: 8),
+          _buildViewToggle(),
+        ],
       ),
+    );
+  }
+
+  Widget _buildLogButton(BuildContext context) => FilledButton.icon(
+    key: const ValueKey('play-log-log-a-play'),
+    onPressed: () => pickGameAndLogPlay(context),
+    icon: const Icon(Icons.add, size: 18),
+    label: const Text(
+      'Log a Play',
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+    ),
+    style: const ButtonStyle(visualDensity: VisualDensity.compact),
+  );
+
+  Widget _buildViewToggle() {
+    return SegmentedButton<bool>(
+      key: const ValueKey('play-log-view-toggle'),
+      showSelectedIcon: false,
+      style: const ButtonStyle(visualDensity: VisualDensity.compact),
+      segments: const [
+        ButtonSegment(
+          value: false,
+          icon: Icon(Icons.view_list, key: ValueKey('play-log-view-list')),
+          tooltip: 'List',
+        ),
+        ButtonSegment(
+          value: true,
+          icon: Icon(Icons.grid_view, key: ValueKey('play-log-view-grid')),
+          tooltip: 'Thumbnails by month',
+        ),
+      ],
+      selected: {_gridView},
+      onSelectionChanged: (selection) => _setGridView(selection.single),
     );
   }
 
@@ -269,11 +292,11 @@ class _PlayLogPageState extends State<PlayLogPage> with AppPage {
   }
 
   Widget _buildEmptyState(BuildContext context) {
-    return const ListEmptyState(
+    return ListEmptyState(
       icon: Icons.history,
       title: 'No plays logged yet',
-      description:
-          'Tap "Played it" on a game to start building your play history.',
+      description: 'Log your first play to start building your play history.',
+      action: _buildLogButton(context),
     );
   }
 
@@ -405,10 +428,12 @@ class _PlayLogPageState extends State<PlayLogPage> with AppPage {
   }
 
   Future<void> _editEntry(PlayLogEntry entry) async {
+    final model = AppModel.of(context, listen: false);
     final updated = await LogPlayDialog.show(
       context,
       existing: entry,
-      suggestedPlayers: _service!.frequentPlayers(),
+      suggestedPlayers: () => model.regularPlayerNames,
+      suggestionsChanged: model,
     );
     if (updated != null) _service!.update(updated);
   }

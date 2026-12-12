@@ -3,19 +3,10 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:how_many_mobile_meeple/model/game.dart';
 import 'package:how_many_mobile_meeple/play_log/log_play_dialog.dart';
 import 'package:how_many_mobile_meeple/play_log/play_log_entry.dart';
 
-final _game = Game.fromJson(const {
-  'id': 42,
-  'name': 'Wingspan',
-  'maxplayers': 5,
-  'minplayers': 1,
-  'maxplaytime': 70,
-  'image': '',
-  'stats': {'average': 8.1, 'averageweight': 2.4},
-});
+const _game = (id: 42, name: 'Wingspan', thumbnail: null);
 
 Future<PlayLogEntry?> _openDialog(
   WidgetTester tester, {
@@ -31,7 +22,7 @@ Future<PlayLogEntry?> _openDialog(
               result = await LogPlayDialog.show(
                 context,
                 game: _game,
-                suggestedPlayers: suggested,
+                suggestedPlayers: () => suggested,
               );
             },
             child: const Text('open'),
@@ -54,6 +45,16 @@ void main() {
       expect(find.text('Log a play'), findsOneWidget);
       expect(find.text('Wingspan'), findsOneWidget);
       expect(find.text('Today'), findsOneWidget);
+    });
+
+    testWidgets('points to BG Stats for advanced logging', (tester) async {
+      await _openDialog(tester);
+      expect(
+        find.text(
+          'Need advanced play logging features? Take a look at BG Stats',
+        ),
+        findsOneWidget,
+      );
     });
 
     testWidgets('saving with no players returns an entry with empty players', (
@@ -254,6 +255,126 @@ void main() {
         isNull,
         reason: 'emptying the score field must clear it, not keep 78',
       );
+    });
+
+    testWidgets('typing narrows the suggestions to matching names', (
+      tester,
+    ) async {
+      await _openDialog(tester, suggested: ['Steve', 'Simon', 'Bob']);
+      await tester.enterText(find.byType(TextField).first, 'S');
+      await tester.pump();
+
+      expect(find.widgetWithText(ActionChip, 'Steve'), findsOneWidget);
+      expect(find.widgetWithText(ActionChip, 'Simon'), findsOneWidget);
+      expect(find.widgetWithText(ActionChip, 'Bob'), findsNothing);
+      expect(find.text('You often play with'), findsNothing);
+    });
+
+    testWidgets('tapping a match adds the full name and clears the field', (
+      tester,
+    ) async {
+      await _openDialog(tester, suggested: ['Steve', 'Simon', 'Bob']);
+      await tester.enterText(find.byType(TextField).first, 'S');
+      await tester.pump();
+      await tester.tap(find.widgetWithText(ActionChip, 'Steve'));
+      await tester.pumpAndSettle();
+
+      expect(find.byTooltip('Remove player'), findsOneWidget);
+      expect(find.text('Steve'), findsOneWidget);
+      expect(find.text('S'), findsNothing);
+      expect(
+        find.widgetWithText(ActionChip, 'Bob'),
+        findsOneWidget,
+        reason: 'every remaining regular is offered again',
+      );
+    });
+
+    testWidgets('a new name that starts like a known one is kept as typed', (
+      tester,
+    ) async {
+      await _openDialog(tester, suggested: ['Samantha']);
+      await tester.enterText(find.byType(TextField).first, 'Sam');
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pumpAndSettle();
+
+      expect(find.text('Sam'), findsOneWidget);
+      expect(find.widgetWithText(ActionChip, 'Samantha'), findsOneWidget);
+    });
+
+    testWidgets('typing a known name in full uses its usual spelling', (
+      tester,
+    ) async {
+      await _openDialog(tester, suggested: ['Steve']);
+      await tester.enterText(find.byType(TextField).first, 'steve');
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pumpAndSettle();
+
+      expect(find.text('Steve'), findsOneWidget);
+      expect(find.text('steve'), findsNothing);
+    });
+
+    testWidgets('shows a handful of suggestions, finding the rest by typing', (
+      tester,
+    ) async {
+      await _openDialog(
+        tester,
+        suggested: [for (var i = 0; i < 500; i++) 'Player$i'],
+      );
+      expect(find.byType(ActionChip), findsNWidgets(8));
+
+      await tester.enterText(find.byType(TextField).first, 'Player499');
+      await tester.pump();
+      expect(find.widgetWithText(ActionChip, 'Player499'), findsOneWidget);
+    });
+
+    testWidgets('matches stay above the keyboard on a phone', (tester) async {
+      const screen = Size(390, 844);
+      const keyboard = 336.0;
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = screen;
+      addTearDown(tester.view.reset);
+
+      await _openDialog(tester, suggested: ['Steve', 'Simon', 'Bob']);
+      tester.view.viewInsets = const FakeViewPadding(bottom: keyboard);
+      await tester.enterText(find.byType(TextField).first, 'S');
+      await tester.pumpAndSettle();
+
+      final chip = tester.getRect(find.widgetWithText(ActionChip, 'Simon'));
+      expect(chip.bottom, lessThanOrEqualTo(screen.height - keyboard));
+      expect(chip.top, greaterThanOrEqualTo(0));
+    });
+
+    testWidgets('picks up names that load while it is open', (tester) async {
+      final names = ValueNotifier<List<String>>(const []);
+      addTearDown(names.dispose);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: Builder(
+              builder: (context) => ElevatedButton(
+                onPressed: () => LogPlayDialog.show(
+                  context,
+                  game: _game,
+                  suggestedPlayers: () => names.value,
+                  suggestionsChanged: names,
+                ),
+                child: const Text('open'),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('open'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField).first, 'S');
+      await tester.pump();
+      expect(find.byType(ActionChip), findsNothing);
+
+      names.value = ['Steve'];
+      await tester.pump();
+
+      expect(find.widgetWithText(ActionChip, 'Steve'), findsOneWidget);
+      expect(find.text('S'), findsOneWidget, reason: 'keeps what was typed');
     });
 
     testWidgets('tapping a suggestion adds that player', (tester) async {

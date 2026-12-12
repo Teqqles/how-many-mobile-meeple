@@ -13,6 +13,7 @@ import 'package:how_many_mobile_meeple/model/game_night.dart';
 import 'package:how_many_mobile_meeple/model/play_data.dart';
 import 'package:how_many_mobile_meeple/play_log/play_log_entry.dart';
 import 'package:how_many_mobile_meeple/play_log/play_log_service.dart';
+import 'package:how_many_mobile_meeple/play_log/player_suggestions.dart';
 import 'package:how_many_mobile_meeple/platform/web/url_fragment_extractor.dart';
 import 'package:how_many_mobile_meeple/storage/preferences_history_interface.dart';
 import 'package:how_many_mobile_meeple/storage/storage_factory.dart';
@@ -261,6 +262,24 @@ class AppModel extends ChangeNotifier {
     }
     return _allPlays;
   }
+
+  /// The people the primary player plays with, most regular first, from both
+  /// BGG plays and plays logged here. The primary player comes last, so they
+  /// can be put back on a play they were left off.
+  List<String> get regularPlayerNames {
+    final plays = allPlays;
+    if (!identical(plays, _regularPlayersFor)) {
+      _regularPlayerNames = List.unmodifiable([
+        ...regularPlayers(plays),
+        ?primaryPlayerName,
+      ]);
+      _regularPlayersFor = plays;
+    }
+    return _regularPlayerNames;
+  }
+
+  List<String> _regularPlayerNames = const [];
+  List<GamePlay>? _regularPlayersFor;
 
   List<GamePlay> _allPlays = const [];
   Object? _allPlaysKey;

@@ -322,7 +322,7 @@ void main() {
       expect(find.text('No shame here!'), findsOneWidget);
     });
 
-    testWidgets('shows BG Stats plug at bottom of list', (tester) async {
+    testWidgets('lists the games with no BG Stats advert', (tester) async {
       HttpRetryClient.setTestClient(
         mockApiClient(
           collection: [_gameJson(1, 'Wingspan')],
@@ -338,8 +338,8 @@ void main() {
       await tester.pumpWidget(_buildTestApp(model));
       await tester.pumpAndSettle();
 
-      expect(find.text('Track your plays'), findsOneWidget);
-      expect(find.textContaining('BG Stats'), findsOneWidget);
+      expect(find.text('Wingspan'), findsOneWidget);
+      expect(find.textContaining('BG Stats'), findsNothing);
     });
 
     testWidgets('shows app bar with correct title', (tester) async {

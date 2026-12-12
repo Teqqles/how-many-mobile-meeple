@@ -1,17 +1,19 @@
 import 'package:flutter/material.dart';
 
 /// Centered empty-state placeholder for list pages: an icon, a title and a
-/// short description.
+/// short description, with an optional [action] underneath.
 class ListEmptyState extends StatelessWidget {
   final IconData icon;
   final String title;
   final String description;
+  final Widget? action;
 
   const ListEmptyState({
     super.key,
     required this.icon,
     required this.title,
     required this.description,
+    this.action,
   });
 
   @override
@@ -37,6 +39,10 @@ class ListEmptyState extends StatelessWidget {
                 color: Theme.of(context).colorScheme.onSurfaceVariant,
               ),
             ),
+            if (action case final action?) ...[
+              const SizedBox(height: 16),
+              action,
+            ],
           ],
         ),
       ),

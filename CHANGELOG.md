@@ -3,6 +3,11 @@
 All notable changes to this project are documented here.
 This file is auto-generated from conventional commits on each release.
 
+## [v3.10.0] - 2026-12-12
+
+### Added
+- show partly loaded collections and plays, with more on the way (#162)
+
 ## [v3.9.0] - 2026-12-12
 
 ### Added

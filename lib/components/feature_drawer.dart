@@ -245,12 +245,18 @@ class FeatureDrawer extends StatelessWidget {
         decoration: BoxDecoration(color: Theme.of(context).colorScheme.primary),
         child: Align(
           alignment: Alignment.centerLeft,
-          child: Text(
-            AppCommon.appTitle,
-            style: TextStyle(
-              color: Theme.of(context).colorScheme.onPrimary,
-              fontSize: 18,
-              fontWeight: FontWeight.bold,
+          child: InkWell(
+            onTap: () {
+              Navigator.of(context).pop();
+              context.go(r.Router.homeRoute);
+            },
+            child: Text(
+              AppCommon.appTitle,
+              style: TextStyle(
+                color: Theme.of(context).colorScheme.onPrimary,
+                fontSize: 18,
+                fontWeight: FontWeight.bold,
+              ),
             ),
           ),
         ),

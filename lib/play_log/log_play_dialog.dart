@@ -1,7 +1,13 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../app_common.dart';
 import 'known_games.dart';
+import 'locator_stub.dart' if (dart.library.js_interop) 'locator_web.dart';
+import 'places.dart';
 import 'play_date_format.dart';
 import 'play_log_entry.dart';
 import 'player_suggestions.dart';
@@ -25,12 +31,25 @@ class LogPlayDialog extends StatefulWidget {
   /// logging a new play. Ignored when editing.
   final String? primaryPlayer;
 
+  /// The game's minimum playtime, filled in as a new play's duration until
+  /// the user types their own.
+  final int? usualMinutes;
+
+  /// Where earlier plays were, most recent first, offered as chips.
+  final List<String> locations;
+
+  /// Finds where the device is, for "Use my location"; null hides it.
+  final Locator? locator;
+
   const LogPlayDialog({
     super.key,
     this.game,
     this.existing,
     this.suggestedPlayers = const [],
     this.primaryPlayer,
+    this.usualMinutes,
+    this.locations = const [],
+    this.locator,
   }) : assert(
          game != null || existing != null,
          'Provide a game to log or an entry to edit',
@@ -42,16 +61,19 @@ class LogPlayDialog extends StatefulWidget {
   String get gameName => existing?.name ?? game!.name;
   String? get thumbnail => existing?.thumbnail ?? game?.thumbnail;
 
-  /// Opens the sheet. [suggestedPlayers] is read again whenever
-  /// [suggestionsChanged] notifies, so names from plays still loading turn up
-  /// while the sheet is open.
+  /// Opens the sheet. [suggestedPlayers] and [usualMinutes] are read again
+  /// whenever [changes] notifies, so what is still loading turns up while the
+  /// sheet is open.
   static Future<PlayLogEntry?> show(
     BuildContext context, {
     GameRef? game,
     PlayLogEntry? existing,
     List<String> Function()? suggestedPlayers,
-    Listenable? suggestionsChanged,
+    int? Function()? usualMinutes,
+    Listenable? changes,
     String? primaryPlayer,
+    List<String> locations = const [],
+    Locator? locator,
   }) {
     return showModalBottomSheet<PlayLogEntry>(
       context: context,
@@ -60,12 +82,15 @@ class LogPlayDialog extends StatefulWidget {
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
       builder: (_) => ListenableBuilder(
-        listenable: suggestionsChanged ?? const AlwaysStoppedAnimation(0),
+        listenable: changes ?? const AlwaysStoppedAnimation(0),
         builder: (_, _) => LogPlayDialog(
           game: game,
           existing: existing,
           suggestedPlayers: suggestedPlayers?.call() ?? const [],
           primaryPlayer: primaryPlayer,
+          usualMinutes: usualMinutes?.call(),
+          locations: locations,
+          locator: locator ?? deviceLocator,
         ),
       ),
     );
@@ -82,6 +107,15 @@ class _LogPlayDialogState extends State<LogPlayDialog> {
   late DateTime _playedAt;
   final List<PlayerResult> _players = [];
   final TextEditingController _addPlayerController = TextEditingController();
+  late final _minutesController = TextEditingController(
+    text: widget.existing?.minutes?.toString(),
+  );
+  late final _locationController = TextEditingController(
+    text: widget.existing?.location,
+  );
+  late final _commentsController = TextEditingController(
+    text: widget.existing?.comments,
+  );
 
   @override
   void initState() {
@@ -96,11 +130,28 @@ class _LogPlayDialogState extends State<LogPlayDialog> {
         _players.add(PlayerResult(name: self));
       }
     }
+    _fillUsualMinutes();
+  }
+
+  @override
+  void didUpdateWidget(LogPlayDialog oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.usualMinutes != oldWidget.usualMinutes) _fillUsualMinutes();
+  }
+
+  bool _minutesEdited = false;
+
+  void _fillUsualMinutes() {
+    if (widget.isEditing || _minutesEdited) return;
+    _minutesController.text = widget.usualMinutes?.toString() ?? '';
   }
 
   @override
   void dispose() {
     _addPlayerController.dispose();
+    _minutesController.dispose();
+    _locationController.dispose();
+    _commentsController.dispose();
     super.dispose();
   }
 
@@ -166,7 +217,55 @@ class _LogPlayDialogState extends State<LogPlayDialog> {
     );
   }
 
+  static String? _textOrNull(TextEditingController controller) {
+    final text = controller.text.trim();
+    return text.isEmpty ? null : text;
+  }
+
+  /// The duration typed or filled in; null when blank or zero.
+  int? get _minutes => switch (int.tryParse(_minutesController.text)) {
+    final minutes? when minutes > 0 => minutes,
+    _ => null,
+  };
+
+  /// Where the device was found to be, to remember under the saved name.
+  Position? _position;
+  bool _locating = false;
+  String? _locationHint;
+
+  /// Fills in the named place the device is at. Somewhere new is remembered
+  /// under whatever name the play is saved with.
+  Future<void> _useMyLocation() async {
+    setState(() {
+      _locating = true;
+      _locationHint = null;
+    });
+    String? hint;
+    try {
+      final position = await widget.locator!();
+      final place = await Places.nearest(position);
+      if (!mounted) return;
+      _position = position;
+      if (place != null) {
+        _locationController.text = place;
+      } else {
+        hint = 'New place: name it, and it will be picked next time';
+      }
+    } catch (_) {
+      hint = "Couldn't find your location. Check it's allowed in your browser";
+    }
+    if (!mounted) return;
+    setState(() {
+      _locating = false;
+      _locationHint = hint;
+    });
+  }
+
   void _save() {
+    final location = _textOrNull(_locationController);
+    if ((location, _position) case (final name?, final position?)) {
+      unawaited(Places.remember(name, position).catchError((_) {}));
+    }
     final entry = PlayLogEntry(
       id:
           widget.existing?.id ??
@@ -176,6 +275,9 @@ class _LogPlayDialogState extends State<LogPlayDialog> {
       thumbnail: widget.thumbnail,
       playedAt: _playedAt,
       players: List.unmodifiable(_players),
+      minutes: _minutes,
+      location: location,
+      comments: _textOrNull(_commentsController),
     );
     Navigator.of(context).pop(entry);
   }
@@ -225,7 +327,9 @@ class _LogPlayDialogState extends State<LogPlayDialog> {
             _buildDateRow(theme),
             const SizedBox(height: 24),
             _buildPlayersSection(theme),
-            const SizedBox(height: 28),
+            const SizedBox(height: 12),
+            _buildMoreDetails(theme),
+            const SizedBox(height: 16),
             FilledButton.icon(
               onPressed: _save,
               icon: const Icon(Icons.check),
@@ -241,6 +345,120 @@ class _LogPlayDialogState extends State<LogPlayDialog> {
             _buildBgStatsLink(theme),
           ],
         ),
+      ),
+    );
+  }
+
+  /// Optional extras, closed for a new play so quick logging stays quick and
+  /// open when the play being edited has any.
+  Widget _buildMoreDetails(ThemeData theme) {
+    final existing = widget.existing;
+    return ExpansionTile(
+      title: Text(
+        'More details',
+        style: theme.textTheme.titleSmall?.copyWith(
+          fontWeight: FontWeight.bold,
+        ),
+      ),
+      // What will be saved, so a duration filled in for the user is in plain
+      // sight with the section closed.
+      subtitle: ListenableBuilder(
+        listenable: Listenable.merge([_minutesController, _locationController]),
+        builder: (_, _) {
+          final summary = [
+            if (_minutes case final minutes?) AppCommon.minutesToTime(minutes),
+            ?_textOrNull(_locationController),
+          ].join(' · ');
+          return summary.isEmpty ? const SizedBox.shrink() : Text(summary);
+        },
+      ),
+      leading: Icon(Icons.tune, size: 20, color: theme.colorScheme.primary),
+      tilePadding: EdgeInsets.zero,
+      shape: const Border(),
+      childrenPadding: const EdgeInsets.only(top: 4, bottom: 8),
+      expandedCrossAxisAlignment: CrossAxisAlignment.stretch,
+      initiallyExpanded:
+          existing?.minutes != null ||
+          existing?.location != null ||
+          existing?.comments != null,
+      children: [
+        TextField(
+          controller: _minutesController,
+          keyboardType: TextInputType.number,
+          inputFormatters: [
+            FilteringTextInputFormatter.digitsOnly,
+            LengthLimitingTextInputFormatter(4),
+          ],
+          textInputAction: TextInputAction.next,
+          onChanged: (_) => _minutesEdited = true,
+          decoration: const InputDecoration(
+            labelText: 'Duration (minutes)',
+            prefixIcon: Icon(Icons.schedule),
+          ),
+        ),
+        const SizedBox(height: 12),
+        TextField(
+          controller: _locationController,
+          textCapitalization: TextCapitalization.words,
+          textInputAction: TextInputAction.next,
+          decoration: InputDecoration(
+            labelText: 'Location',
+            prefixIcon: const Icon(Icons.place_outlined),
+            helperText: _locationHint,
+            helperMaxLines: 2,
+            suffixIcon: widget.locator == null
+                ? null
+                : IconButton(
+                    tooltip: 'Use my location',
+                    onPressed: _locating ? null : _useMyLocation,
+                    icon: _locating
+                        ? const SizedBox.square(
+                            dimension: 18,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : const Icon(Icons.my_location),
+                  ),
+          ),
+        ),
+        ValueListenableBuilder(
+          valueListenable: _locationController,
+          builder: (_, typed, _) => _buildLocationChips(typed.text),
+        ),
+        const SizedBox(height: 12),
+        TextField(
+          controller: _commentsController,
+          textCapitalization: TextCapitalization.sentences,
+          minLines: 1,
+          maxLines: 4,
+          decoration: const InputDecoration(
+            labelText: 'Comments',
+            prefixIcon: Icon(Icons.notes),
+          ),
+        ),
+      ],
+    );
+  }
+
+  /// Earlier locations matching [typed], bar the one already entered.
+  Widget _buildLocationChips(String typed) {
+    final entered = typed.trim().toLowerCase();
+    final matches = matchNames(widget.locations, typed)
+        .where((location) => location.toLowerCase() != entered)
+        .take(_maxSuggestions);
+    if (matches.isEmpty) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(top: 8),
+      child: Wrap(
+        spacing: 8,
+        runSpacing: 4,
+        children: [
+          for (final location in matches)
+            ActionChip(
+              avatar: const Icon(Icons.history, size: 16),
+              label: Text(location),
+              onPressed: () => _locationController.text = location,
+            ),
+        ],
       ),
     );
   }
@@ -323,7 +541,7 @@ class _LogPlayDialogState extends State<LogPlayDialog> {
   /// The regulars not yet added whose names match [query], as chips.
   Widget _buildSuggestions(ThemeData theme, String query) {
     final added = {for (final player in _players) player.name.toLowerCase()};
-    final suggestions = matchPlayers(widget.suggestedPlayers, query)
+    final suggestions = matchNames(widget.suggestedPlayers, query)
         .where((name) => !added.contains(name.toLowerCase()))
         .take(_maxSuggestions)
         .toList();

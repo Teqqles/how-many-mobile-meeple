@@ -85,6 +85,27 @@ void main() {
       expect(service.playCount(99), 0);
     });
 
+    test('locations lists each place once, most recent first', () async {
+      final service = await PlayLogService.instance();
+      expect(service.locations, isEmpty);
+
+      PlayLogEntry at(String id, DateTime date, String? location) =>
+          PlayLogEntry(
+            id: id,
+            gameId: 1,
+            name: 'Catan',
+            playedAt: date,
+            location: location,
+          );
+      service
+        ..logPlay(at('a', DateTime(2026, 2), 'Club'))
+        ..logPlay(at('b', DateTime(2026, 1), 'Home'))
+        ..logPlay(at('c', DateTime(2026, 3), null))
+        ..logPlay(at('d', DateTime(2025), 'club'));
+
+      expect(service.locations, ['Club', 'Home']);
+    });
+
     test('update replaces an entry by id', () async {
       final service = await PlayLogService.instance();
       service.logPlay(entry('a', 1, DateTime(2026, 1, 1), name: 'Catan'));

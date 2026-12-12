@@ -13,6 +13,9 @@ class GamePlay {
   /// The other people at the table, by name: the primary player is left out.
   final List<String> opponents;
 
+  /// Where the primary player finished, from 1; null when not known.
+  final int? place;
+
   const GamePlay({
     required this.gameId,
     required this.name,
@@ -20,5 +23,6 @@ class GamePlay {
     required this.date,
     this.minutes = 0,
     this.opponents = const [],
+    this.place,
   });
 }

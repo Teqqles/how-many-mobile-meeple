@@ -18,12 +18,17 @@ Future<void> logPlayOf(BuildContext context, GameRef game) async {
   final model = AppModel.of(context, listen: false);
   final service = await context.gameServices.playLog();
   if (!context.mounted) return;
+  if (model.minPlaytimeFor(game.id) == null) {
+    model.minPlaytimeLookups.request(game.id);
+  }
   final entry = await LogPlayDialog.show(
     context,
     game: game,
     suggestedPlayers: () => model.regularPlayerNames,
-    suggestionsChanged: model,
+    usualMinutes: () => model.minPlaytimeFor(game.id),
+    changes: Listenable.merge([model, model.minPlaytimeLookups]),
     primaryPlayer: model.primaryPlayerName,
+    locations: service.locations,
   );
   if (entry == null) return;
   service.logPlay(entry);

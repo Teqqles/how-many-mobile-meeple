@@ -61,6 +61,18 @@ class PlayLogService extends ChangeNotifier {
   /// How many times [gameId] has been logged.
   int playCount(int gameId) => _playCounts[gameId] ?? 0;
 
+  /// Everywhere plays were logged, each once, most recent first, to offer for
+  /// the next one.
+  List<String> get locations {
+    final seen = <String>{};
+    return [
+      for (final entry in _entries)
+        if (entry.location case final location?
+            when seen.add(location.toLowerCase()))
+          location,
+    ];
+  }
+
   void logPlay(PlayLogEntry entry) {
     _entries.add(entry);
     _rebuildDerived();

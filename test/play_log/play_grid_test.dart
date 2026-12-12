@@ -41,6 +41,24 @@ void main() {
       expect(february.tiles.single.plays, 1);
     });
 
+    test('keeps the best known place among a tile\'s plays', () {
+      GamePlay placed(int id, int? place) => GamePlay(
+        gameId: id,
+        name: 'Game $id',
+        thumbnail: null,
+        date: DateTime(2026, 3, 1),
+        place: place,
+      );
+      final tiles = PlayGrid.from([
+        placed(1, 3),
+        placed(1, 2),
+        placed(1, null),
+        placed(2, null),
+      ]).years.single.months.single.tiles;
+
+      expect(tiles.map((t) => (t.gameId, t.bestPlace)), [(1, 2), (2, null)]);
+    });
+
     test('orders tiles by plays, then by latest play', () {
       final grid = PlayGrid.from([
         _play(1, DateTime(2026, 3, 1)),

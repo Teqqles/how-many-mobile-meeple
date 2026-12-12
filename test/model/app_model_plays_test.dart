@@ -801,6 +801,22 @@ void main() {
       );
     });
 
+    test('allPlays carries the length of a logged play', () async {
+      final playLog = await PlayLogService.instance();
+      final model = AppModel()..attachPlayLog(playLog);
+      playLog.logPlay(
+        PlayLogEntry(
+          id: 'a',
+          gameId: 2,
+          name: 'Catan',
+          playedAt: DateTime(2026),
+          minutes: 90,
+        ),
+      );
+
+      expect(model.allPlays.single.minutes, 90);
+    });
+
     test('regularPlayerNames ranks BGG and logged plays together, with the '
         'primary player last', () async {
       HttpRetryClient.setTestClient(

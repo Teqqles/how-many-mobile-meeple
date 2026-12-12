@@ -263,14 +263,14 @@ class AppModel extends ChangeNotifier {
     return _allPlays;
   }
 
-  /// The people the primary player plays with, most regular first, from both
+  /// The people the primary player plays with, most regular lately first, from both
   /// BGG plays and plays logged here. The primary player comes last, so they
   /// can be put back on a play they were left off.
   List<String> get regularPlayerNames {
     final plays = allPlays;
     if (!identical(plays, _regularPlayersFor)) {
       _regularPlayerNames = List.unmodifiable([
-        ...regularPlayers(plays),
+        ...regularPlayers(plays, now: DateTime.now()),
         ?primaryPlayerName,
       ]);
       _regularPlayersFor = plays;
@@ -300,6 +300,7 @@ class AppModel extends ChangeNotifier {
           name: entry.name,
           thumbnail: entry.thumbnail,
           date: entry.playedAt,
+          minutes: entry.minutes ?? 0,
           opponents: [
             for (final player in entry.players)
               if (!isSelf(player.name)) player.name,
@@ -335,6 +336,11 @@ class AppModel extends ChangeNotifier {
           ),
     ];
   }
+
+  /// Whether a player name or username is the primary player's. Reads
+  /// through their plays, so get it once for many names.
+  bool Function(String) get primaryPlayerMatcher =>
+      _selfMatcher(_playsData, _primaryPlayer);
 
   /// Whether a player name or username is [username] or their real name;
   /// never, without a username.

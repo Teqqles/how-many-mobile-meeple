@@ -8,7 +8,8 @@ import 'play_grid.dart';
 
 /// Play History as a wall of thumbnails: a header for each year, then each
 /// month, over a grid with one tile per game played that month, its play
-/// count on the corner. Undated plays come last. [header], such as the
+/// count on the corner, and a gold, silver or bronze cup for a top-three
+/// finish. Undated plays come last. [header], such as the
 /// neglected-game nudge, sits above it all.
 class PlayGridView extends StatelessWidget {
   static const double maxTileExtent = 104;
@@ -112,7 +113,18 @@ class PlayGridView extends StatelessWidget {
   }
 }
 
-/// A game's thumbnail with its play count for the month on the corner.
+enum _Cup {
+  gold(Color(0xFFFFD54F), 'Best finish: 1st'),
+  silver(Color(0xFFE0E0E0), 'Best finish: 2nd'),
+  bronze(Color(0xFFE08E45), 'Best finish: 3rd');
+
+  final Color colour;
+  final String label;
+  const _Cup(this.colour, this.label);
+}
+
+/// A game's thumbnail with its play count for the month on the corner, and
+/// the cup for the user's best finish that month.
 /// Hovering or long-pressing names the game and its play dates; tapping
 /// opens the game.
 class _PlayTile extends StatelessWidget {
@@ -124,8 +136,17 @@ class _PlayTile extends StatelessWidget {
     final dates = tile.dates.isEmpty
         ? 'Date unknown'
         : tile.dates.map(PlayDateFormat.absolute).join('\n');
-    return '${tile.name}\n$dates';
+    final finish = _cup == null ? '' : '\n${_cup!.label}';
+    return '${tile.name}\n$dates$finish';
   }
+
+  /// The cup for the month's best finish; null outside the top three.
+  _Cup? get _cup => switch (tile.bestPlace) {
+    1 => _Cup.gold,
+    2 => _Cup.silver,
+    3 => _Cup.bronze,
+    _ => null,
+  };
 
   @override
   Widget build(BuildContext context) {
@@ -135,7 +156,8 @@ class _PlayTile extends StatelessWidget {
       child: Semantics(
         button: true,
         label:
-            '${tile.name}, ${tile.plays} ${tile.plays == 1 ? 'play' : 'plays'}',
+            '${tile.name}, ${tile.plays} ${tile.plays == 1 ? 'play' : 'plays'}'
+            '${_cup == null ? '' : ', ${_cup!.label}'}',
         child: InkWell(
           borderRadius: BorderRadius.circular(4),
           onTap: () => context.push(
@@ -149,6 +171,27 @@ class _PlayTile extends StatelessWidget {
                   thumbnail: tile.thumbnail,
                   size: constraints.maxWidth,
                 ),
+                if (_cup case final cup?)
+                  Positioned(
+                    left: 4,
+                    top: 4,
+                    child: Container(
+                      key: ValueKey('play-grid-cup-${cup.name}-${tile.gameId}'),
+                      padding: const EdgeInsets.all(3),
+                      // Dark in both themes, so each metal stands out on any
+                      // box art.
+                      decoration: BoxDecoration(
+                        color: Colors.black87,
+                        shape: BoxShape.circle,
+                        border: Border.all(color: cup.colour, width: 1.5),
+                      ),
+                      child: Icon(
+                        Icons.emoji_events,
+                        size: 16,
+                        color: cup.colour,
+                      ),
+                    ),
+                  ),
                 Positioned(
                   right: 4,
                   bottom: 4,

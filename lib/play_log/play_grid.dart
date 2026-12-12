@@ -10,12 +10,16 @@ class PlayGridTile {
   /// The dates of the plays, newest first; empty for undated plays.
   final List<DateTime> dates;
 
+  /// The user's best finish among the plays, from 1; null when none says.
+  final int? bestPlace;
+
   const PlayGridTile({
     required this.gameId,
     required this.name,
     required this.thumbnail,
     required this.plays,
     required this.dates,
+    this.bestPlace,
   });
 }
 
@@ -106,6 +110,13 @@ class PlayGrid {
       thumbnail: thumbnail,
       plays: plays.length,
       dates: dates,
+      bestPlace: plays
+          .map((p) => p.place)
+          .nonNulls
+          .fold<int?>(
+            null,
+            (best, place) => best == null || place < best ? place : best,
+          ),
     );
   }
 }

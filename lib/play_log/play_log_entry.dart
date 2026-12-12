@@ -34,7 +34,8 @@ class PlayerResult {
 ///
 /// A game can be logged many times, so [id] uniquely identifies the entry
 /// while [gameId] links it back to the game. [players] is optional and holds
-/// who took part along with any winner/score details.
+/// who took part along with any winner/score details. [minutes], [location] and
+/// [comments] are null when not recorded.
 class PlayLogEntry {
   final String id;
   final int gameId;
@@ -42,6 +43,9 @@ class PlayLogEntry {
   final String? thumbnail;
   final DateTime playedAt;
   final List<PlayerResult> players;
+  final int? minutes;
+  final String? location;
+  final String? comments;
 
   PlayLogEntry({
     required this.id,
@@ -50,10 +54,14 @@ class PlayLogEntry {
     this.thumbnail,
     required this.playedAt,
     this.players = const [],
+    this.minutes,
+    this.location,
+    this.comments,
   });
 
   // Stored compactly: i=id, g=gameId, n=name, t=thumbnail, d=playedAt as epoch
-  // millis (shorter than ISO strings), p=players. Optional/empty fields are
+  // millis (shorter than ISO strings), p=players, m=minutes, l=location,
+  // c=comments. Optional/empty fields are
   // omitted. Legacy long-key entries are still read for backward compatibility.
   factory PlayLogEntry.fromJson(Map<String, dynamic> json) => PlayLogEntry(
     id: (json['i'] ?? json['id']) as String,
@@ -66,6 +74,9 @@ class PlayLogEntry {
             ?.map((e) => PlayerResult.fromJson(e as Map<String, dynamic>))
             .toList() ??
         const [],
+    minutes: json['m'] as int?,
+    location: json['l'] as String?,
+    comments: json['c'] as String?,
   );
 
   Map<String, dynamic> toJson() => {
@@ -75,6 +86,9 @@ class PlayLogEntry {
     if (thumbnail != null) 't': thumbnail,
     'd': playedAt.millisecondsSinceEpoch,
     if (players.isNotEmpty) 'p': players.map((p) => p.toJson()).toList(),
+    'm': ?minutes,
+    'l': ?location,
+    'c': ?comments,
   };
 
   static DateTime _parseDate(Object? value) {

@@ -1,6 +1,11 @@
 {
-  "version": "3.9.0",
+  "version": "3.10.0",
   "recent_changes": [
+    {
+      "type": "feat",
+      "scope": "",
+      "description": "show partly loaded collections and plays, with more on the way (#162)"
+    },
     {
       "type": "feat",
       "scope": "",
@@ -43,13 +48,6 @@
     }
   ],
   "upcoming": [
-    {
-      "number": 162,
-      "title": "Show partially loaded collections and plays, with a 'more on the way' indicator",
-      "labels": [
-        "enhancement"
-      ]
-    },
     {
       "number": 157,
       "title": "Milestones and challenges",
@@ -222,6 +220,11 @@
     {
       "number": 94,
       "title": "Scope Consumer widgets to reduce unnecessary rebuilds",
+      "labels": []
+    },
+    {
+      "number": 89,
+      "title": "Setting to hide Shelf of Shame and play stats",
       "labels": []
     }
   ]

@@ -3,6 +3,11 @@
 All notable changes to this project are documented here.
 This file is auto-generated from conventional commits on each release.
 
+## [v3.9.0] - 2026-12-12
+
+### Added
+- lighter year in review effects for devices that can't keep up
+
 ## [v3.8.0] - 2026-12-12
 
 ### Added

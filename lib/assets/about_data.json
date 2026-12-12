@@ -1,6 +1,11 @@
 {
-  "version": "3.7.0",
+  "version": "3.8.0",
   "recent_changes": [
+    {
+      "type": "feat",
+      "scope": "",
+      "description": "tell players a big BGG load can take a while, and that it carries on"
+    },
     {
       "type": "feat",
       "scope": "",

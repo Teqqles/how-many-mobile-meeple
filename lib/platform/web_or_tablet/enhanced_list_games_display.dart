@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:how_many_mobile_meeple/analytics/analytics.dart';
+import 'package:how_many_mobile_meeple/analytics/app_events.dart';
 import 'package:how_many_mobile_meeple/components/app_default_padding.dart';
 import 'package:how_many_mobile_meeple/components/feature_drawer.dart';
 import 'package:how_many_mobile_meeple/components/plays_loading_indicator.dart';
@@ -278,6 +280,10 @@ class _GameListBodyState extends State<_GameListBody> with ScreenTools {
         model.toggleSortDirection();
         model.sortGameField = field;
         model.refreshState();
+        context.analytics.sortChanged(
+          field.name,
+          ascending: model.sortDirection == SortOrder.Asc,
+        );
       },
       child: Container(
         alignment: alignment,
@@ -360,15 +366,27 @@ class _GameListBodyState extends State<_GameListBody> with ScreenTools {
       ),
       confirmDismiss: (direction) async {
         if (direction == DismissDirection.startToEnd) {
-          widget.favouritesService.toggle(favGame);
+          _toggleFavourite(context, favGame);
           return false;
         } else {
-          widget.ignoredService.toggle(favGame);
+          _toggleIgnored(context, favGame);
           return true;
         }
       },
       child: _buildRow(context, game, index, isFav),
     );
+  }
+
+  void _toggleFavourite(BuildContext context, FavouriteGame game) {
+    final on = !widget.favouritesService.contains(game.id);
+    widget.favouritesService.toggle(game);
+    context.analytics.favouriteToggled(on: on, from: GameSurface.list);
+  }
+
+  void _toggleIgnored(BuildContext context, FavouriteGame game) {
+    final on = !widget.ignoredService.contains(game.id);
+    widget.ignoredService.toggle(game);
+    context.analytics.ignoreToggled(on: on, from: GameSurface.list);
   }
 
   Widget _buildRow(BuildContext context, Game game, int index, bool isFav) {
@@ -523,13 +541,13 @@ class _GameListBodyState extends State<_GameListBody> with ScreenTools {
                 color: isFav ? Colors.amber.shade700 : null,
               ),
               tooltip: isFav ? 'Unfavourite' : 'Favourite',
-              onPressed: () => widget.favouritesService.toggle(favGame),
+              onPressed: () => _toggleFavourite(context, favGame),
               visualDensity: VisualDensity.compact,
             ),
             IconButton(
               icon: const Icon(Icons.visibility_off),
               tooltip: 'Ignore',
-              onPressed: () => widget.ignoredService.toggle(favGame),
+              onPressed: () => _toggleIgnored(context, favGame),
               visualDensity: VisualDensity.compact,
             ),
           ],

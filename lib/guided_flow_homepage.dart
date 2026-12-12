@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
+import 'package:how_many_mobile_meeple/analytics/analytics.dart';
+import 'package:how_many_mobile_meeple/analytics/app_events.dart';
 import 'package:how_many_mobile_meeple/model/model.dart';
 import 'package:how_many_mobile_meeple/model/settings.dart';
 import 'package:how_many_mobile_meeple/game_night/game_night_content.dart';
@@ -114,6 +116,7 @@ class _GuidedFlowHomePageState extends State<GuidedFlowHomePage> {
   }
 
   void _setGameNightMode(AppModel model, bool value) {
+    context.analytics.modeSwitched(value ? AppMode.gameNight : AppMode.oneGame);
     final setting = model.settings.setting(Settings.gameNightMode.name);
     setting.value = value;
     setting.enabled = true;
@@ -214,11 +217,11 @@ class _GuidedFlowHomePageState extends State<GuidedFlowHomePage> {
         if (_currentStep < _totalSteps - 1) {
           final canProceed =
               _currentStep != 0 || model.items.itemList.isNotEmpty;
-          if (canProceed) setState(() => _currentStep++);
+          if (canProceed) _goToStep(_currentStep + 1);
         }
       },
       onSwipeRight: () {
-        if (_currentStep > 0) setState(() => _currentStep--);
+        _goToStep(_currentStep - 1);
       },
       child: SingleChildScrollView(
         child: Padding(
@@ -268,9 +271,7 @@ class _GuidedFlowHomePageState extends State<GuidedFlowHomePage> {
 
                 return Expanded(
                   child: GestureDetector(
-                    onTap: isAccessible
-                        ? () => setState(() => _currentStep = index)
-                        : null,
+                    onTap: isAccessible ? () => _goToStep(index) : null,
                     behavior: HitTestBehavior.opaque,
                     child: Padding(
                       padding: const EdgeInsets.symmetric(vertical: 10),
@@ -333,9 +334,7 @@ class _GuidedFlowHomePageState extends State<GuidedFlowHomePage> {
   Widget _buildStepLabel(int stepIndex, String label, bool isAccessible) {
     final isActive = stepIndex == _currentStep;
     return InkWell(
-      onTap: isAccessible
-          ? () => setState(() => _currentStep = stepIndex)
-          : null,
+      onTap: isAccessible ? () => _goToStep(stepIndex) : null,
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
         child: Text(
@@ -370,6 +369,7 @@ class _GuidedFlowHomePageState extends State<GuidedFlowHomePage> {
         return Consumer<AppModel>(
           builder: (context, model, child) => Step5FinalActions(
             onSwitchToAdvanced: () {
+              context.analytics.modeSwitched(AppMode.advanced);
               final setting = model.settings.setting('preferAdvancedMode');
               setting.value = true;
               model.updateStore();
@@ -379,6 +379,16 @@ class _GuidedFlowHomePageState extends State<GuidedFlowHomePage> {
       default:
         return const SizedBox();
     }
+  }
+
+  /// Moves the guided flow to [step], clamped to the flow, and records the
+  /// step reached. Staying put (Next on the last step) records nothing.
+  void _goToStep(int step) {
+    final target = step.clamp(0, _totalSteps - 1);
+    if (target == _currentStep) return;
+    setState(() => _currentStep = target);
+    final reached = GuidedStep.at(target);
+    if (reached != null) context.analytics.guidedStepViewed(reached);
   }
 
   /// Step navigation buttons (Next/Skip)
@@ -394,7 +404,7 @@ class _GuidedFlowHomePageState extends State<GuidedFlowHomePage> {
             // Back button (except on first step)
             if (_currentStep > 0)
               OutlinedButton.icon(
-                onPressed: () => setState(() => _currentStep--),
+                onPressed: () => _goToStep(_currentStep - 1),
                 icon: const Icon(Icons.arrow_back),
                 label: const Text('Back'),
               )
@@ -406,9 +416,7 @@ class _GuidedFlowHomePageState extends State<GuidedFlowHomePage> {
                 // Skip button (not available on Step 1)
                 if (_currentStep > 0)
                   TextButton(
-                    onPressed: () => setState(() {
-                      if (_currentStep < _totalSteps - 1) _currentStep++;
-                    }),
+                    onPressed: () => _goToStep(_currentStep + 1),
                     child: const Text('Skip'),
                   ),
                 if (_currentStep > 0) const SizedBox(width: 8),
@@ -416,9 +424,7 @@ class _GuidedFlowHomePageState extends State<GuidedFlowHomePage> {
                 // Next button
                 FilledButton.icon(
                   onPressed: canProceedFromStep1
-                      ? () => setState(() {
-                          if (_currentStep < _totalSteps - 1) _currentStep++;
-                        })
+                      ? () => _goToStep(_currentStep + 1)
                       : null,
                   icon: const Icon(Icons.arrow_forward),
                   label: const Text('Next'),
@@ -441,7 +447,7 @@ class _GuidedFlowHomePageState extends State<GuidedFlowHomePage> {
                   const SizedBox(width: 8),
                   FilledButton.icon(
                     onPressed: canProceedFromStep1
-                        ? () => setState(() => _currentStep = _totalSteps - 1)
+                        ? () => _goToStep(_totalSteps - 1)
                         : null,
                     icon: const Icon(Icons.check),
                     label: const Text('Finish'),
@@ -457,7 +463,7 @@ class _GuidedFlowHomePageState extends State<GuidedFlowHomePage> {
 
   void _showQuickPick(BuildContext context) {
     if (_quickPickLoaded) {
-      quick_pick.QuickPickSheet.show(context);
+      quick_pick.QuickPickSheet.show(context, from: EntryPoint.guided);
     }
   }
 
@@ -533,6 +539,7 @@ class _GuidedFlowHomePageState extends State<GuidedFlowHomePage> {
                   width: double.infinity,
                   child: OutlinedButton.icon(
                     onPressed: () async {
+                      context.analytics.modeSwitched(AppMode.guided);
                       final setting = model.settings.setting(
                         'preferAdvancedMode',
                       );

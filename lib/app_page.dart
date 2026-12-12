@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:how_many_mobile_meeple/analytics/analytics.dart';
+import 'package:how_many_mobile_meeple/analytics/app_events.dart';
 import 'package:how_many_mobile_meeple/platform/router.dart' as r;
 import 'package:provider/provider.dart';
 import 'package:how_many_mobile_meeple/components/drawer_bgg_filter.dart';
@@ -100,6 +102,9 @@ mixin AppPage {
           ),
           AppSwitch(
             onChanged: (bool value) async {
+              context.analytics.modeSwitched(
+                value ? AppMode.advanced : AppMode.guided,
+              );
               setting.value = value;
               setting.enabled = true;
               model.settings.updateSetting(setting);
@@ -282,13 +287,14 @@ mixin AppPage {
           context,
           icon: Icons.bolt,
           tooltip: 'Quick Pick',
-          onPressed: () => QuickPickSheet.show(context),
+          onPressed: () => QuickPickSheet.show(context, from: EntryPoint.fab),
         ),
       ),
       Padding(
         padding: const EdgeInsets.only(left: 8, right: 8),
         child: MaterialButton(
           onPressed: () {
+            context.analytics.randomRolled(EntryPoint.fab);
             var randomPageLocation = r.Router.encodeLocation(
               r.Router.randomRoute,
               AppModel.of(context, listen: false),

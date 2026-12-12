@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
+import 'analytics/analytics.dart';
+import 'analytics/app_events.dart';
 import 'app_common.dart';
 import 'components/share_link.dart';
 import 'model/model.dart';
@@ -88,14 +90,18 @@ class HowManyMeepleAppBar extends AppBar {
                      icon: const Icon(Icons.share, size: 20),
                      tooltip: 'Share this search',
                      visualDensity: VisualDensity.compact,
-                     onPressed: () => shareLink(
-                       ctx,
-                       url: r.Router.searchPermalink(
-                         shareSearchRoute,
-                         AppModel.of(ctx, listen: false),
-                       ),
-                       title: 'My game search on How Many Meeple',
-                     ),
+                     onPressed: () async {
+                       final analytics = ctx.analytics;
+                       final via = await shareLink(
+                         ctx,
+                         url: r.Router.searchPermalink(
+                           shareSearchRoute,
+                           AppModel.of(ctx, listen: false),
+                         ),
+                         title: 'My game search on How Many Meeple',
+                       );
+                       analytics.searchShared(via);
+                     },
                    ),
                  ),
                if (hasSaveDialog && model != null)

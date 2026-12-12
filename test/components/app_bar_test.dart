@@ -5,10 +5,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
+import 'package:how_many_mobile_meeple/analytics/analytics.dart';
 import 'package:how_many_mobile_meeple/how_many_meeple_app_bar.dart';
 import 'package:how_many_mobile_meeple/model/model.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+import '../helpers/fake_analytics.dart';
 
 Widget _buildTestApp({
   bool isHomePage = true,
@@ -17,10 +20,14 @@ Widget _buildTestApp({
   String? shareSearchRoute,
   AppModel? model,
   Map<String, WidgetBuilder>? routes,
+  Analytics analytics = const NoopAnalytics(),
 }) {
   final appModel = model ?? AppModel();
-  return ChangeNotifierProvider<AppModel>.value(
-    value: appModel,
+  return MultiProvider(
+    providers: [
+      Provider<Analytics>.value(value: analytics),
+      ChangeNotifierProvider<AppModel>.value(value: appModel),
+    ],
     child: MaterialApp(
       routes: routes ?? const {},
       home: Builder(
@@ -207,7 +214,10 @@ void main() {
         tester,
       ) async {
         stubShare(tester.binding, works: true);
-        await tester.pumpWidget(_buildTestApp(shareSearchRoute: '/list'));
+        final analytics = FakeAnalytics();
+        await tester.pumpWidget(
+          _buildTestApp(shareSearchRoute: '/list', analytics: analytics),
+        );
 
         await tester.tap(find.byTooltip('Share this search'));
         await tester.pumpAndSettle();
@@ -216,13 +226,18 @@ void main() {
         final uri = Uri.parse(shareCalls.single.arguments['uri'] as String);
         expect(uri.path, startsWith('/list'));
         expect(find.text('Share Link'), findsNothing);
+        expect(analytics.events.single.$1, 'search_shared');
+        expect(analytics.events.single.$2, {'via': 'share_sheet'});
       });
 
       testWidgets('falls back to a copy-link dialog without a share sheet', (
         tester,
       ) async {
         stubShare(tester.binding, works: false);
-        await tester.pumpWidget(_buildTestApp(shareSearchRoute: '/random'));
+        final analytics = FakeAnalytics();
+        await tester.pumpWidget(
+          _buildTestApp(shareSearchRoute: '/random', analytics: analytics),
+        );
 
         await tester.tap(find.byTooltip('Share this search'));
         await tester.pumpAndSettle();
@@ -230,6 +245,8 @@ void main() {
         expect(find.text('Share Link'), findsOneWidget);
         final link = tester.widget<SelectableText>(find.byType(SelectableText));
         expect(Uri.parse(link.data!).path, startsWith('/random'));
+        expect(analytics.events.single.$1, 'search_shared');
+        expect(analytics.events.single.$2, {'via': 'copy_link'});
       });
     });
 

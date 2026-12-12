@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:how_many_mobile_meeple/analytics/analytics.dart';
+import 'package:how_many_mobile_meeple/analytics/app_events.dart';
 import 'package:how_many_mobile_meeple/app_common.dart';
 import 'package:how_many_mobile_meeple/components/app_default_padding.dart';
 import 'package:how_many_mobile_meeple/model/item.dart';
@@ -60,6 +62,7 @@ class _BoardGameItemInputWidgetState extends State<BoardGameItemInputWidget> {
                     if (controller.text.isEmpty) return;
                     Item item = Item(controller.text.trim());
                     model.addItem(item);
+                    context.analytics.sourceAdded(item.itemType.name);
                     controller.text = '';
                     PrefetchService.warmCache(item);
                   },

@@ -3,6 +3,7 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
+import 'package:how_many_mobile_meeple/util/visual_effects.dart';
 
 /// Story cards are drawn light-on-dark whatever the app theme, over their
 /// own gradient, so they read the same on screen and in a shared image.
@@ -66,9 +67,12 @@ class _StoryCardState extends State<StoryCard>
   }
 
   /// Drifts only on the card in view, and never when the platform asks for
-  /// reduced motion.
+  /// reduced motion or in the light effects (it repaints the whole card).
   void _sync() {
-    final drift = widget.active && !MediaQuery.disableAnimationsOf(context);
+    final drift =
+        widget.active &&
+        !MediaQuery.disableAnimationsOf(context) &&
+        !VisualEffectsScope.liteOf(context);
     if (drift && !_drift.isAnimating) {
       _drift.repeat(reverse: true);
     } else if (!drift) {

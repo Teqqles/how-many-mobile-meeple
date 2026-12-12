@@ -10,6 +10,11 @@ abstract class PostHogBridge {
   void start(String projectKey);
 
   void capture(String event, String propertiesJson);
+
+  /// Resolves to the variant of [flag] once flags load, or null if they don't
+  /// load within [timeoutMs]. After a timeout the page doesn't read the flag
+  /// at all, so a late answer never records an exposure that wasn't acted on.
+  Future<String?> variant(String flag, int timeoutMs);
 }
 
 /// Sends events to PostHog through [bridge].
@@ -20,6 +25,9 @@ abstract class PostHogBridge {
 class PostHogAnalytics implements Analytics {
   static const String screenEvent = r'$screen';
   static const String screenNameProperty = r'$screen_name';
+
+  /// How long to wait for flags to load before giving up on a variant.
+  static const Duration variantTimeout = Duration(milliseconds: 500);
 
   final PostHogBridge bridge;
   final String projectKey;
@@ -37,15 +45,29 @@ class PostHogAnalytics implements Analytics {
     _send(screenEvent, {screenNameProperty: routePattern});
   }
 
+  @override
+  Future<String?> variant(String flag) async {
+    try {
+      _ensureStarted();
+      return await bridge.variant(flag, variantTimeout.inMilliseconds);
+    } catch (error) {
+      debugPrint('Analytics: no variant for "$flag": $error');
+      return null;
+    }
+  }
+
   void _send(String event, Map<String, Object> properties) {
     try {
-      if (!_started) {
-        bridge.start(projectKey);
-        _started = true;
-      }
+      _ensureStarted();
       bridge.capture(event, jsonEncode(properties));
     } catch (error) {
       debugPrint('Analytics: dropped "$event": $error');
     }
+  }
+
+  void _ensureStarted() {
+    if (_started) return;
+    bridge.start(projectKey);
+    _started = true;
   }
 }

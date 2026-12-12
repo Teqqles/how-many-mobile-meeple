@@ -57,5 +57,28 @@
         propertiesJson ? JSON.parse(propertiesJson) : {}
       );
     },
+
+    // Resolves to the visitor's variant of `flag` (a string), or null if
+    // PostHog isn't running, the flag is off, or flags take longer than
+    // `timeoutMs` to load. Reading a flag records an exposure, so after a
+    // timeout the flag is deliberately never read: the app has already gone
+    // with the default and the visitor must not be counted in a variant.
+    variant: function (flag, timeoutMs) {
+      if (!started) return Promise.resolve(null);
+      return new Promise(function (resolve) {
+        var settled = false;
+        var timer = setTimeout(function () {
+          settled = true;
+          resolve(null);
+        }, timeoutMs);
+        window.posthog.onFeatureFlags(function () {
+          if (settled) return;
+          settled = true;
+          clearTimeout(timer);
+          var value = window.posthog.getFeatureFlag(flag);
+          resolve(typeof value === 'string' ? value : null);
+        });
+      });
+    },
   };
 })();

@@ -801,6 +801,55 @@ void main() {
       );
     });
 
+    test('regularPlayerNames ranks BGG and logged plays together, with the '
+        'primary player last', () async {
+      HttpRetryClient.setTestClient(
+        mockApiClient(
+          plays: [
+            {
+              'game_id': 1,
+              'game_name': 'Wingspan',
+              'total_plays': 1,
+              'plays': [
+                {
+                  'play_id': 10,
+                  'date': '2026-01-01',
+                  'players': [
+                    {'name': 'Tess', 'username': 'testuser'},
+                    {'name': 'Simon', 'username': ''},
+                    {'name': 'Steve', 'username': ''},
+                  ],
+                },
+              ],
+            },
+          ],
+        ),
+      );
+      final model = AppModel();
+      await model.addItem(Item('testuser'));
+      await model.loadPlays();
+      final playLog = await PlayLogService.instance();
+      model.attachPlayLog(playLog);
+      expect(model.regularPlayerNames, ['Simon', 'Steve', 'Tess']);
+
+      playLog.logPlay(
+        PlayLogEntry(
+          id: 'local',
+          gameId: 2,
+          name: 'Catan',
+          playedAt: DateTime(2026, 2, 3),
+          players: [
+            PlayerResult(name: 'Tess'),
+            PlayerResult(name: 'steve'),
+          ],
+        ),
+      );
+
+      expect(model.regularPlayerNames.first.toLowerCase(), 'steve');
+      expect(model.regularPlayerNames, hasLength(3));
+      expect(model.regularPlayerNames.last, 'Tess');
+    });
+
     test('bggPlays is empty for aggregated-only data', () async {
       HttpRetryClient.setTestClient(
         mockApiClient(

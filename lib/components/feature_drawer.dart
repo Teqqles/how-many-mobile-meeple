@@ -6,6 +6,7 @@ import 'package:how_many_mobile_meeple/components/quick_pick_sheet.dart';
 import 'package:how_many_mobile_meeple/model/item.dart';
 import 'package:how_many_mobile_meeple/model/model.dart';
 import 'package:how_many_mobile_meeple/platform/router.dart' as r;
+import 'package:how_many_mobile_meeple/play_log/log_play.dart';
 import 'package:how_many_mobile_meeple/recently_viewed/recently_viewed_game.dart';
 import 'package:how_many_mobile_meeple/recently_viewed/recently_viewed_service.dart';
 import 'package:how_many_mobile_meeple/year_in_review/year_in_review.dart';
@@ -30,6 +31,17 @@ class FeatureDrawer extends StatelessWidget {
               children: [
                 _buildHeader(context),
                 _buildSectionTitle(context, 'Play'),
+                _buildItem(
+                  context,
+                  icon: Icons.check_circle_outline,
+                  label: 'Log a Play',
+                  onTap: () {
+                    // The drawer is gone once it closes, so the sheets open
+                    // from its navigator instead.
+                    final navigator = Navigator.of(context)..pop();
+                    pickGameAndLogPlay(navigator.context);
+                  },
+                ),
                 _buildItem(
                   context,
                   icon: Icons.bolt,

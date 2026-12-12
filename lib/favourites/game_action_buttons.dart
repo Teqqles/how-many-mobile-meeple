@@ -6,10 +6,8 @@ import 'favourite_game.dart';
 import 'favourites_service.dart';
 import 'ignored_games_service.dart';
 import '../model/game.dart';
-import '../model/model.dart';
 import '../platform/router.dart' as r;
-import '../play_log/log_play_dialog.dart';
-import '../play_log/play_log_service.dart';
+import '../play_log/log_play.dart';
 import '../services/service_locator.dart';
 
 class GameActionButtons extends StatefulWidget {
@@ -24,7 +22,6 @@ class GameActionButtons extends StatefulWidget {
 class _GameActionButtonsState extends State<GameActionButtons> {
   FavouritesService? _favService;
   IgnoredGamesService? _ignoreService;
-  PlayLogService? _playLogService;
   bool _servicesLoading = false;
 
   @override
@@ -40,14 +37,12 @@ class _GameActionButtonsState extends State<GameActionButtons> {
     final services = context.gameServices;
     final fav = await services.favourites();
     final ignore = await services.ignored();
-    final playLog = await services.playLog();
     fav.addListener(_rebuild);
     ignore.addListener(_rebuild);
     if (mounted) {
       setState(() {
         _favService = fav;
         _ignoreService = ignore;
-        _playLogService = playLog;
       });
     }
   }
@@ -65,9 +60,7 @@ class _GameActionButtonsState extends State<GameActionButtons> {
 
   @override
   Widget build(BuildContext context) {
-    if (_favService == null ||
-        _ignoreService == null ||
-        _playLogService == null) {
+    if (_favService == null || _ignoreService == null) {
       return const SizedBox.shrink();
     }
 
@@ -90,7 +83,11 @@ class _GameActionButtonsState extends State<GameActionButtons> {
         children: [
           _actionButton(
             context,
-            onPressed: () => _logPlay(context, game),
+            onPressed: () => logPlayOf(context, (
+              id: game.id,
+              name: game.name,
+              thumbnail: game.thumbnail,
+            )),
             icon: const Icon(Icons.check_circle_outline),
             label: 'Played it',
             compact: compact,
@@ -166,24 +163,6 @@ class _GameActionButtonsState extends State<GameActionButtons> {
       label: Text(label),
       style: style,
     );
-  }
-
-  void _logPlay(BuildContext context, Game game) async {
-    final service = _playLogService;
-    if (service == null) return;
-    final entry = await LogPlayDialog.show(
-      context,
-      game: game,
-      suggestedPlayers: service.frequentPlayers(),
-      primaryPlayer: AppModel.of(context, listen: false).primaryPlayerName,
-    );
-    if (entry == null) return;
-    service.logPlay(entry);
-    if (context.mounted) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('Logged a play of ${game.name}')));
-    }
   }
 
   void _share(BuildContext context, Game game) {

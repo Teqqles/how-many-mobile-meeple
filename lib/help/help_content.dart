@@ -305,7 +305,9 @@ class HelpContent {
           title: 'Save & Log',
           body:
               'Tap the heart to favourite a game, and log a play to add it '
-              'to your Play History.',
+              'to your Play History. Start typing a player\'s name to pick '
+              'from the people you play with, most regular first. To log '
+              'any game, choose Log a Play from the menu.',
         ),
         HelpItem(
           icon: Icons.extension,

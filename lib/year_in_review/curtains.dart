@@ -1,11 +1,13 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:how_many_mobile_meeple/util/visual_effects.dart';
 
 /// Theatre curtains over [child]: drawn shut while [open] is false, so
 /// nothing shows before the right player's year has loaded, then pulled
 /// apart once it has. Opens at once when the platform asks for reduced
-/// motion.
+/// motion; in the light effects the story fades in instead, as the panels
+/// cost a repaint a frame.
 class Curtains extends StatefulWidget {
   final bool open;
   final Widget child;
@@ -67,17 +69,21 @@ class _CurtainsState extends State<Curtains>
 
   @override
   Widget build(BuildContext context) {
+    final lite = VisualEffectsScope.liteOf(context);
     return Stack(
       fit: StackFit.expand,
       children: [
         // Nothing behind them until they open: no glimpse of the last
         // player's year, and no story starting off unseen.
-        if (widget.open) widget.child,
+        if (widget.open)
+          lite
+              ? FadeTransition(opacity: _eased, child: widget.child)
+              : widget.child,
         AnimatedBuilder(
           animation: _eased,
           builder: (context, _) {
             final t = _eased.value;
-            if (t >= 1) return const SizedBox.shrink();
+            if (t >= 1 || (lite && widget.open)) return const SizedBox.shrink();
             return IgnorePointer(
               ignoring: widget.open,
               child: Stack(

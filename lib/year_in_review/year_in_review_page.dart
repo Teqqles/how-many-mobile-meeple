@@ -4,6 +4,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:how_many_mobile_meeple/components/list_empty_state.dart';
@@ -16,6 +17,7 @@ import 'package:how_many_mobile_meeple/model/model.dart';
 import 'package:how_many_mobile_meeple/platform/router.dart' as r;
 import 'package:how_many_mobile_meeple/util/file_saver.dart';
 import 'package:how_many_mobile_meeple/util/retry_scheduler.dart';
+import 'package:how_many_mobile_meeple/util/visual_effects.dart';
 import 'package:provider/provider.dart';
 
 import 'story_card.dart';
@@ -99,9 +101,25 @@ class _YearInReviewPageState extends State<YearInReviewPage> {
   YearInReview? _review;
   Object? _reviewKey;
 
+  /// Drops to the light effects when the browser draws without a GPU, or
+  /// once the story visibly stutters.
+  static VisualEffects get _effects => VisualEffects.instance;
+  final _frames = SlowFrameWatch();
+
+  void _watchFrames(List<FrameTiming> timings) {
+    if (timings.any((timing) => _frames.add(timing.totalSpan))) {
+      _effects.reduce();
+      SchedulerBinding.instance.removeTimingsCallback(_watchFrames);
+    }
+  }
+
   @override
   void initState() {
     super.initState();
+    _effects.detect();
+    if (_effects.level == EffectsLevel.full) {
+      SchedulerBinding.instance.addTimingsCallback(_watchFrames);
+    }
     _year = widget.year;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
@@ -156,6 +174,7 @@ class _YearInReviewPageState extends State<YearInReviewPage> {
 
   @override
   void dispose() {
+    SchedulerBinding.instance.removeTimingsCallback(_watchFrames);
     _guestRetry.cancel();
     _pages.dispose();
     _focus.dispose();
@@ -166,35 +185,38 @@ class _YearInReviewPageState extends State<YearInReviewPage> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: Colors.black,
-      body: SafeArea(
-        child: Consumer<AppModel>(
-          // Playtimes looked up for the estimate rebuild the review too.
-          builder: (context, model, _) => ListenableBuilder(
-            listenable: model.minPlaytimeLookups,
-            builder: (context, _) {
-              final isGuest = _isGuest(model);
-              final guest = isGuest ? _guest : null;
-              final loading = isGuest
-                  ? guest == null && _guestLoading
-                  : !model.playsLoaded && model.primaryPlayer != null;
-              final plays = isGuest
-                  ? guest?.plays ?? const <GamePlay>[]
-                  : model.allPlays;
-              // Curtains stay shut until this player's plays are in, so
-              // the last player's year (or a partial one) never shows.
-              return Stack(
-                children: [
-                  Curtains(
-                    open: !loading,
-                    waiting: const BggLoadingNotice(color: Colors.white),
-                    child: loading
-                        ? const SizedBox.shrink()
-                        : _buildContent(context, model, guest, plays),
-                  ),
-                  if (loading) _closeButton(context),
-                ],
-              );
-            },
+      body: VisualEffectsScope(
+        effects: _effects,
+        child: SafeArea(
+          child: Consumer<AppModel>(
+            // Playtimes looked up for the estimate rebuild the review too.
+            builder: (context, model, _) => ListenableBuilder(
+              listenable: model.minPlaytimeLookups,
+              builder: (context, _) {
+                final isGuest = _isGuest(model);
+                final guest = isGuest ? _guest : null;
+                final loading = isGuest
+                    ? guest == null && _guestLoading
+                    : !model.playsLoaded && model.primaryPlayer != null;
+                final plays = isGuest
+                    ? guest?.plays ?? const <GamePlay>[]
+                    : model.allPlays;
+                // Curtains stay shut until this player's plays are in, so
+                // the last player's year (or a partial one) never shows.
+                return Stack(
+                  children: [
+                    Curtains(
+                      open: !loading,
+                      waiting: const BggLoadingNotice(color: Colors.white),
+                      child: loading
+                          ? const SizedBox.shrink()
+                          : _buildContent(context, model, guest, plays),
+                    ),
+                    if (loading) _closeButton(context),
+                  ],
+                );
+              },
+            ),
           ),
         ),
       ),

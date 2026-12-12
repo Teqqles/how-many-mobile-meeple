@@ -7,6 +7,7 @@ import 'dart:convert';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:confetti/confetti.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:how_many_mobile_meeple/api/http_retry_client.dart';
 import 'package:how_many_mobile_meeple/components/home_banner.dart';
@@ -16,6 +17,7 @@ import 'package:how_many_mobile_meeple/model/game_play.dart';
 import 'package:how_many_mobile_meeple/model/model.dart';
 import 'package:how_many_mobile_meeple/play_log/play_log_entry.dart';
 import 'package:how_many_mobile_meeple/play_log/play_log_service.dart';
+import 'package:how_many_mobile_meeple/util/visual_effects.dart';
 import 'package:how_many_mobile_meeple/year_in_review/curtains.dart';
 import 'package:how_many_mobile_meeple/year_in_review/story_card.dart';
 import 'package:how_many_mobile_meeple/year_in_review/story_cards.dart';
@@ -377,8 +379,10 @@ void main() {
     Future<void> showCard(
       WidgetTester tester,
       StoryCardKind kind,
-      YearInReview review,
-    ) async {
+      YearInReview review, {
+      bool lite = false,
+      bool reducedMotion = true,
+    }) async {
       tester.view.physicalSize = const Size(440, 782);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
@@ -389,10 +393,14 @@ void main() {
             value: model,
             child: MaterialApp(
               builder: (context, child) => MediaQuery(
-                data: MediaQuery.of(context).copyWith(disableAnimations: true),
+                data: MediaQuery.of(context)
+                    .copyWith(disableAnimations: reducedMotion),
                 child: child!,
               ),
-              home: buildStoryCard(kind, review, true),
+              home: VisualEffectsScope(
+                effects: VisualEffects(softwareRendered: () => lite)..detect(),
+                child: buildStoryCard(kind, review, true),
+              ),
             ),
           ),
         );
@@ -480,6 +488,49 @@ void main() {
       expect(find.text(review.persona.title), findsOneWidget);
       expect(find.text('new games'), findsNothing);
       expect(tester.takeException(), isNull);
+    });
+
+    group('outro effects', () {
+      final review = reviewOf([_play(1, DateTime(2027, 3, 1))]);
+
+      testWidgets('blurs and bursts three ways in full', (tester) async {
+        await showCard(
+          tester,
+          StoryCardKind.outro,
+          review,
+          reducedMotion: false,
+        );
+
+        expect(find.byType(ImageFiltered), findsOneWidget);
+        expect(find.byType(BackdropFilter), findsWidgets);
+        expect(find.byType(ConfettiWidget), findsNWidgets(3));
+      });
+
+      testWidgets('skips blurs and extra bursts in the light effects', (
+        tester,
+      ) async {
+        await showCard(
+          tester,
+          StoryCardKind.outro,
+          review,
+          lite: true,
+          reducedMotion: false,
+        );
+
+        expect(find.byType(ImageFiltered), findsNothing);
+        expect(find.byType(BackdropFilter), findsNothing);
+        final confetti = tester.widget<ConfettiWidget>(
+          find.byType(ConfettiWidget),
+        );
+        expect(confetti.numberOfParticles, 10);
+        expect(tester.takeException(), isNull);
+      });
+
+      testWidgets('throws no confetti for reduced motion', (tester) async {
+        await showCard(tester, StoryCardKind.outro, review);
+
+        expect(find.byType(ConfettiWidget), findsNothing);
+      });
     });
 
     testWidgets('marks estimated hours with a ~', (tester) async {

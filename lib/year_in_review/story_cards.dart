@@ -8,6 +8,7 @@ import 'package:flutter/material.dart';
 import 'package:how_many_mobile_meeple/collection_insights/play_calendar.dart';
 import 'package:how_many_mobile_meeple/components/lazy_game_thumbnail.dart';
 import 'package:how_many_mobile_meeple/play_log/play_date_format.dart';
+import 'package:how_many_mobile_meeple/util/visual_effects.dart';
 
 import 'story_card.dart';
 import 'year_in_review.dart';
@@ -111,8 +112,13 @@ class _Thumb extends StatelessWidget {
 }
 
 /// Bursts confetti from the top of its card each time the card opens.
+/// None when the platform asks for reduced motion; a smaller burst, and no
+/// [extra] ones, in the light effects.
 class _Confetti extends StatefulWidget {
   final bool active;
+
+  /// A flourish beyond the card's main burst, left out in the light effects.
+  final bool extra;
   final Alignment alignment;
 
   /// Radians; null bursts every way.
@@ -126,7 +132,11 @@ class _Confetti extends StatefulWidget {
     this.direction,
     this.colors,
     this.particles = 24,
+    this.extra = false,
   });
+
+  /// Pieces in a light burst.
+  static const _liteParticles = 10;
 
   @override
   State<_Confetti> createState() => _ConfettiState();
@@ -156,23 +166,31 @@ class _ConfettiState extends State<_Confetti> {
   }
 
   @override
-  Widget build(BuildContext context) => Align(
-    alignment: widget.alignment,
-    child: ConfettiWidget(
-      confettiController: _controller,
-      blastDirectionality: widget.direction == null
-          ? BlastDirectionality.explosive
-          : BlastDirectionality.directional,
-      blastDirection: widget.direction ?? math.pi,
-      emissionFrequency: widget.direction == null ? 0.02 : 0.08,
-      maxBlastForce: widget.direction == null ? 20 : 45,
-      minBlastForce: widget.direction == null ? 5 : 25,
-      colors: widget.colors,
-      numberOfParticles: widget.particles,
-      gravity: 0.25,
-      shouldLoop: false,
-    ),
-  );
+  Widget build(BuildContext context) {
+    final lite = VisualEffectsScope.liteOf(context);
+    if (MediaQuery.disableAnimationsOf(context) || (lite && widget.extra)) {
+      return const SizedBox.shrink();
+    }
+    return Align(
+      alignment: widget.alignment,
+      child: ConfettiWidget(
+        confettiController: _controller,
+        blastDirectionality: widget.direction == null
+            ? BlastDirectionality.explosive
+            : BlastDirectionality.directional,
+        blastDirection: widget.direction ?? math.pi,
+        emissionFrequency: widget.direction == null ? 0.02 : 0.08,
+        maxBlastForce: widget.direction == null ? 20 : 45,
+        minBlastForce: widget.direction == null ? 5 : 25,
+        colors: widget.colors,
+        numberOfParticles: lite
+            ? math.min(widget.particles, _Confetti._liteParticles)
+            : widget.particles,
+        gravity: 0.25,
+        shouldLoop: false,
+      ),
+    );
+  }
 }
 
 class _IntroCard extends StatelessWidget {
@@ -995,6 +1013,8 @@ class _OutroCard extends StatelessWidget {
     final top = review.games.first;
     final persona = review.persona;
     final still = MediaQuery.disableAnimationsOf(context);
+    // Endless loops repaint every frame: the light effects play them once.
+    final lite = VisualEffectsScope.liteOf(context);
     // The h-index and hours tiles follow their cards' own rules.
     final cards = storyCardsFor(review);
     // Tile labels stay short to fit; a mark before the figure says the
@@ -1030,7 +1050,7 @@ class _OutroCard extends StatelessWidget {
     );
     if (active && !still) {
       year = year
-          .animate(onPlay: (c) => c.repeat())
+          .animate(onPlay: lite ? null : (c) => c.repeat())
           .shimmer(
             delay: 1200.ms,
             duration: 1800.ms,
@@ -1039,7 +1059,7 @@ class _OutroCard extends StatelessWidget {
     }
 
     Widget hero = _OutroHero(top);
-    if (active && !still) {
+    if (active && !still && !lite) {
       hero = hero
           .animate(onPlay: (c) => c.repeat(reverse: true))
           .moveY(begin: -4, end: 4, duration: 2400.ms, curve: Curves.easeInOut);
@@ -1179,6 +1199,7 @@ class _OutroCard extends StatelessWidget {
             direction: -math.pi / 3,
             colors: _gold,
             particles: 14,
+            extra: true,
           ),
           _Confetti(
             active: active,
@@ -1186,6 +1207,7 @@ class _OutroCard extends StatelessWidget {
             direction: -2 * math.pi / 3,
             colors: _gold,
             particles: 14,
+            extra: true,
           ),
         ],
       ),
@@ -1281,44 +1303,52 @@ class _OutroBackdrop extends StatelessWidget {
   const _OutroBackdrop(this.game);
 
   @override
-  Widget build(BuildContext context) => Stack(
-    fit: StackFit.expand,
-    children: [
-      Opacity(
-        opacity: 0.45,
-        child: ImageFiltered(
-          imageFilter: ImageFilter.blur(sigmaX: 28, sigmaY: 28),
-          child: FittedBox(
-            fit: BoxFit.cover,
-            clipBehavior: Clip.hardEdge,
-            child: LazyGameThumbnail(
-              gameId: game.gameId,
-              thumbnail: game.thumbnail,
-              size: 160,
+  Widget build(BuildContext context) {
+    final art = FittedBox(
+      fit: BoxFit.cover,
+      clipBehavior: Clip.hardEdge,
+      child: LazyGameThumbnail(
+        gameId: game.gameId,
+        thumbnail: game.thumbnail,
+        size: 160,
+      ),
+    );
+    // A screen-sized blur is the dearest thing on the card: the light
+    // effects show the art fainter instead.
+    final lite = VisualEffectsScope.liteOf(context);
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        Opacity(
+          opacity: lite ? 0.2 : 0.45,
+          child: lite
+              ? art
+              : ImageFiltered(
+                  imageFilter: ImageFilter.blur(sigmaX: 28, sigmaY: 28),
+                  child: art,
+                ),
+        ),
+        DecoratedBox(
+          decoration: BoxDecoration(
+            gradient: RadialGradient(
+              center: const Alignment(0, 0.05),
+              radius: 0.7,
+              colors: [_gold[1].withAlpha(90), Colors.transparent],
             ),
           ),
         ),
-      ),
-      DecoratedBox(
-        decoration: BoxDecoration(
-          gradient: RadialGradient(
-            center: const Alignment(0, 0.05),
-            radius: 0.7,
-            colors: [_gold[1].withAlpha(90), Colors.transparent],
+        const DecoratedBox(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [Colors.black26, Colors.transparent, Colors.black54],
+            ),
           ),
         ),
-      ),
-      const DecoratedBox(
-        decoration: BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [Colors.black26, Colors.transparent, Colors.black54],
-          ),
-        ),
-      ),
-    ],
-  );
+      ],
+    );
+  }
 }
 
 /// The most played game, framed in gold with a crown.
@@ -1387,36 +1417,44 @@ class _GlassTile extends StatelessWidget {
   });
 
   @override
-  Widget build(BuildContext context) => ClipRRect(
-    borderRadius: BorderRadius.circular(14),
-    child: BackdropFilter(
-      filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
-      child: Container(
-        width: 92,
-        padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 8),
-        decoration: BoxDecoration(
-          color: Colors.white.withAlpha(28),
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: Colors.white.withAlpha(60)),
-        ),
-        child: Column(
-          children: [
-            CountUp(
-              value: figure,
-              active: active,
-              style: storyFigure(context, size: 30),
-              format: (n) => '$mark$n',
-            ),
-            const SizedBox(height: 2),
-            Text(
-              label,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: storyBody(context)?.copyWith(fontSize: 12),
-            ),
-          ],
-        ),
+  Widget build(BuildContext context) {
+    // Frosting resamples everything behind it each frame: the light effects
+    // use a plain, darker fill to keep the figure readable.
+    final lite = VisualEffectsScope.liteOf(context);
+    final tile = Container(
+      width: 92,
+      padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 8),
+      decoration: BoxDecoration(
+        color: lite ? Colors.black.withAlpha(90) : Colors.white.withAlpha(28),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: Colors.white.withAlpha(60)),
       ),
-    ),
-  );
+      child: Column(
+        children: [
+          CountUp(
+            value: figure,
+            active: active,
+            style: storyFigure(context, size: 30),
+            format: (n) => '$mark$n',
+          ),
+          const SizedBox(height: 2),
+          Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: storyBody(context)?.copyWith(fontSize: 12),
+          ),
+        ],
+      ),
+    );
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(14),
+      child: lite
+          ? tile
+          : BackdropFilter(
+              filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
+              child: tile,
+            ),
+    );
+  }
 }

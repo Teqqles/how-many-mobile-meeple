@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:how_many_mobile_meeple/api/bgg_load_progress.dart';
 import 'package:how_many_mobile_meeple/api/http_retry_client.dart';
+import 'package:how_many_mobile_meeple/api/partial_loads.dart';
 import 'package:how_many_mobile_meeple/components/bgg_loading_notice.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
@@ -105,6 +106,60 @@ void main() {
 
       expect(seen.last?.kind, BggWaitKind.firstLoad);
       expect(progress.wait, isNull);
+    });
+
+    group('accepting partial results', () {
+      setUp(() => HttpRetryClient.partials = PartialLoads());
+      tearDown(() => HttpRetryClient.partials = PartialLoads.instance);
+
+      test('the first part arriving ends the wait for good', () async {
+        var calls = 0;
+        HttpRetryClient.setTestClient(
+          SyncMockClient(
+            (_) => calls++ == 0
+                ? http.Response('', 202)
+                : http.Response(
+                    '[]',
+                    200,
+                    headers: {'bgg-complete': 'false', 'bgg-progress': '1/9'},
+                  ),
+          ),
+        );
+
+        await HttpRetryClient.getWithRetry(
+          Uri.parse('http://api/collection/Big'),
+          acceptPartial: true,
+        );
+        await pumpEventQueue();
+        expect(progress.wait, isNull);
+
+        final revisit = BggLoadProgress(now: () => visit);
+        await revisit.waiting('/collection/big');
+        expect(revisit.wait?.kind, BggWaitKind.firstLoad);
+      });
+
+      test(
+        'a return visit before any part has arrived is still loading',
+        () async {
+          final started = visit.subtract(const Duration(minutes: 6));
+          await BggLoadProgress(now: () => started).waiting('/collection/big');
+          final seen = <BggWait?>[];
+          var calls = 0;
+          HttpRetryClient.setTestClient(
+            SyncMockClient((_) {
+              seen.add(progress.wait);
+              return http.Response('[]', calls++ == 0 ? 202 : 200);
+            }),
+          );
+
+          await HttpRetryClient.getWithRetry(
+            Uri.parse('http://api/collection/Big'),
+            acceptPartial: true,
+          );
+
+          expect(seen.last, (kind: BggWaitKind.stillLoading, since: started));
+        },
+      );
     });
   });
 

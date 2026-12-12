@@ -5,9 +5,13 @@ enum SortOrder { Asc, Desc }
 class Games {
   final Map<String, Game> gamesByName;
 
+  /// False while some of the sources behind these games are still being
+  /// gathered from BGG: more are on the way.
+  bool complete;
+
   List<Game> get games => gamesByName.values.toList();
 
-  Games({this.gamesByName = const {}});
+  Games({this.gamesByName = const {}, this.complete = true});
 
   factory Games.fromJson(List<dynamic> parsedJson) {
     var games = Map<String, Game>();
@@ -24,6 +28,7 @@ class Games {
 
   Games addGames(Games newGames) {
     gamesByName.addAll(newGames.gamesByName);
+    complete = complete && newGames.complete;
     return this;
   }
 

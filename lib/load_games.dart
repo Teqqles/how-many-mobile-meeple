@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 
 import 'api/http_retry_client.dart';
+import 'api/partial_loads.dart';
 import 'app_common.dart';
 
 import 'package:how_many_mobile_meeple/model/game_request.dart';
@@ -33,7 +34,8 @@ class LoadGames {
 
     final loaded = <({Item item, List<Game> games})>[];
     for (var i = 0; i < items.length; i++) {
-      final loadedGames = Games.fromJson(jsonDecode(responses[i].body));
+      final loadedGames = Games.fromJson(jsonDecode(responses[i].body))
+        ..complete = !PartialLoads.isPartial(responses[i]);
       games.addGames(loadedGames);
       loaded.add((item: items[i], games: loadedGames.games));
     }
@@ -119,7 +121,13 @@ class LoadGames {
             "${AppCommon.boardGameGeekProxyUrl}/${item.itemType.name}/${Uri.encodeComponent(item.name)}",
           );
 
-    final response = await HttpRetryClient.getWithRetry(url, headers: headers);
+    // The pool shows what's cached so far and comes back for the rest (see
+    // the game fetcher in network_content_widget.dart).
+    final response = await HttpRetryClient.getWithRetry(
+      url,
+      headers: headers,
+      acceptPartial: true,
+    );
 
     if (response.statusCode == 200) return response;
 

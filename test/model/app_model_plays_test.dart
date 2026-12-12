@@ -6,6 +6,7 @@ import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:how_many_mobile_meeple/api/http_retry_client.dart';
+import 'package:how_many_mobile_meeple/api/partial_loads.dart';
 import 'package:how_many_mobile_meeple/api/plays_service.dart';
 import 'package:how_many_mobile_meeple/model/games.dart';
 import 'package:how_many_mobile_meeple/model/item.dart';
@@ -425,6 +426,44 @@ void main() {
 
       expect(model.isInCollection(1), isTrue);
       expect(model.isInCollection(999), isFalse);
+    });
+
+    test('uses the part of a collection loaded so far', () async {
+      final asked = <String, String>{};
+      HttpRetryClient.setTestClient(
+        SyncMockClient((request) {
+          if (!request.url.path.contains('/collection/')) {
+            return http.Response(
+              '{"plays": [], "meta": {"complete": true}}',
+              200,
+            );
+          }
+          asked.addAll(request.headers);
+          return http.Response(
+            jsonEncode([
+              {
+                'id': 1,
+                'name': 'Wingspan',
+                'minplayers': 1,
+                'maxplayers': 5,
+                'maxplaytime': 70,
+                'stats': {'average': 8.0, 'averageweight': 2.5},
+              },
+            ]),
+            200,
+            headers: {'bgg-complete': 'false', 'bgg-progress': '1/2'},
+          );
+        }),
+      );
+
+      final model = AppModel();
+      model.primaryPlayer = 'testuser';
+      await model.loadPlays();
+
+      expect(model.playsLoaded, isTrue);
+      expect(model.isInCollection(1), isTrue);
+      expect(asked[PartialLoads.acceptHeader], 'true');
+      model.dispose();
     });
 
     test('playsLoaded is false initially', () {

@@ -4,6 +4,7 @@ library;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:how_many_mobile_meeple/api/http_retry_client.dart';
+import 'package:how_many_mobile_meeple/api/partial_loads.dart';
 
 import '../helpers/sync_mock_client.dart';
 
@@ -15,6 +16,47 @@ void main() {
   tearDown(() {
     HttpRetryClient.resetTestClient();
     HttpRetryClient.resetDelayFunction();
+  });
+
+  group('HttpRetryClient partial results', () {
+    late PartialLoads partials;
+    late Map<String, String> sent;
+
+    setUp(() {
+      partials = PartialLoads();
+      HttpRetryClient.partials = partials;
+      HttpRetryClient.setTestClient(
+        SyncMockClient((request) {
+          sent = request.headers;
+          return http.Response(
+            '[]',
+            200,
+            headers: {'bgg-complete': 'false', 'bgg-progress': '2/5'},
+          );
+        }),
+      );
+    });
+
+    tearDown(() => HttpRetryClient.partials = PartialLoads.instance);
+
+    test('asks for them and notes how far the source has got', () async {
+      await HttpRetryClient.getWithRetry(
+        Uri.parse('http://test.com/collection/a'),
+        acceptPartial: true,
+      );
+
+      expect(sent[PartialLoads.acceptHeader], 'true');
+      expect(partials.progress, (loaded: 2, total: 5));
+    });
+
+    test('neither asks for nor notes them unless accepted', () async {
+      await HttpRetryClient.getWithRetry(
+        Uri.parse('http://test.com/collection/a'),
+      );
+
+      expect(sent.containsKey(PartialLoads.acceptHeader), isFalse);
+      expect(partials.progress, isNull);
+    });
   });
 
   group('HttpRetryClient.getWithRetry', () {

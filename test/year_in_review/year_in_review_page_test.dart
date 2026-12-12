@@ -229,6 +229,32 @@ void main() {
       expect(find.text('3 plays · 2 games'), findsOneWidget);
     });
 
+    testWidgets('says when more plays are still arriving', (tester) async {
+      final model = await _modelWith(tester, plays);
+      model.setPlaysForTest(
+        playsData: const {},
+        collectionGameIds: const {},
+        complete: false,
+      );
+      await _show(tester, model, year: 2027);
+
+      expect(
+        find.byKey(const ValueKey('year-in-review-more-plays')),
+        findsOneWidget,
+      );
+      expect(find.text('3 plays · 2 games'), findsOneWidget);
+    });
+
+    testWidgets('has no badge once every play is in', (tester) async {
+      final model = await _modelWith(tester, plays);
+      await _show(tester, model, year: 2027);
+
+      expect(
+        find.byKey(const ValueKey('year-in-review-more-plays')),
+        findsNothing,
+      );
+    });
+
     testWidgets("keeps the curtains shut until the player's plays load", (
       tester,
     ) async {

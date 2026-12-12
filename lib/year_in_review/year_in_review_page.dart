@@ -236,7 +236,8 @@ class _YearInReviewPageState extends State<YearInReviewPage> {
     final year = years.contains(_year) ? _year : years.firstOrNull;
     if (year == null) return _buildEmpty(context, hasPlays: plays.isNotEmpty);
     final review = _reviewOf(model, guest, plays, year, now);
-    return _buildStory(context, review, years);
+    final complete = guest != null ? guest.complete : model.playsComplete;
+    return _buildStory(context, review, years, morePlaysComing: !complete);
   }
 
   Widget _buildEmpty(BuildContext context, {required bool hasPlays}) {
@@ -271,8 +272,9 @@ class _YearInReviewPageState extends State<YearInReviewPage> {
   Widget _buildStory(
     BuildContext context,
     YearInReview review,
-    List<int> years,
-  ) {
+    List<int> years, {
+    required bool morePlaysComing,
+  }) {
     final cards = storyCardsFor(review);
     final current = _current.clamp(0, cards.length - 1);
     final wide = MediaQuery.sizeOf(context).width > _maxCardWidth + 160;
@@ -333,7 +335,14 @@ class _YearInReviewPageState extends State<YearInReviewPage> {
                             ),
                           ),
                         ),
-                        _topBar(context, review, years, cards, current),
+                        _topBar(
+                          context,
+                          review,
+                          years,
+                          cards,
+                          current,
+                          morePlaysComing: morePlaysComing,
+                        ),
                       ],
                     ),
                   ),
@@ -352,14 +361,17 @@ class _YearInReviewPageState extends State<YearInReviewPage> {
     );
   }
 
-  /// Progress segments, then close, year and share controls.
+  /// Progress segments, then close, year and share controls, and a badge
+  /// while more of the year's plays are still arriving (the story re-tells
+  /// itself as they land).
   Widget _topBar(
     BuildContext context,
     YearInReview review,
     List<int> years,
     List<StoryCardKind> cards,
-    int current,
-  ) {
+    int current, {
+    required bool morePlaysComing,
+  }) {
     return Theme(
       data: ThemeData.dark(),
       child: Padding(
@@ -422,6 +434,7 @@ class _YearInReviewPageState extends State<YearInReviewPage> {
                   ),
               ],
             ),
+            if (morePlaysComing) const _MorePlaysBadge(),
           ],
         ),
       ),
@@ -603,4 +616,37 @@ class _CardBoundaryState extends State<_CardBoundary> {
     widget.contexts[widget.kind] = context;
     return RepaintBoundary(child: widget.child);
   }
+}
+
+/// A small pill saying the year isn't all in yet.
+class _MorePlaysBadge extends StatelessWidget {
+  const _MorePlaysBadge();
+
+  @override
+  Widget build(BuildContext context) => Container(
+    key: const ValueKey('year-in-review-more-plays'),
+    margin: const EdgeInsets.only(top: 4),
+    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+    decoration: BoxDecoration(
+      color: Colors.black54,
+      borderRadius: BorderRadius.circular(12),
+    ),
+    child: const Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        SizedBox.square(
+          dimension: 10,
+          child: CircularProgressIndicator(
+            strokeWidth: 1.5,
+            color: Colors.white,
+          ),
+        ),
+        SizedBox(width: 6),
+        Text(
+          'More plays still arriving',
+          style: TextStyle(fontSize: 11, color: Colors.white),
+        ),
+      ],
+    ),
+  );
 }

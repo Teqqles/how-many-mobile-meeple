@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:http/http.dart' as http;
 import 'package:how_many_mobile_meeple/api/bgg_load_progress.dart';
+import 'package:how_many_mobile_meeple/api/partial_loads.dart';
 
 typedef DelayFunction = Future<void> Function(Duration duration);
 
@@ -15,6 +16,9 @@ class HttpRetryClient {
 
   /// Told of each wait on a 202, for the "still loading" notice.
   static BggLoadProgress progress = BggLoadProgress.instance;
+
+  /// Told of each answer to a request that [acceptPartial]s.
+  static PartialLoads partials = PartialLoads.instance;
 
   static http.Client? _testClient;
   static DelayFunction _delayFn = (d) => Future.delayed(d);
@@ -35,10 +39,14 @@ class HttpRetryClient {
     _delayFn = (d) => Future.delayed(d);
   }
 
+  /// With [acceptPartial], a source the API is still gathering comes back
+  /// as soon as part of it is cached (see [PartialLoads.isPartial]), rather
+  /// than after the wait: only for callers that come back for the rest.
   static Future<http.Response> getWithRetry(
     Uri url, {
     Map<String, String>? headers,
     Set<int> retryableStatuses = const {202},
+    bool acceptPartial = false,
   }) async {
     final deadline = DateTime.now().add(_retryTimeout);
     int backoff = _initialBackoffSeconds;
@@ -46,6 +54,7 @@ class HttpRetryClient {
     final isCorsProxy = url.path.contains('/cors-proxy/');
     final mergedHeaders = {
       if (!isCorsProxy) 'Accept-Encoding': 'gzip',
+      if (acceptPartial) PartialLoads.acceptHeader: 'true',
       ...?headers,
     };
 
@@ -81,6 +90,7 @@ class HttpRetryClient {
           progress.gaveUp(key);
         default:
           unawaited(progress.done(key));
+          if (acceptPartial) partials.record(key, last!);
       }
     }
   }

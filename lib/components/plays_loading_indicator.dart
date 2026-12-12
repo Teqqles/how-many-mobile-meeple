@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:how_many_mobile_meeple/components/bgg_loading_notice.dart';
+import 'package:how_many_mobile_meeple/components/more_plays_notice.dart';
 import 'package:how_many_mobile_meeple/model/model.dart';
 import 'package:provider/provider.dart';
 
@@ -22,14 +23,18 @@ class _PlaysLoadingIndicatorState extends State<PlaysLoadingIndicator> {
 
   @override
   Widget build(BuildContext context) {
-    return Selector<AppModel, bool>(
-      selector: (_, model) => !model.playsLoaded && model.primaryPlayer != null,
-      builder: (context, showLoading, child) {
-        if (!showLoading) return const SizedBox.shrink();
-        return const Column(
+    return Selector<AppModel, ({bool loading, bool partial})>(
+      selector: (_, model) => (
+        loading: !model.playsLoaded && model.primaryPlayer != null,
+        partial: model.playsLoaded && !model.playsComplete,
+      ),
+      builder: (context, state, child) => switch (state) {
+        (loading: true, partial: _) => const Column(
           mainAxisSize: MainAxisSize.min,
           children: [BggLoadingNotice(), LinearProgressIndicator()],
-        );
+        ),
+        (loading: false, partial: true) => const MorePlaysNotice(),
+        _ => const SizedBox.shrink(),
       },
     );
   }

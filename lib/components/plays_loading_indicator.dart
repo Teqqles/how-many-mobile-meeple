@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:how_many_mobile_meeple/components/bgg_loading_notice.dart';
 import 'package:how_many_mobile_meeple/model/model.dart';
 import 'package:provider/provider.dart';
 
@@ -25,7 +26,10 @@ class _PlaysLoadingIndicatorState extends State<PlaysLoadingIndicator> {
       selector: (_, model) => !model.playsLoaded && model.primaryPlayer != null,
       builder: (context, showLoading, child) {
         if (!showLoading) return const SizedBox.shrink();
-        return const LinearProgressIndicator();
+        return const Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [BggLoadingNotice(), LinearProgressIndicator()],
+        );
       },
     );
   }

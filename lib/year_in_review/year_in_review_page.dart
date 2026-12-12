@@ -9,6 +9,7 @@ import 'package:go_router/go_router.dart';
 import 'package:how_many_mobile_meeple/components/list_empty_state.dart';
 import 'package:how_many_mobile_meeple/api/plays_service.dart';
 import 'package:how_many_mobile_meeple/model/collection_snapshot.dart';
+import 'package:how_many_mobile_meeple/components/bgg_loading_notice.dart';
 import 'package:how_many_mobile_meeple/year_in_review/curtains.dart';
 import 'package:how_many_mobile_meeple/model/game_play.dart';
 import 'package:how_many_mobile_meeple/model/model.dart';
@@ -185,6 +186,7 @@ class _YearInReviewPageState extends State<YearInReviewPage> {
                 children: [
                   Curtains(
                     open: !loading,
+                    waiting: const BggLoadingNotice(color: Colors.white),
                     child: loading
                         ? const SizedBox.shrink()
                         : _buildContent(context, model, guest, plays),

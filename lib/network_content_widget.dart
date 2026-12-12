@@ -1,3 +1,4 @@
+import 'package:how_many_mobile_meeple/components/bgg_loading_notice.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_spinkit/flutter_spinkit.dart';
 import 'package:go_router/go_router.dart';
@@ -103,6 +104,7 @@ abstract class NetworkWidget extends StatelessWidget with ScreenTools {
             ),
             Text(findingGames, style: TextStyle(fontWeight: FontWeight.bold)),
             Text(speedDisclaimer, style: TextStyle(fontSize: 12)),
+            const BggLoadingNotice(),
             const SizedBox(height: 16),
             const LoadingFunFacts(),
           ],

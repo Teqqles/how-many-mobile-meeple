@@ -10,7 +10,15 @@ class Curtains extends StatefulWidget {
   final bool open;
   final Widget child;
 
-  const Curtains({super.key, required this.open, required this.child});
+  /// Shown under the spinner while they're shut.
+  final Widget? waiting;
+
+  const Curtains({
+    super.key,
+    required this.open,
+    required this.child,
+    this.waiting,
+  });
 
   @override
   State<Curtains> createState() => _CurtainsState();
@@ -78,8 +86,20 @@ class _CurtainsState extends State<Curtains>
                   _panel(t, left: true),
                   _panel(t, left: false),
                   if (!widget.open)
-                    const Center(
-                      child: CircularProgressIndicator(color: _gold),
+                    Center(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const CircularProgressIndicator(color: _gold),
+                          if (widget.waiting case final waiting?) ...[
+                            const SizedBox(height: 16),
+                            ConstrainedBox(
+                              constraints: const BoxConstraints(maxWidth: 320),
+                              child: waiting,
+                            ),
+                          ],
+                        ],
+                      ),
                     ),
                 ],
               ),

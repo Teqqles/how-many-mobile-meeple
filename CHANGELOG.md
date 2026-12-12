@@ -3,6 +3,11 @@
 All notable changes to this project are documented here.
 This file is auto-generated from conventional commits on each release.
 
+## [v3.8.0] - 2026-12-12
+
+### Added
+- tell players a big BGG load can take a while, and that it carries on
+
 ## [v3.7.0] - 2026-12-11
 
 ### Added

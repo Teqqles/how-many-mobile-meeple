@@ -1,4 +1,7 @@
+import 'package:how_many_mobile_meeple/api/partial_loads.dart';
 import 'package:how_many_mobile_meeple/components/bgg_loading_notice.dart';
+import 'package:how_many_mobile_meeple/components/partial_load_strip.dart';
+import 'package:how_many_mobile_meeple/util/retry_scheduler.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_spinkit/flutter_spinkit.dart';
 import 'package:go_router/go_router.dart';
@@ -198,6 +201,10 @@ class _DataLoaderState extends State<_DataLoader> {
 /// (notifyListeners) do not abandon an in-flight request and restart it.
 /// A new fetch is started when the cache is stale and no fetch is in progress,
 /// or when the request (items + headers) has changed from the one in-flight.
+///
+/// A pool fetched while some sources are still being gathered shows what's
+/// cached so far, under a "more on the way" strip, and is fetched again
+/// until complete, merging the newcomers in (see [AppModel.mergeIntoCache]).
 class _GameFetcher extends StatefulWidget {
   final AppModel model;
   final Widget Function(BuildContext, String) pageErrors;
@@ -221,6 +228,13 @@ class _GameFetcherState extends State<_GameFetcher> {
   Future<(Games, GameRequest)>? _future;
   bool _fetching = false;
   GameRequest? _inflightRequest;
+  final _topUp = RetryScheduler();
+
+  @override
+  void dispose() {
+    _topUp.cancel();
+    super.dispose();
+  }
 
   @override
   void initState() {
@@ -247,7 +261,11 @@ class _GameFetcherState extends State<_GameFetcher> {
     final request = widget.model.buildRequest();
     _fetching = true;
     _inflightRequest = request;
-    _future = widget.model.fetchPool(request).then((games) => (games, request));
+    _topUp.cancel();
+    _future = widget.model.fetchPool(request).then((games) {
+      _topUpWhilePartial(games, request);
+      return (games, request);
+    });
     _future!.then(
       (_) {
         if (mounted) setState(() => _fetching = false);
@@ -258,16 +276,49 @@ class _GameFetcherState extends State<_GameFetcher> {
     );
   }
 
+  /// Comes back for the rest of a partial [games] while [request] stands.
+  /// A failed attempt tries again: the part already shown stays.
+  void _topUpWhilePartial(Games games, GameRequest request) {
+    if (games.complete) return;
+    _topUp.schedule(PartialLoads.instance.retryAfter, () async {
+      if (!mounted || widget.model.buildRequest() != request) return;
+      try {
+        final more = await widget.model.fetchPool(request);
+        if (!mounted) return;
+        widget.model.mergeIntoCache(more, request);
+        _topUpWhilePartial(more, request);
+      } catch (_) {
+        if (mounted) _topUpWhilePartial(games, request);
+      }
+    });
+  }
+
+  /// The page, under the strip while more games are on the way. One shape
+  /// either way, so the strip leaving doesn't rebuild the page from scratch.
+  Widget _display(BuildContext context) => Column(
+    children: [
+      const PartialLoadStrip(),
+      Expanded(child: widget.displayWidgetFn(context, widget.model)),
+    ],
+  );
+
   @override
   Widget build(BuildContext context) {
     if (!widget.model.bggCache.isStale()) {
-      return widget.displayWidgetFn(context, widget.model);
+      return _display(context);
     }
     return FutureBuilder<(Games, GameRequest)>(
       future: _future,
       builder: (context, snapshot) {
         if (snapshot.hasData) {
           final (games, request) = snapshot.data!;
+          // Nothing cached yet but more coming: still loading, not filtered out.
+          if (games.games.isEmpty && !games.complete) {
+            return widget.pageFrameOutline(
+              context,
+              widget.loadingSpinner(context),
+            );
+          }
           if (games.games.isEmpty) {
             return widget.pageErrors(
               context,
@@ -276,7 +327,7 @@ class _GameFetcherState extends State<_GameFetcher> {
           }
           widget.model.replaceCache(games, request);
           if (!widget.model.bggCache.isStale()) {
-            return widget.displayWidgetFn(context, widget.model);
+            return _display(context);
           }
           return widget.pageFrameOutline(
             context,

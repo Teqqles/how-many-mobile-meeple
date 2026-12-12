@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:how_many_mobile_meeple/app_page.dart';
+import 'package:how_many_mobile_meeple/components/plays_loading_indicator.dart';
 import 'package:how_many_mobile_meeple/components/feature_drawer.dart';
 import 'package:how_many_mobile_meeple/components/lazy_game_thumbnail.dart';
 import 'package:how_many_mobile_meeple/components/list_empty_state.dart';
@@ -126,6 +127,7 @@ class _PlayLogPageState extends State<PlayLogPage> with AppPage {
       ),
       drawer: const FeatureDrawer(),
       endDrawer: pageDrawer(context),
+      bottomNavigationBar: const PlaysLoadingIndicator(),
       body: _service == null
           ? const Center(child: CircularProgressIndicator())
           : _buildBody(context, AppModel.of(context)),

@@ -44,7 +44,7 @@ class PlayerHistory {
   static Future<CollectionSnapshot> loadCollection(String username) async {
     await PrefetchService.warmPlayer(username);
     return CollectionSnapshot.fromJson(
-      await AppModel.fetchCollection(username),
+      (await AppModel.fetchCollection(username)).items,
     );
   }
 }

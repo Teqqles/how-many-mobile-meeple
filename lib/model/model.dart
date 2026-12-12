@@ -6,6 +6,7 @@ import 'package:how_many_mobile_meeple/api/collection_analytics_service.dart';
 import 'package:how_many_mobile_meeple/api/game_detail_service.dart';
 import 'package:how_many_mobile_meeple/model/collection_analytics.dart';
 import 'package:how_many_mobile_meeple/api/http_retry_client.dart';
+import 'package:how_many_mobile_meeple/api/partial_loads.dart';
 import 'package:how_many_mobile_meeple/api/plays_service.dart';
 import 'package:how_many_mobile_meeple/model/filter_seeder.dart';
 import 'package:how_many_mobile_meeple/model/game_night.dart';
@@ -61,6 +62,7 @@ class AppModel extends ChangeNotifier {
   String? _primaryPlayer;
   Map<int, PlayData> _playsData = {};
   bool _playsLoaded = false;
+  bool _playsComplete = true;
   Set<int> _collectionGameIds = {};
   Set<int> _ownedExpansionIds = {};
   Map<int, List<Game>> _ownedExpansionsByBase = {};
@@ -102,6 +104,7 @@ class AppModel extends ChangeNotifier {
     _playsRetry.cancel();
     _primaryPlayer = value;
     _playsLoaded = false;
+    _playsComplete = true;
     _playsData = {};
     _collectionGameIds = {};
     _ownedExpansionIds = {};
@@ -119,6 +122,10 @@ class AppModel extends ChangeNotifier {
   Map<int, PlayData> get playsData => _playsData;
 
   bool get playsLoaded => _playsLoaded;
+
+  /// False while the loaded plays are only part of the primary player's
+  /// history, BGG still handing over the rest (they reload until complete).
+  bool get playsComplete => _playsComplete;
 
   /// The set of game ids in the primary player's collection, as loaded
   /// alongside their plays. Empty until [loadPlays] has run.
@@ -160,7 +167,9 @@ class AppModel extends ChangeNotifier {
     List<Game> ownedExpansions = const [],
     List<Game> collectionBaseGames = const [],
     bool loaded = true,
+    bool complete = true,
   }) {
+    _playsComplete = complete;
     _collectionBaseGames = {for (final g in collectionBaseGames) g.id: g};
     _playsData = playsData;
     _collectionGameIds = collectionGameIds;
@@ -471,15 +480,15 @@ class AppModel extends ChangeNotifier {
       unawaited(PrefetchService.warmPlayer(player));
       final results = await Future.wait([
         PlaysService.fetchPlays(player),
-        fetchCollection(player),
+        fetchCollection(player, acceptPartial: true),
       ]);
       // Switched player while this loaded: theirs is loading instead.
       if (player != _primaryPlayer) return;
       final playsResult = results[0] as PlaysResult;
-      final collection = CollectionSnapshot.fromJson(
-        results[1] as List<dynamic>,
-      );
+      final fetched = results[1] as ({List<dynamic> items, bool complete});
+      final collection = CollectionSnapshot.fromJson(fetched.items);
       _playsData = playsResult.plays;
+      _playsComplete = playsResult.complete;
       _collectionGameIds = collection.baseGameIds;
       _ownedExpansionIds = {for (final e in collection.expansions) e.id};
       _collectionBaseGames = collection.baseGames;
@@ -490,8 +499,11 @@ class AppModel extends ChangeNotifier {
       _playsLoaded = true;
       notifyListeners();
 
+      // Either still being gathered: load both again for the rest.
       if (!playsResult.complete) {
         _schedulePlaysRetry(playsResult.retryAfterSeconds);
+      } else if (!fetched.complete) {
+        _schedulePlaysRetry(PartialLoads.instance.retryAfter.inSeconds);
       }
     } finally {
       if (_loadingPlaysFor == player) {
@@ -552,8 +564,12 @@ class AppModel extends ChangeNotifier {
   }
 
   /// [username]'s collection as the API's raw JSON, expansions included and
-  /// flagged; empty when it can't be loaded.
-  static Future<List<dynamic>> fetchCollection(String username) async {
+  /// flagged; empty when it can't be loaded. With [acceptPartial], the part
+  /// cached so far while the API gathers the rest, marked incomplete.
+  static Future<({List<dynamic> items, bool complete})> fetchCollection(
+    String username, {
+    bool acceptPartial = false,
+  }) async {
     final url = Uri.parse(
       '${AppCommon.boardGameGeekProxyUrl}/collection/${Uri.encodeComponent(username)}',
     );
@@ -565,11 +581,18 @@ class AppModel extends ChangeNotifier {
           '${Settings.fieldsToReturnFromApi.value},expansion,expands',
       Settings.filterIncludesExpansions.header!: 'true',
     };
-    final response = await HttpRetryClient.getWithRetry(url, headers: headers);
+    final response = await HttpRetryClient.getWithRetry(
+      url,
+      headers: headers,
+      acceptPartial: acceptPartial,
+    );
     if (response.statusCode == 200) {
-      return jsonDecode(response.body) as List<dynamic>;
+      return (
+        items: jsonDecode(response.body) as List<dynamic>,
+        complete: !PartialLoads.isPartial(response),
+      );
     }
-    return const [];
+    return (items: const <dynamic>[], complete: true);
   }
 
   Future<void> _persistPrimaryPlayer() async {
@@ -815,6 +838,16 @@ class AppModel extends ChangeNotifier {
 
   void invalidateCache() {
     _bggCache.makeStale();
+    notifyListeners();
+  }
+
+  /// Adds games fetched again for [request] - more of a source that was
+  /// still loading - to the cached pool, keeping the random pick on screen.
+  void mergeIntoCache(Games games, GameRequest request) {
+    if (request != buildRequest()) return;
+    _bggCache.addGames(games.gamesByName);
+    _bggCache.games.complete = games.complete;
+    _bggCache.refreshCacheTimestamp();
     notifyListeners();
   }
 

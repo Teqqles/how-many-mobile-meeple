@@ -3,6 +3,11 @@
 All notable changes to this project are documented here.
 This file is auto-generated from conventional commits on each release.
 
+## [v3.13.1] - 2026-12-13
+
+### Fixed
+- let BG Stats import plays posted from here
+
 ## [v3.13.0] - 2026-12-13
 
 ### Added

@@ -1,6 +1,11 @@
 {
-  "version": "3.13.1",
+  "version": "3.14.0",
   "recent_changes": [
+    {
+      "type": "feat",
+      "scope": "",
+      "description": "share a play with friends by QR code or link"
+    },
     {
       "type": "fix",
       "scope": "",

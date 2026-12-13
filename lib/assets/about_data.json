@@ -1,6 +1,11 @@
 {
-  "version": "3.11.0",
+  "version": "3.12.0",
   "recent_changes": [
+    {
+      "type": "feat",
+      "scope": "",
+      "description": "play details, remembered places and finish cups"
+    },
     {
       "type": "feat",
       "scope": "",

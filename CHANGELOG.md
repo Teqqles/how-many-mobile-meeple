@@ -3,6 +3,11 @@
 All notable changes to this project are documented here.
 This file is auto-generated from conventional commits on each release.
 
+## [v3.11.0] - 2026-12-12
+
+### Added
+- log a play from anywhere, with player and game suggestions
+
 ## [v3.10.0] - 2026-12-12
 
 ### Added

@@ -6,6 +6,7 @@ import 'bg_stats_logging.dart';
 import 'game_picker_sheet.dart';
 import 'known_games.dart';
 import 'log_play_dialog.dart';
+import 'share_play_dialog.dart';
 
 /// Asks which game was played, then logs a play of it as [logPlayOf] does.
 /// BG Stats does the asking when plays are logged there.
@@ -40,7 +41,21 @@ Future<void> logPlayOf(BuildContext context, GameRef game) async {
   if (entry == null) return;
   service.logPlay(entry);
   if (context.mounted) {
-    ScaffoldMessenger.of(context)
-        .showSnackBar(SnackBar(content: Text('Logged a play of ${game.name}')));
+    // Outlives this screen, which may be gone by the time Share is tapped.
+    final navigator = Navigator.of(context, rootNavigator: true);
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text('Logged a play of ${game.name}'),
+        persist: false,
+        action: SnackBarAction(
+          label: 'Share',
+          onPressed: () {
+            if (navigator.mounted) {
+              SharePlayDialog.show(navigator.context, entry);
+            }
+          },
+        ),
+      ),
+    );
   }
 }

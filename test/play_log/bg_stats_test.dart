@@ -74,6 +74,12 @@ void main() {
     });
   });
 
+  test('leaves comments out of a link for someone else', () {
+    final link = bgStatsLink(_entry(comments: 'Private'), withComments: false);
+    expect(link.toString(), isNot(contains('comments')));
+    expect(link.toString(), isNot(contains('Private')));
+  });
+
   test('sends the date in UTC', () {
     final local = DateTime(2026, 7, 1, 23, 30);
     final entry = PlayLogEntry(

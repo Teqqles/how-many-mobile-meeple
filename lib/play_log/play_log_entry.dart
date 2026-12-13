@@ -59,6 +59,18 @@ class PlayLogEntry {
     this.comments,
   });
 
+  PlayLogEntry withPlayers(List<PlayerResult> players) => PlayLogEntry(
+    id: id,
+    gameId: gameId,
+    name: name,
+    thumbnail: thumbnail,
+    playedAt: playedAt,
+    players: players,
+    minutes: minutes,
+    location: location,
+    comments: comments,
+  );
+
   // Stored compactly: i=id, g=gameId, n=name, t=thumbnail, d=playedAt as epoch
   // millis (shorter than ISO strings), p=players, m=minutes, l=location,
   // c=comments. Optional/empty fields are

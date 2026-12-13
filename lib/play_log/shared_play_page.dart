@@ -47,6 +47,9 @@ class _SharedPlayPageState extends State<SharedPlayPage> with AppPage {
   void initState() {
     super.initState();
     _loadService();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) AppModel.of(context, listen: false).ensureLoaded();
+    });
   }
 
   Future<void> _loadService() async {
@@ -85,7 +88,9 @@ class _SharedPlayPageState extends State<SharedPlayPage> with AppPage {
     PlayLogService service,
   ) {
     final model = AppModel.of(context);
-    final saved = service.entries.any((e) => e.id == entry.id);
+    final saved =
+        service.entries.any((e) => e.id == entry.id) ||
+        model.bggPlays.any((p) => bggPlayEntryId(p.play.playId) == entry.id);
     final isSelf = model.primaryPlayerMatcher;
     // Friends rarely write someone's name as BGG has it.
     final asksWhichIsSelf =

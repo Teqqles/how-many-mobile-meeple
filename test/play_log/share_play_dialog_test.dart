@@ -82,6 +82,27 @@ void main() {
     expect(find.textContaining('to their BG Stats'), findsOneWidget);
   });
 
+  testWidgets(
+    'offers the BG Stats code on any device, without the setting',
+    (tester) async {
+      await open(tester, _playWith(2));
+      await tester.tap(find.text('BG Stats'));
+      await tester.pumpAndSettle();
+
+      expect(BgStatsLogging.instance.enabled, isFalse);
+      expect(find.byType(QrCodeImage), findsOneWidget);
+      expect(find.textContaining('to their BG Stats'), findsOneWidget);
+
+      await tester.tap(find.text('How Many Meeple?'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('their own history'), findsOneWidget);
+    },
+    variant: const TargetPlatformVariant({
+      TargetPlatform.android,
+      TargetPlatform.windows,
+    }),
+  );
+
   test('a code holds only so much', () {
     expect(QrCodeImage.tryFrom('a' * 2900, semanticsLabel: ''), isNotNull);
     expect(QrCodeImage.tryFrom('a' * 3000, semanticsLabel: ''), isNull);

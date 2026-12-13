@@ -1,9 +1,40 @@
 import 'dart:convert';
 
+import 'package:how_many_mobile_meeple/model/play_data.dart';
+
 import 'play_log_entry.dart';
 
 /// More than any real play has; a link with more isn't one of ours.
 const int _maxPlayers = 100;
+
+/// A play loaded from BGG as one to share, or null when it has no date.
+PlayLogEntry? playFromBgg(BggPlayRecord record) {
+  final BggPlayRecord(:gameId, :gameName, :play) = record;
+  final date = play.date;
+  if (date == null) return null;
+  return PlayLogEntry(
+    id: bggPlayEntryId(play.playId),
+    gameId: gameId,
+    name: gameName,
+    // BGG gives only a day. Noon stays on that day for friends in most other
+    // time zones, where midnight would not.
+    playedAt: DateTime(date.year, date.month, date.day, 12),
+    players: [
+      for (final player in play.players)
+        PlayerResult(
+          name: player.name.isEmpty ? 'Anonymous player' : player.name,
+          username: player.username.isEmpty ? null : player.username,
+          won: player.win,
+          score: player.score,
+        ),
+    ],
+    minutes: play.length > 0 ? play.length : null,
+  );
+}
+
+/// The id a BGG play is shared under: always the same, so that it is known
+/// when it is opened again.
+String bggPlayEntryId(int playId) => 'bgg-$playId';
 
 /// [entry] as text to put in a link, for a friend to read back with
 /// [sharedPlayFrom]. Comments are left out, as they are the user's own notes.

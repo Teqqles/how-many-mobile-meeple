@@ -6,13 +6,17 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:http/http.dart' as http;
 import 'package:how_many_mobile_meeple/api/http_retry_client.dart';
+import 'package:how_many_mobile_meeple/model/item.dart';
+import 'package:how_many_mobile_meeple/model/items.dart';
 import 'package:how_many_mobile_meeple/model/model.dart';
+import 'package:how_many_mobile_meeple/model/play_data.dart';
 import 'package:how_many_mobile_meeple/play_log/bg_stats.dart';
 import 'package:how_many_mobile_meeple/play_log/bg_stats_logging.dart';
 import 'package:how_many_mobile_meeple/play_log/play_log_entry.dart';
 import 'package:how_many_mobile_meeple/play_log/play_log_service.dart';
 import 'package:how_many_mobile_meeple/play_log/shared_play.dart';
 import 'package:how_many_mobile_meeple/play_log/shared_play_page.dart';
+import 'package:how_many_mobile_meeple/storage/stored_preferences.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -42,7 +46,12 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     reset();
     HttpRetryClient.setTestClient(
-      SyncMockClient((_) => http.Response('', 404)),
+      SyncMockClient(
+        // Any other request, such as for analytics, finds nothing to retry.
+        (request) => request.url.path.startsWith('/plays/')
+            ? http.Response('{"plays": [], "meta": {"complete": true}}', 200)
+            : http.Response('', 404),
+      ),
     );
     opened = [];
   });
@@ -51,10 +60,21 @@ void main() {
     HttpRetryClient.resetTestClient();
   });
 
-  Future<void> open(WidgetTester tester, String? data, {String? user}) async {
-    final model = AppModel();
+  Future<void> open(
+    WidgetTester tester,
+    String? data, {
+    String? user,
+    Map<int, PlayData> onBgg = const {},
+  }) async {
+    final model = AppModel()
+      ..setPlaysForTest(playsData: onBgg, collectionGameIds: const {});
     addTearDown(model.dispose);
-    if (user != null) model.primaryPlayer = user;
+    if (user != null) {
+      // Saved by an earlier visit, as the link opens this page first.
+      final prefs = await SharedPreferences.getInstance();
+      await StoredPreferences(prefs).saveItems(Items([Item(user)]), 1);
+      await prefs.setString('primary_player', user);
+    }
     final router = GoRouter(
       routes: [
         GoRoute(
@@ -167,5 +187,21 @@ void main() {
     ]);
     await open(tester, sharedPlayData(play), user: 'bobby99');
     expect(find.text('Which one is you?'), findsNothing);
+  });
+
+  testWidgets("does not add the user's own BGG play again", (tester) async {
+    final play = BggPlay(playId: 900, date: DateTime(2026, 5));
+    final entry = playFromBgg(
+      BggPlayRecord(gameId: 7, gameName: 'Catan', play: play),
+    )!;
+    await open(
+      tester,
+      sharedPlayData(entry),
+      onBgg: {
+        7: PlayData(gameId: 7, gameName: 'Catan', totalPlays: 1, plays: [play]),
+      },
+    );
+    expect(find.text('Already in your play history'), findsOneWidget);
+    expect(find.text('Add to my plays'), findsNothing);
   });
 }

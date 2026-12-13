@@ -14,6 +14,7 @@ import 'package:how_many_mobile_meeple/model/play_data.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'bg_stats.dart';
+import 'bgg_play_sheet.dart';
 import 'link_opener.dart';
 import 'log_play.dart';
 import 'log_play_dialog.dart';
@@ -25,9 +26,10 @@ import 'play_log_file.dart';
 import 'play_log_entry.dart';
 import 'play_log_service.dart';
 import 'share_play_dialog.dart';
+import 'shared_play.dart';
 
 /// One row in the merged play history: either a locally logged play (editable)
-/// or a play loaded from BGG (read-only). Plays on BGG are badged with its
+/// or a play loaded from BGG (read-only, but can be shared). Plays on BGG are badged with its
 /// logo, including a logged play that is there too.
 class _HistoryItem {
   final PlayLogEntry? local;
@@ -74,7 +76,8 @@ class _HistoryItem {
 /// Chronological history of plays, newest first.
 ///
 /// Merges locally logged plays with individual plays loaded from BGG. Local
-/// plays can be edited or removed; BGG plays are shown read-only and badged.
+/// plays can be edited or removed; BGG plays are shown read-only and badged,
+/// with a link to manage them on BGG.
 /// A nudge appears when a previously regular game hasn't been played in a
 /// while. The app bar menu exports and imports the locally logged plays.
 class PlayLogPage extends StatefulWidget {
@@ -102,11 +105,7 @@ class _PlayLogPageState extends State<PlayLogPage> with AppPage {
     _loadService();
     _loadGridView();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-      final model = AppModel.of(context, listen: false);
-      if (!model.playsLoaded && model.primaryPlayer != null) {
-        model.loadPlays();
-      }
+      if (mounted) AppModel.of(context, listen: false).ensureLoaded();
     });
   }
 
@@ -332,8 +331,7 @@ class _PlayLogPageState extends State<PlayLogPage> with AppPage {
   }
 
   Widget _buildRow(BuildContext context, _HistoryItem item, int index) {
-    // BGG plays live upstream and are shown read-only, so they aren't
-    // dismissible and tapping them does nothing.
+    // BGG plays live upstream, so they can't be swiped away here.
     if (item.isBgg) {
       return _buildTile(context, item, index);
     }
@@ -428,17 +426,26 @@ class _PlayLogPageState extends State<PlayLogPage> with AppPage {
         ),
         subtitle: Text(_buildSubtitle(item)),
         isThreeLine: hasMoreLines,
-        trailing: item.isBgg ? null : _buildRowActions(context, item.local!),
-        onTap: item.isBgg ? null : () => _editEntry(item.local!),
+        trailing: _buildRowActions(item),
+        onTap: () => item.isBgg
+            ? BggPlaySheet.show(context, item.bgg!, openLink: widget.openLink)
+            : _editEntry(item.local!),
       ),
     );
   }
 
-  Widget _buildRowActions(BuildContext context, PlayLogEntry entry) {
+  /// The same button at the end of every row, so plays line up wherever they
+  /// were logged. Only plays logged here can be posted to BG Stats: for a BGG
+  /// play that may post it to BGG a second time. Without a date there is
+  /// nothing to share a BGG play as.
+  Widget? _buildRowActions(_HistoryItem item) {
+    final local = item.local;
+    final entry = local ?? playFromBgg(item.bgg!);
+    if (entry == null) return null;
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        if (canPostToBgStats)
+        if (local != null && canPostToBgStats)
           IconButton(
             key: ValueKey('post-to-bg-stats-${entry.id}'),
             icon: Image.asset(
@@ -451,31 +458,11 @@ class _PlayLogPageState extends State<PlayLogPage> with AppPage {
             onPressed: () =>
                 widget.openLink(bgStatsLink(_withUsernames(entry))),
           ),
-        // A menu, as a third button would squeeze the play on a small phone.
-        PopupMenuButton<VoidCallback>(
-          key: ValueKey('play-actions-${entry.id}'),
-          tooltip: 'More',
-          onSelected: (action) => action(),
-          itemBuilder: (context) => [
-            PopupMenuItem(
-              value: () =>
-                  SharePlayDialog.show(this.context, _withUsernames(entry)),
-              child: const ListTile(
-                leading: Icon(Icons.qr_code_2),
-                title: Text('Share play'),
-              ),
-            ),
-            PopupMenuItem(
-              value: () => _service!.remove(entry.id),
-              child: ListTile(
-                leading: Icon(
-                  Icons.remove_circle_outline,
-                  color: Theme.of(context).colorScheme.error,
-                ),
-                title: const Text('Remove'),
-              ),
-            ),
-          ],
+        IconButton(
+          key: ValueKey('share-${entry.id}'),
+          icon: const Icon(Icons.qr_code_2),
+          tooltip: 'Share play',
+          onPressed: () => SharePlayDialog.show(context, _withUsernames(entry)),
         ),
       ],
     );
@@ -510,6 +497,7 @@ class _PlayLogPageState extends State<PlayLogPage> with AppPage {
       locations: _service!.locations,
       openLink: widget.openLink,
       usernameOf: model.bggUsernameOf,
+      onRemove: () => _service!.remove(entry.id),
     );
     if (updated != null) _service!.update(updated);
   }
@@ -519,7 +507,10 @@ class _PlayLogPageState extends State<PlayLogPage> with AppPage {
       final play = item.bgg!.play;
       final date = play.date;
       final buffer = StringBuffer(
-        date != null ? PlayDateFormat.relative(date) : 'Date unknown',
+        [
+          date != null ? PlayDateFormat.relative(date) : 'Date unknown',
+          if (play.length > 0) AppCommon.minutesToTime(play.length),
+        ].join(' · '),
       );
       if (play.players.isNotEmpty) {
         buffer.write('\n');

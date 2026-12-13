@@ -4,6 +4,7 @@ library;
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:how_many_mobile_meeple/model/play_data.dart';
 import 'package:how_many_mobile_meeple/play_log/play_log_entry.dart';
 import 'package:how_many_mobile_meeple/play_log/shared_play.dart';
 
@@ -70,5 +71,52 @@ void main() {
     ]) {
       expect(sharedPlayFrom(bad), isNull, reason: '$bad');
     }
+  });
+
+  group('a BGG play', () {
+    BggPlayRecord record({
+      DateTime? date,
+      int length = 0,
+      List<BggPlayer> players = const [],
+    }) => BggPlayRecord(
+      gameId: 7,
+      gameName: 'Catan',
+      play: BggPlay(playId: 900, date: date, length: length, players: players),
+    );
+
+    test('is shared with its day, duration and players', () {
+      final entry = playFromBgg(
+        record(
+          date: DateTime(2026, 5),
+          length: 90,
+          players: [
+            BggPlayer(name: 'Ann Lee', username: 'annl', score: 10, win: true),
+            BggPlayer(name: 'Bob'),
+            BggPlayer(name: ''),
+          ],
+        ),
+      )!;
+
+      expect((entry.id, entry.gameId, entry.name), ('bgg-900', 7, 'Catan'));
+      expect(entry.playedAt, DateTime(2026, 5, 1, 12));
+      expect(entry.minutes, 90);
+      expect(
+        [for (final p in entry.players) (p.name, p.username, p.score, p.won)],
+        [
+          ('Ann Lee', 'annl', 10, true),
+          ('Bob', null, null, false),
+          ('Anonymous player', null, null, false),
+        ],
+      );
+      expect(sharedPlayFrom(sharedPlayData(entry))!.toJson(), entry.toJson());
+    });
+
+    test('has no duration when BGG has none', () {
+      expect(playFromBgg(record(date: DateTime(2026)))!.minutes, isNull);
+    });
+
+    test('is not shared without a date', () {
+      expect(playFromBgg(record()), isNull);
+    });
   });
 }

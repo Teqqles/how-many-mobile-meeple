@@ -7,11 +7,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:how_many_mobile_meeple/api/http_retry_client.dart';
+import 'package:how_many_mobile_meeple/app_common.dart';
 import 'package:how_many_mobile_meeple/api/plays_service.dart';
 import 'package:how_many_mobile_meeple/components/game_thumbnail.dart';
 import 'package:how_many_mobile_meeple/model/item.dart';
 import 'package:how_many_mobile_meeple/model/model.dart';
+import 'package:how_many_mobile_meeple/model/play_data.dart';
 import 'package:how_many_mobile_meeple/play_log/bg_stats.dart';
+import 'package:how_many_mobile_meeple/play_log/bgg_play_sheet.dart';
 import 'package:how_many_mobile_meeple/play_log/link_opener.dart';
 import 'package:how_many_mobile_meeple/play_log/play_log_entry.dart';
 import 'package:how_many_mobile_meeple/play_log/play_log_file.dart';
@@ -70,6 +73,15 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('No plays logged yet'), findsOneWidget);
+    });
+
+    testWidgets('loads saved data when opened directly', (tester) async {
+      final model = AppModel();
+      expect(model.hasLoadedPersistedData, isFalse);
+      await tester.pumpWidget(_buildTestApp(model));
+      await tester.pumpAndSettle();
+
+      expect(model.hasLoadedPersistedData, isTrue);
     });
 
     testWidgets('logs a play from the empty history', (tester) async {
@@ -167,11 +179,13 @@ void main() {
         await tester.pumpAndSettle();
       });
 
-      expect(find.byTooltip('More'), findsOneWidget);
+      expect(find.byTooltip('Share play'), findsOneWidget);
       expect(find.byTooltip('Post to BG Stats'), findsNothing);
     }, variant: TargetPlatformVariant.desktop());
 
-    testWidgets('shares and removes a play from its menu', (tester) async {
+    testWidgets('shares a play from its row and removes it when editing', (
+      tester,
+    ) async {
       final service = await PlayLogService.instance();
       service.logPlay(
         PlayLogEntry(
@@ -184,21 +198,150 @@ void main() {
       await mockNetworkImagesFor(() async {
         await tester.pumpWidget(_buildTestApp(AppModel()));
         await tester.pumpAndSettle();
-        await tester.tap(find.byTooltip('More'));
-        await tester.pumpAndSettle();
-        await tester.tap(find.text('Share play'));
+        await tester.tap(find.byTooltip('Share play'));
         await tester.pumpAndSettle();
         expect(find.byType(SharePlayDialog), findsOneWidget);
 
+        await tester.ensureVisible(find.text('Close'));
         await tester.tap(find.text('Close'));
         await tester.pumpAndSettle();
-        await tester.tap(find.byTooltip('More'));
+        await tester.tap(find.text('Catan'));
         await tester.pumpAndSettle();
-        await tester.tap(find.text('Remove'));
+        await tester.ensureVisible(find.text('Remove play'));
+        await tester.tap(find.text('Remove play'));
         await tester.pumpAndSettle();
       });
 
       expect(service.entries, isEmpty);
+    });
+
+    testWidgets(
+      'lines up BGG plays with plays logged here',
+      (tester) async {
+        final service = await PlayLogService.instance();
+        service.logPlay(
+          PlayLogEntry(
+            id: 'a',
+            gameId: 1,
+            name: 'Catan',
+            playedAt: DateTime(2026, 5, 2),
+            minutes: 90,
+          ),
+        );
+        final model = AppModel()
+          ..setPlaysForTest(
+            playsData: {
+              55: PlayData(
+                gameId: 55,
+                gameName: 'Gloomhaven',
+                totalPlays: 1,
+                plays: [
+                  BggPlay(playId: 900, date: DateTime(2026, 5), length: 90),
+                ],
+              ),
+            },
+            collectionGameIds: const {},
+          );
+        await mockNetworkImagesFor(() async {
+          await tester.pumpWidget(_buildTestApp(model));
+          await tester.pumpAndSettle();
+        });
+
+        final share = find.byTooltip('Share play');
+        expect(share, findsNWidgets(2));
+        expect(
+          tester.getCenter(share.first).dx,
+          tester.getCenter(share.last).dx,
+        );
+        expect(
+          find.textContaining(AppCommon.minutesToTime(90)),
+          findsNWidgets(2),
+        );
+      },
+      variant: const TargetPlatformVariant({
+        TargetPlatform.android,
+        TargetPlatform.windows,
+      }),
+    );
+
+    testWidgets('opens a BGG play with a link to manage it there', (
+      tester,
+    ) async {
+      final opened = <Uri>[];
+      final model = AppModel()
+        ..setPlaysForTest(
+          playsData: {
+            55: PlayData(
+              gameId: 55,
+              gameName: 'Gloomhaven',
+              totalPlays: 1,
+              plays: [
+                BggPlay(
+                  playId: 900,
+                  length: 90,
+                  players: [
+                    BggPlayer(name: 'Ann', score: 12, win: true),
+                    BggPlayer(name: ''),
+                  ],
+                ),
+              ],
+            ),
+          },
+          collectionGameIds: const {},
+        );
+      await mockNetworkImagesFor(() async {
+        await tester.pumpWidget(_buildTestApp(model, openLink: opened.add));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Gloomhaven'));
+        await tester.pumpAndSettle();
+      });
+
+      final sheet = find.byType(BggPlaySheet);
+      for (final text in ['Date unknown', 'Ann', '12', 'Anonymous player']) {
+        expect(
+          find.descendant(of: sheet, matching: find.text(text)),
+          findsOneWidget,
+        );
+      }
+      expect(find.text('Save play'), findsNothing);
+
+      await tester.ensureVisible(find.text('Manage on BoardGameGeek'));
+      await tester.tap(find.text('Manage on BoardGameGeek'));
+      await tester.pumpAndSettle();
+      expect(opened.single.toString(), endsWith('/play/details/900'));
+      expect(sheet, findsNothing);
+    });
+
+    testWidgets('shares a dated BGG play, but never posts it to BG Stats', (
+      tester,
+    ) async {
+      BggPlay play(int id, DateTime? date) => BggPlay(playId: id, date: date);
+      final model = AppModel()
+        ..setPlaysForTest(
+          playsData: {
+            55: PlayData(
+              gameId: 55,
+              gameName: 'Gloomhaven',
+              totalPlays: 2,
+              plays: [play(900, DateTime(2026, 5)), play(901, null)],
+            ),
+          },
+          collectionGameIds: const {},
+        );
+      await mockNetworkImagesFor(() async {
+        await tester.pumpWidget(_buildTestApp(model));
+        await tester.pumpAndSettle();
+        expect(find.text('Gloomhaven'), findsNWidgets(2));
+        expect(find.byTooltip('Post to BG Stats'), findsNothing);
+
+        await tester.tap(find.byTooltip('Share play'));
+        await tester.pumpAndSettle();
+      });
+
+      final shared = tester.widget<SharePlayDialog>(
+        find.byType(SharePlayDialog),
+      );
+      expect(shared.entry.id, 'bgg-900');
     });
 
     testWidgets('shows duration, location and comments', (tester) async {
@@ -606,7 +749,7 @@ void main() {
       expect(find.text('Catan'), findsOneWidget);
       expect(find.textContaining('Club'), findsOneWidget);
       expect(find.byType(SvgPicture), findsOneWidget);
-      expect(find.byTooltip('More'), findsOneWidget);
+      expect(find.byTooltip('Share play'), findsOneWidget);
     });
   });
 

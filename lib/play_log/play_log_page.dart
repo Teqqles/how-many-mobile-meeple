@@ -13,6 +13,8 @@ import 'package:how_many_mobile_meeple/year_in_review/year_in_review_banner.dart
 import 'package:how_many_mobile_meeple/model/play_data.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'bg_stats.dart';
+import 'link_opener.dart';
 import 'log_play.dart';
 import 'log_play_dialog.dart';
 import 'placement.dart';
@@ -24,13 +26,15 @@ import 'play_log_entry.dart';
 import 'play_log_service.dart';
 
 /// One row in the merged play history: either a locally logged play (editable)
-/// or a play loaded from BGG (read-only, badged with the BGG logo).
+/// or a play loaded from BGG (read-only). Plays on BGG are badged with its
+/// logo, including a logged play that is there too.
 class _HistoryItem {
   final PlayLogEntry? local;
   final BggPlayRecord? bgg;
+  final bool onBgg;
 
-  _HistoryItem.local(this.local) : bgg = null;
-  _HistoryItem.bgg(this.bgg) : local = null;
+  _HistoryItem.local(this.local, {required this.onBgg}) : bgg = null;
+  _HistoryItem.bgg(this.bgg) : local = null, onBgg = true;
 
   bool get isBgg => bgg != null;
 
@@ -76,7 +80,9 @@ class PlayLogPage extends StatefulWidget {
   /// How play log files are saved and opened; defaults to the platform's.
   final PlayLogFiles? files;
 
-  const PlayLogPage({super.key, this.files});
+  final LinkOpener openLink;
+
+  const PlayLogPage({super.key, this.files, this.openLink = openOutsideApp});
 
   @override
   State<PlayLogPage> createState() => _PlayLogPageState();
@@ -209,9 +215,14 @@ class _PlayLogPageState extends State<PlayLogPage> with AppPage {
   }
 
   List<_HistoryItem> _mergedItems(AppModel model) {
+    final duplicates = model.loggedIdsByBggPlayId;
+    final loggedOnBgg = duplicates.values.toSet();
     final items = <_HistoryItem>[
-      for (final entry in _service!.entries) _HistoryItem.local(entry),
-      for (final record in model.bggPlays) _HistoryItem.bgg(record),
+      for (final entry in _service!.entries)
+        _HistoryItem.local(entry, onBgg: loggedOnBgg.contains(entry.id)),
+      for (final record in model.bggPlays)
+        if (!duplicates.containsKey(record.play.playId))
+          _HistoryItem.bgg(record),
     ];
     items.sort((a, b) => b.date.compareTo(a.date));
     return items;
@@ -411,23 +422,42 @@ class _PlayLogPageState extends State<PlayLogPage> with AppPage {
         title: Row(
           children: [
             Flexible(child: Text(item.name)),
-            if (item.isBgg) ...[const SizedBox(width: 8), _bggBadge(context)],
+            if (item.onBgg) ...[const SizedBox(width: 8), _bggBadge(context)],
           ],
         ),
         subtitle: Text(_buildSubtitle(item)),
         isThreeLine: hasMoreLines,
-        trailing: item.isBgg
-            ? null
-            : IconButton(
-                icon: Icon(
-                  Icons.remove_circle_outline,
-                  color: Theme.of(context).colorScheme.error,
-                ),
-                tooltip: 'Remove',
-                onPressed: () => _service!.remove(item.local!.id),
-              ),
+        trailing: item.isBgg ? null : _buildRowActions(context, item.local!),
         onTap: item.isBgg ? null : () => _editEntry(item.local!),
       ),
+    );
+  }
+
+  Widget _buildRowActions(BuildContext context, PlayLogEntry entry) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (canPostToBgStats)
+          IconButton(
+            key: ValueKey('post-to-bg-stats-${entry.id}'),
+            icon: Image.asset(
+              'lib/images/bg_stats_icon.png',
+              width: 24,
+              height: 24,
+              errorBuilder: (_, _, _) => const Icon(Icons.send_outlined),
+            ),
+            tooltip: 'Post to BG Stats',
+            onPressed: () => widget.openLink(bgStatsLink(entry)),
+          ),
+        IconButton(
+          icon: Icon(
+            Icons.remove_circle_outline,
+            color: Theme.of(context).colorScheme.error,
+          ),
+          tooltip: 'Remove',
+          onPressed: () => _service!.remove(entry.id),
+        ),
+      ],
     );
   }
 
@@ -442,7 +472,7 @@ class _PlayLogPageState extends State<PlayLogPage> with AppPage {
         Theme.of(context).colorScheme.primary,
         BlendMode.srcIn,
       ),
-      semanticsLabel: 'Loaded from BoardGameGeek',
+      semanticsLabel: 'On BoardGameGeek',
     );
   }
 
@@ -454,6 +484,7 @@ class _PlayLogPageState extends State<PlayLogPage> with AppPage {
       suggestedPlayers: () => model.regularPlayerNames,
       changes: model,
       locations: _service!.locations,
+      openLink: widget.openLink,
     );
     if (updated != null) _service!.update(updated);
   }

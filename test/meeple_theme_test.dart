@@ -4,6 +4,7 @@ library;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:how_many_mobile_meeple/meeple_theme.dart';
+import 'package:how_many_mobile_meeple/theme_extensions.dart';
 
 void main() {
   group('themeModeFromString', () {
@@ -54,5 +55,15 @@ void main() {
     test('light and dark selection lists stay aligned', () {
       expect(MeepleTheme.lightSwatches.length, MeepleTheme.darkPalettes.length);
     });
+  });
+
+  test('links are readable on the page in every dark palette', () {
+    for (final palette in MeepleTheme.darkPalettes) {
+      final theme = MeepleTheme.dark(palette);
+      final link = theme.linkColor.computeLuminance();
+      final page = theme.colorScheme.surface.computeLuminance();
+      // 4.5 is the WCAG AA minimum for normal text.
+      expect((link + 0.05) / (page + 0.05), greaterThanOrEqualTo(4.5));
+    }
   });
 }

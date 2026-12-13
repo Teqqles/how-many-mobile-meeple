@@ -184,6 +184,28 @@ class HelpContent {
               'does your history.',
         ),
         HelpItem(
+          icon: Icons.send_outlined,
+          title: 'Post to BG Stats',
+          body:
+              'On a phone or tablet, saves the play and opens it in the BG '
+              'Stats app, ready to '
+              'import. In your history, plays logged here have a BG Stats '
+              'button of their own; posting one again updates it there. If BG Stats then '
+              'posts it to BoardGameGeek for you, it still counts once here '
+              'and gains a BGG badge.',
+        ),
+        HelpItem(
+          icon: Icons.swap_horiz,
+          title: 'Logging in BG Stats Instead',
+          body:
+              'On a phone or tablet, turn on Log plays in BG Stats in '
+              'Settings and Played it opens a new play in BG Stats with the game '
+              'already chosen. So is the location, if you have named the '
+              'place with Use my location and your browser still lets us see '
+              'where you are. Those plays only appear here if BG Stats posts '
+              'them to BoardGameGeek.',
+        ),
+        HelpItem(
           icon: Icons.grid_view,
           title: 'Thumbnail View',
           body:

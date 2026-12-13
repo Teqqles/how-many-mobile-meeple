@@ -13,6 +13,7 @@ import 'package:how_many_mobile_meeple/model/model.dart';
 import 'package:how_many_mobile_meeple/model/owned_expansions.dart';
 import 'package:how_many_mobile_meeple/model/settings.dart';
 import 'package:how_many_mobile_meeple/platform/router.dart' as r;
+import 'package:how_many_mobile_meeple/play_log/log_play.dart';
 import 'package:share_plus/share_plus.dart';
 
 /// Recommends an evening's lineup - filler, main and backup - from a pool
@@ -678,24 +679,47 @@ class _GameNightViewState extends State<GameNightView> {
               ),
             ),
             if (game != null)
-              // A pinned slot gets a filled button so the locked state reads at
-              // a glance; an unpinned one stays a plain outline.
-              pinned
-                  ? IconButton.filled(
-                      tooltip: 'Unpin',
-                      icon: const Icon(Icons.push_pin),
-                      onPressed: () => _togglePin(slot),
-                    )
-                  : IconButton(
-                      tooltip: 'Pin',
-                      icon: const Icon(Icons.push_pin_outlined),
-                      onPressed: () => _togglePin(slot),
-                    ),
+              Column(
+                children: [
+                  // A pinned slot gets a filled button so the locked state
+                  // reads at a glance; an unpinned one stays a plain outline.
+                  pinned
+                      ? IconButton.filled(
+                          tooltip: 'Unpin',
+                          icon: const Icon(Icons.push_pin),
+                          onPressed: () => _togglePin(slot),
+                        )
+                      : IconButton(
+                          tooltip: 'Pin',
+                          icon: const Icon(Icons.push_pin_outlined),
+                          onPressed: () => _togglePin(slot),
+                        ),
+                  const SizedBox(height: 4),
+                  _buildPlayedIt(context, slot, game),
+                ],
+              ),
           ],
         ),
       ),
     );
   }
+
+  /// Logs a play of [game], in the green Played it has on a game's own page.
+  Widget _buildPlayedIt(BuildContext context, GameNightSlot slot, Game game) =>
+      IconButton(
+        key: ValueKey('game-night-played-${slot.name}'),
+        tooltip: 'Played it',
+        icon: const Icon(Icons.check_circle_outline),
+        style: IconButton.styleFrom(
+          backgroundColor: Colors.green.shade700,
+          foregroundColor: Colors.white,
+        ),
+        onPressed: () => logPlayOf(context, (
+          id: game.id,
+          name: game.name,
+          thumbnail: game.thumbnail,
+        )),
+      );
 
   /// The owned expansions for [slot]'s game, under it as a lighter card: up to
   /// [GameNightPlanner.maxSuggestedExpansions] as compact tiles, with the rest

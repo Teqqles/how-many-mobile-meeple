@@ -17,6 +17,9 @@ import 'package:how_many_mobile_meeple/model/item.dart';
 import 'package:how_many_mobile_meeple/model/model.dart';
 import 'package:how_many_mobile_meeple/model/play_data.dart';
 import 'package:how_many_mobile_meeple/model/settings.dart';
+import 'package:how_many_mobile_meeple/play_log/bg_stats_logging.dart';
+import 'package:how_many_mobile_meeple/play_log/play_log_service.dart';
+import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 Game _game(
@@ -113,6 +116,8 @@ void main() {
   tearDown(() {
     IgnoredGamesService.resetForTesting();
     FavouritesService.resetForTesting();
+    PlayLogService.resetForTesting();
+    BgStatsLogging.instance = BgStatsLogging();
   });
 
   testWidgets('fills filler, main and backup from the pool', (tester) async {
@@ -213,6 +218,43 @@ void main() {
     final lineup = model.settings.setting(Settings.gameNightLineup.name);
     expect(lineup.enabled, isTrue);
     expect(lineup.getString(), '1-2-4-0');
+  });
+
+  testWidgets('Played it logs the slot\'s game and keeps the lineup', (
+    tester,
+  ) async {
+    final model = AppModel();
+    addTearDown(model.dispose);
+    await tester.pumpWidget(
+      ChangeNotifierProvider<AppModel>.value(value: model, child: _wrap(model)),
+    );
+
+    await tester.tap(find.byKey(const ValueKey('game-night-played-main')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Save play'));
+    await tester.pumpAndSettle();
+
+    final entry = PlayLogService.cached!.entries.single;
+    expect((entry.gameId, entry.name), (2, 'Epic'));
+    for (final name in ['Quick', 'Epic', 'Alt']) {
+      expect(find.text(name), findsOneWidget);
+    }
+  });
+
+  testWidgets('Played it opens BG Stats when plays are logged there', (
+    tester,
+  ) async {
+    final opened = <String>[];
+    BgStatsLogging.instance = BgStatsLogging(
+      openLink: (link) => opened.add('$link'),
+    );
+    await BgStatsLogging.instance.setEnabled(true);
+    await tester.pumpWidget(_wrap(AppModel()));
+
+    await tester.tap(find.byKey(const ValueKey('game-night-played-main')));
+    await tester.pumpAndSettle();
+
+    expect(opened, ['https://app.bgstatsapp.com/addPlay.html?gameId=2']);
   });
 
   testWidgets('an empty slot is not tappable', (tester) async {

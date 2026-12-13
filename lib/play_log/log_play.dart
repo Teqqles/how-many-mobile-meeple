@@ -2,19 +2,26 @@ import 'package:flutter/material.dart';
 import 'package:how_many_mobile_meeple/model/model.dart';
 import 'package:how_many_mobile_meeple/services/service_locator.dart';
 
+import 'bg_stats_logging.dart';
 import 'game_picker_sheet.dart';
 import 'known_games.dart';
 import 'log_play_dialog.dart';
 
 /// Asks which game was played, then logs a play of it as [logPlayOf] does.
+/// BG Stats does the asking when plays are logged there.
 Future<void> pickGameAndLogPlay(BuildContext context) async {
+  final bgStats = BgStatsLogging.instance;
+  if (bgStats.enabled) return bgStats.logPlay();
   final game = await GamePickerSheet.show(context);
   if (game == null || !context.mounted) return;
   await logPlayOf(context, game);
 }
 
-/// Opens the log screen for [game] and records the play if it is saved.
+/// Opens the log screen for [game] and records the play if it is saved, or
+/// opens BG Stats on it when plays are logged there.
 Future<void> logPlayOf(BuildContext context, GameRef game) async {
+  final bgStats = BgStatsLogging.instance;
+  if (bgStats.enabled) return bgStats.logPlay(gameId: game.id);
   final model = AppModel.of(context, listen: false);
   final service = await context.gameServices.playLog();
   if (!context.mounted) return;

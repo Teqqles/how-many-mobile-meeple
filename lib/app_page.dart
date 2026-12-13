@@ -13,6 +13,8 @@ import 'app_common.dart';
 import 'components/component_factory.dart';
 import 'model/model.dart';
 import 'model/settings.dart';
+import 'play_log/bg_stats.dart';
+import 'play_log/bg_stats_switch.dart';
 import 'pwa/pwa_install_service.dart';
 import 'theme_extensions.dart';
 
@@ -69,8 +71,9 @@ mixin AppPage {
       index: 2,
     ),
     _buildAdvancedModeToggle(model, context, index: 3),
-    _buildHelpLink(context, index: 4),
-    _buildIgnoredGamesLink(context, index: 5),
+    if (canPostToBgStats) const BgStatsSwitch(index: 4),
+    _buildHelpLink(context, index: canPostToBgStats ? 5 : 4),
+    _buildIgnoredGamesLink(context, index: canPostToBgStats ? 6 : 5),
     ThemeModeControl(model),
   ];
 

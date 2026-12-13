@@ -1,8 +1,10 @@
 @Tags(['widget'])
 library;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:how_many_mobile_meeple/play_log/bg_stats.dart';
 import 'package:how_many_mobile_meeple/play_log/log_play_dialog.dart';
 import 'package:how_many_mobile_meeple/play_log/places.dart';
 import 'package:how_many_mobile_meeple/play_log/play_log_entry.dart';
@@ -124,6 +126,79 @@ void main() {
 
       expect(find.text('Bob'), findsOneWidget);
       expect(find.text('David'), findsNothing);
+    });
+
+    group('Post to BG Stats', () {
+      Future<(PlayLogEntry?, List<Uri>)> post(
+        WidgetTester tester, {
+        PlayLogEntry? existing,
+      }) async {
+        tester.view.devicePixelRatio = 1;
+        tester.view.physicalSize = const Size(800, 1400);
+        addTearDown(tester.view.reset);
+        PlayLogEntry? saved;
+        final opened = <Uri>[];
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: Builder(
+                builder: (context) => ElevatedButton(
+                  onPressed: () async => saved = await LogPlayDialog.show(
+                    context,
+                    game: existing == null ? _game : null,
+                    existing: existing,
+                    primaryPlayer: 'David',
+                    openLink: opened.add,
+                  ),
+                  child: const Text('open'),
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.tap(find.text('open'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const ValueKey('post-to-bg-stats')));
+        await tester.pumpAndSettle();
+        return (saved, opened);
+      }
+
+      testWidgets('saves a new play and opens it in BG Stats', (tester) async {
+        final (saved, opened) = await post(tester);
+
+        expect(saved!.players.single.name, 'David');
+        expect(opened, [bgStatsLink(saved)]);
+        expect(find.text('Log a play'), findsNothing);
+      });
+
+      testWidgets('is only offered on phones and tablets', (tester) async {
+        await _openDialog(tester);
+        final onMobile = {
+          TargetPlatform.android,
+          TargetPlatform.iOS,
+        }.contains(defaultTargetPlatform);
+
+        expect(
+          find.byKey(const ValueKey('post-to-bg-stats')),
+          onMobile ? findsOneWidget : findsNothing,
+        );
+        expect(find.textContaining('Take a look at BG Stats'), findsOne);
+      }, variant: TargetPlatformVariant.all());
+
+      testWidgets('keeps the id of a play logged before', (tester) async {
+        final (saved, opened) = await post(
+          tester,
+          existing: PlayLogEntry(
+            id: 'kept',
+            gameId: 42,
+            name: 'Wingspan',
+            playedAt: DateTime(2026),
+          ),
+        );
+
+        expect(saved!.id, 'kept');
+        expect(opened, [bgStatsLink(saved)]);
+      });
     });
 
     group('More details', () {

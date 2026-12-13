@@ -801,6 +801,46 @@ void main() {
       );
     });
 
+    test('a logged play that is also on BGG counts once', () async {
+      HttpRetryClient.setTestClient(
+        mockApiClient(
+          plays: [
+            {
+              'game_id': 1,
+              'game_name': 'Catan',
+              'total_plays': 2,
+              'plays': [
+                {'play_id': 10, 'date': '2026-05-01', 'players': []},
+                {'play_id': 11, 'date': '2026-04-01', 'players': []},
+              ],
+            },
+          ],
+        ),
+      );
+      final service = await PlayLogService.instance();
+      service.logPlay(
+        PlayLogEntry(
+          id: 'a',
+          gameId: 1,
+          name: 'Catan',
+          playedAt: DateTime(2026, 5, 1, 20),
+          minutes: 45,
+        ),
+      );
+      final model = AppModel()..attachPlayLog(service);
+      expect(model.getPlayCount(1), 1);
+      model.primaryPlayer = 'testuser';
+      await model.loadPlays();
+
+      expect(model.getPlayCount(1), 2);
+      expect(model.allPlays.map((play) => play.minutes), [0, 45]);
+      expect(model.bggPlays, hasLength(2), reason: 'export stays complete');
+
+      service.remove('a');
+      expect(model.getPlayCount(1), 2, reason: 'still on BGG');
+      expect(model.allPlays, hasLength(2));
+    });
+
     test('allPlays carries the length of a logged play', () async {
       final playLog = await PlayLogService.instance();
       final model = AppModel()..attachPlayLog(playLog);

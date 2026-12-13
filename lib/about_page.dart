@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:how_many_mobile_meeple/components/disclaimer_text.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -48,6 +49,8 @@ class AboutPage extends StatelessWidget {
               _buildContributors(context),
               const SizedBox(height: 24),
               _buildLinks(context),
+              const SizedBox(height: 24),
+              _buildCredits(context),
             ],
           );
         },
@@ -89,9 +92,17 @@ class AboutPage extends StatelessWidget {
             ),
             const SizedBox(height: 8),
             const Text(
-              'How Many Meeple? helps you pick the perfect board game for your '
-              'group. Enter your BoardGameGeek collection or a geeklist, set your '
-              'player count, time, and preferences, and get tailored recommendations.',
+              'How Many Meeple? was born out of frustration. Our gaming group '
+              '(David, Steve, Dragon and Tom) kept playing the same games '
+              'again and again, without a thought for the rest of the '
+              'collection. There was nothing else around '
+              'to help at the time, so we decided to do something about it.',
+            ),
+            const SizedBox(height: 8),
+            const Text(
+              'Enter your BoardGameGeek collection or a geeklist, say how many '
+              'are playing and how long you have, and it finds the games that '
+              'fit, including the ones you forgot you owned.',
             ),
           ],
         ),
@@ -323,6 +334,54 @@ class AboutPage extends StatelessWidget {
                   ),
                 ),
               ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildCredits(BuildContext context) {
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'With Thanks To',
+              style: Theme.of(context).textTheme.titleMedium
+                  ?.copyWith(fontWeight: FontWeight.bold),
+            ),
+            const SizedBox(height: 8),
+            const SizedBox(height: 60, child: BGGAttribution()),
+            const Text('Game details, collections and play history.'),
+            const SizedBox(height: 16),
+            InkWell(
+              onTap: () => _launchUrl('https://www.bgstatsapp.com/'),
+              child: Row(
+                children: [
+                  Image.asset(
+                    'lib/images/bg_stats_icon.png',
+                    width: 24,
+                    height: 24,
+                  ),
+                  const SizedBox(width: 8),
+                  Text(
+                    'BG Stats',
+                    style: TextStyle(
+                      color: Theme.of(context).colorScheme.primary,
+                      decoration: TextDecoration.underline,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 8),
+            const Text(
+              'Advanced play logging and statistics. The BG Stats name, icon '
+              'and button belong to BG Stats, a separate app that is not '
+              'affiliated with How Many Meeple?',
             ),
           ],
         ),

@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:how_many_mobile_meeple/about_page.dart';
+import 'package:how_many_mobile_meeple/components/disclaimer_text.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -65,6 +66,12 @@ void main() {
       expect(find.text('Source Code'), findsOneWidget);
       expect(find.text('Frontend (Flutter)'), findsOneWidget);
       expect(find.text('Backend API'), findsOneWidget);
+      expect(
+        find.textContaining('David, Steve, Dragon and Tom'),
+        findsOneWidget,
+      );
+      expect(find.byType(BGGAttribution), findsOneWidget);
+      expect(find.text('BG Stats'), findsOneWidget);
     });
   });
 }

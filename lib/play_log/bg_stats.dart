@@ -62,6 +62,8 @@ Map<String, dynamic> _playData(PlayLogEntry entry) => {
         'name': player.name,
         // Players have no id here; people are told apart by name alone.
         'sourcePlayerId': player.name.toLowerCase(),
+        // Not recorded here, but the app rejects a play without it.
+        'startPlayer': false,
         'winner': player.won,
         'score': ?player.score,
       },

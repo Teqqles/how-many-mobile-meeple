@@ -55,7 +55,18 @@ class HowManyMeepleAppBar extends AppBar {
            mainAxisAlignment: MainAxisAlignment.center,
            crossAxisAlignment: CrossAxisAlignment.start,
            children: <Widget>[
-             FittedBox(fit: BoxFit.scaleDown, child: Text(AppCommon.appTitle)),
+             Builder(
+               builder: (ctx) => Tooltip(
+                 message: 'Home',
+                 child: InkWell(
+                   onTap: () => ctx.go(r.Router.homeRoute),
+                   child: const FittedBox(
+                     fit: BoxFit.scaleDown,
+                     child: Text(AppCommon.appTitle),
+                   ),
+                 ),
+               ),
+             ),
              Text(subtitle, style: const TextStyle(fontSize: 12)),
            ],
          ),

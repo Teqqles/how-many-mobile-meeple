@@ -254,6 +254,27 @@ void main() {
       expect(find.text('How Many Meeple?'), findsOneWidget);
     });
 
+    testWidgets('tapping the app title goes home', (tester) async {
+      final router = GoRouter(
+        initialLocation: '/sub',
+        routes: [
+          GoRoute(path: '/', builder: (_, _) => const Text('Home Page')),
+          GoRoute(
+            path: '/sub',
+            builder: (context, _) =>
+                Scaffold(appBar: HowManyMeepleAppBar('Sub', context: context)),
+          ),
+        ],
+      );
+      addTearDown(router.dispose);
+      await tester.pumpWidget(MaterialApp.router(routerConfig: router));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('How Many Meeple?'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Home Page'), findsOneWidget);
+    });
+
     testWidgets('displays subtitle', (tester) async {
       await tester.pumpWidget(_buildTestApp());
 

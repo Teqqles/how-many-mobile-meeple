@@ -176,8 +176,12 @@ class HelpContent {
           icon: Icons.add,
           title: 'Logging Plays',
           body:
-              'Record a play from a game detail page. Your history is stored '
-              'on this device.',
+              'Record a play with Log a Play, here or in the menu, or with '
+              'Played it on a game. Open More details to add how long it '
+              'took, where you played and any comments. The duration starts '
+              'as the game\'s minimum playtime. Use my location picks a place '
+              'you named there before; its position stays on this device, as '
+              'does your history.',
         ),
         HelpItem(
           icon: Icons.grid_view,
@@ -186,6 +190,8 @@ class HelpContent {
               'Switch the history to thumbnails with the toggle at the top: '
               'one tile per game for each month, under year and month '
               'headings, with the number of plays that month on its corner. '
+              'A gold, silver or bronze cup marks your best finish that '
+              'month, when the play records a winner and the scores. '
               'Hover or long-press a tile for its play dates, or tap it to '
               'open the game. Plays with no date sit under Undated. The view '
               'you pick is remembered.',

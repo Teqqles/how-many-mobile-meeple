@@ -55,6 +55,39 @@ void main() {
       expect(playerJson.containsKey('s'), isFalse, reason: 'no score omitted');
     });
 
+    test('round-trips duration, location and comments', () {
+      final restored = PlayLogEntry.fromJson(
+        PlayLogEntry(
+          id: 'x1',
+          gameId: 42,
+          name: 'Wingspan',
+          playedAt: DateTime(2026),
+          minutes: 75,
+          location: 'Home',
+          comments: 'So close!',
+        ).toJson(),
+      );
+
+      expect(restored.minutes, 75);
+      expect(restored.location, 'Home');
+      expect(restored.comments, 'So close!');
+    });
+
+    test('omits details that were not recorded', () {
+      final json = PlayLogEntry(
+        id: 'x1',
+        gameId: 42,
+        name: 'Wingspan',
+        playedAt: DateTime(2026),
+      ).toJson();
+      expect(json.keys, unorderedEquals(['i', 'g', 'n', 'd']));
+
+      final restored = PlayLogEntry.fromJson(json);
+      expect(restored.minutes, isNull);
+      expect(restored.location, isNull);
+      expect(restored.comments, isNull);
+    });
+
     test('omits empty player list', () {
       final entry = PlayLogEntry(
         id: 'x1',

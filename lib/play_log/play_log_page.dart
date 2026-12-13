@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
+import 'package:how_many_mobile_meeple/app_common.dart';
 import 'package:how_many_mobile_meeple/app_page.dart';
 import 'package:how_many_mobile_meeple/components/plays_loading_indicator.dart';
 import 'package:how_many_mobile_meeple/components/feature_drawer.dart';
@@ -14,6 +15,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'log_play.dart';
 import 'log_play_dialog.dart';
+import 'placement.dart';
 import 'play_date_format.dart';
 import 'play_grid.dart';
 import 'play_grid_view.dart';
@@ -44,11 +46,23 @@ class _HistoryItem {
   /// A stable date used for sorting; BGG plays with no date sort last.
   DateTime get date => playedOn ?? DateTime.fromMillisecondsSinceEpoch(0);
 
-  GamePlay get gamePlay => GamePlay(
+  /// This play for the thumbnail grid, with the user's place worked out by
+  /// [isSelf], which tells their names from others'.
+  GamePlay toGamePlay(bool Function(String) isSelf) => GamePlay(
     gameId: gameId,
     name: name,
     thumbnail: thumbnail,
     date: playedOn,
+    place: placeOf([
+      for (final player in local?.players ?? const <PlayerResult>[])
+        (isSelf: isSelf(player.name), won: player.won, score: player.score),
+      for (final player in bgg?.play.players ?? const <BggPlayer>[])
+        (
+          isSelf: isSelf(player.username) || isSelf(player.name),
+          won: player.win,
+          score: player.score,
+        ),
+    ]),
   );
 }
 
@@ -219,10 +233,7 @@ class _PlayLogPageState extends State<PlayLogPage> with AppPage {
         _buildToolbar(context),
         Expanded(
           child: _gridView
-              ? PlayGridView(
-                  grid: PlayGrid.from(items.map((i) => i.gamePlay)),
-                  header: nudge,
-                )
+              ? _buildGrid(items, model, nudge)
               : _buildList(items, nudge),
         ),
       ],
@@ -277,6 +288,14 @@ class _PlayLogPageState extends State<PlayLogPage> with AppPage {
       ],
       selected: {_gridView},
       onSelectionChanged: (selection) => _setGridView(selection.single),
+    );
+  }
+
+  Widget _buildGrid(List<_HistoryItem> items, AppModel model, Widget? nudge) {
+    final isSelf = model.primaryPlayerMatcher;
+    return PlayGridView(
+      grid: PlayGrid.from(items.map((item) => item.toGamePlay(isSelf))),
+      header: nudge,
     );
   }
 
@@ -379,9 +398,9 @@ class _PlayLogPageState extends State<PlayLogPage> with AppPage {
   Widget _buildTile(BuildContext context, _HistoryItem item, int index) {
     final isEven = index % 2 == 0;
     final thumbnail = item.thumbnail;
-    final hasPlayers = item.isBgg
+    final hasMoreLines = item.isBgg
         ? item.bgg!.play.players.isNotEmpty
-        : item.local!.players.isNotEmpty;
+        : item.local!.players.isNotEmpty || item.local!.comments != null;
 
     return Material(
       color: isEven
@@ -396,7 +415,7 @@ class _PlayLogPageState extends State<PlayLogPage> with AppPage {
           ],
         ),
         subtitle: Text(_buildSubtitle(item)),
-        isThreeLine: hasPlayers,
+        isThreeLine: hasMoreLines,
         trailing: item.isBgg
             ? null
             : IconButton(
@@ -433,7 +452,8 @@ class _PlayLogPageState extends State<PlayLogPage> with AppPage {
       context,
       existing: entry,
       suggestedPlayers: () => model.regularPlayerNames,
-      suggestionsChanged: model,
+      changes: model,
+      locations: _service!.locations,
     );
     if (updated != null) _service!.update(updated);
   }
@@ -457,7 +477,13 @@ class _PlayLogPageState extends State<PlayLogPage> with AppPage {
     }
 
     final entry = item.local!;
-    final buffer = StringBuffer(PlayDateFormat.relative(entry.playedAt));
+    final buffer = StringBuffer(
+      [
+        PlayDateFormat.relative(entry.playedAt),
+        if (entry.minutes case final minutes?) AppCommon.minutesToTime(minutes),
+        ?entry.location,
+      ].join(' · '),
+    );
     if (entry.players.isNotEmpty) {
       buffer.write('\n');
       buffer.write(
@@ -466,6 +492,7 @@ class _PlayLogPageState extends State<PlayLogPage> with AppPage {
             .join(', '),
       );
     }
+    if (entry.comments case final comments?) buffer.write('\n$comments');
     return buffer.toString();
   }
 

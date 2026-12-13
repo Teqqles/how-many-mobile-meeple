@@ -4,7 +4,9 @@ library;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:how_many_mobile_meeple/play_log/log_play_dialog.dart';
+import 'package:how_many_mobile_meeple/play_log/places.dart';
 import 'package:how_many_mobile_meeple/play_log/play_log_entry.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 const _game = (id: 42, name: 'Wingspan', thumbnail: null);
 
@@ -122,6 +124,234 @@ void main() {
 
       expect(find.text('Bob'), findsOneWidget);
       expect(find.text('David'), findsNothing);
+    });
+
+    group('More details', () {
+      /// Opens the dialog and returns a getter for what it was saved as.
+      Future<PlayLogEntry? Function()> open(
+        WidgetTester tester, {
+        PlayLogEntry? existing,
+        List<String> locations = const [],
+        Locator? locator,
+        ValueNotifier<int?>? usual,
+      }) async {
+        tester.view.devicePixelRatio = 1;
+        tester.view.physicalSize = const Size(800, 1400);
+        addTearDown(tester.view.reset);
+        PlayLogEntry? result;
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: Builder(
+                builder: (context) => ElevatedButton(
+                  onPressed: () async => result = await LogPlayDialog.show(
+                    context,
+                    game: existing == null ? _game : null,
+                    existing: existing,
+                    locations: locations,
+                    locator: locator,
+                    usualMinutes: () => usual?.value,
+                    changes: usual,
+                  ),
+                  child: const Text('open'),
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.tap(find.text('open'));
+        await tester.pumpAndSettle();
+        return () => result;
+      }
+
+      Finder field(String label) => find.widgetWithText(TextField, label);
+
+      Future<void> save(WidgetTester tester) async {
+        await tester.tap(find.text('Save play'));
+        await tester.pumpAndSettle();
+      }
+
+      testWidgets('stays closed for a new play, saving nothing extra', (
+        tester,
+      ) async {
+        final saved = await open(tester, locations: ['Home']);
+        expect(find.text('More details'), findsOneWidget);
+        expect(field('Location'), findsNothing);
+
+        await save(tester);
+        expect(saved()!.minutes, isNull);
+        expect(saved()!.location, isNull, reason: 'never filled in silently');
+        expect(saved()!.comments, isNull);
+      });
+
+      testWidgets('records duration, location and comments', (tester) async {
+        final saved = await open(tester);
+        await tester.tap(find.text('More details'));
+        await tester.pumpAndSettle();
+        await tester.enterText(field('Duration (minutes)'), '75');
+        await tester.enterText(field('Location'), ' Home ');
+        await tester.enterText(field('Comments'), 'So close!');
+        // Closing the section keeps what was typed.
+        await tester.tap(find.text('More details'));
+        await tester.pumpAndSettle();
+        await save(tester);
+
+        expect(saved()!.minutes, 75);
+        expect(saved()!.location, 'Home');
+        expect(saved()!.comments, 'So close!');
+      });
+
+      testWidgets('treats a zero duration and blank text as not recorded', (
+        tester,
+      ) async {
+        final saved = await open(tester);
+        await tester.tap(find.text('More details'));
+        await tester.pumpAndSettle();
+        await tester.enterText(field('Duration (minutes)'), '0');
+        await tester.enterText(field('Location'), '  ');
+        await save(tester);
+
+        expect(saved()!.minutes, isNull);
+        expect(saved()!.location, isNull);
+      });
+
+      testWidgets(
+        'fills in the minimum playtime when it loads, in plain sight',
+        (tester) async {
+          final usual = ValueNotifier<int?>(null);
+          addTearDown(usual.dispose);
+          final saved = await open(tester, usual: usual);
+          usual.value = 70;
+          await tester.pump();
+          expect(find.text('1h, 10m'), findsOneWidget);
+
+          await save(tester);
+          expect(saved()!.minutes, 70);
+        },
+      );
+
+      testWidgets('keeps a duration the user typed or cleared', (tester) async {
+        final usual = ValueNotifier<int?>(30);
+        addTearDown(usual.dispose);
+        final saved = await open(tester, usual: usual);
+        await tester.tap(find.text('More details'));
+        await tester.pumpAndSettle();
+        await tester.enterText(field('Duration (minutes)'), '');
+        usual.value = 70;
+        await tester.pump();
+        await save(tester);
+
+        expect(saved()!.minutes, isNull);
+      });
+
+      testWidgets('does not fill in a duration when editing', (tester) async {
+        final usual = ValueNotifier<int?>(30);
+        addTearDown(usual.dispose);
+        final saved = await open(
+          tester,
+          usual: usual,
+          existing: PlayLogEntry(
+            id: 'a',
+            gameId: 42,
+            name: 'Wingspan',
+            playedAt: DateTime(2026),
+          ),
+        );
+        await save(tester);
+        expect(saved()!.minutes, isNull);
+      });
+
+      testWidgets('offers an earlier location with one tap', (tester) async {
+        final saved = await open(tester, locations: ['Club']);
+        await tester.tap(find.text('More details'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.widgetWithText(ActionChip, 'Club'));
+        await tester.pump();
+        expect(find.byType(ActionChip), findsNothing);
+        await save(tester);
+
+        expect(saved()!.location, 'Club');
+      });
+
+      testWidgets('narrows earlier locations as the user types', (
+        tester,
+      ) async {
+        await open(tester, locations: ['Club', 'Home', 'Hotel']);
+        await tester.tap(find.text('More details'));
+        await tester.pumpAndSettle();
+        await tester.enterText(field('Location'), 'ho');
+        await tester.pump();
+
+        expect(find.widgetWithText(ActionChip, 'Home'), findsOneWidget);
+        expect(find.widgetWithText(ActionChip, 'Hotel'), findsOneWidget);
+        expect(find.widgetWithText(ActionChip, 'Club'), findsNothing);
+      });
+
+      group('Use my location', () {
+        setUp(() => SharedPreferences.setMockInitialValues({}));
+        const spot = (latitude: 53.8, longitude: -1.55, accuracy: 20.0);
+
+        Future<void> locate(WidgetTester tester) async {
+          await tester.tap(find.text('More details'));
+          await tester.pumpAndSettle();
+          await tester.tap(find.byTooltip('Use my location'));
+          await tester.pumpAndSettle();
+        }
+
+        testWidgets('asks for a name once, then picks it', (tester) async {
+          final first = await open(tester, locator: () async => spot);
+          await locate(tester);
+          expect(find.textContaining('New place'), findsOneWidget);
+          await tester.enterText(field('Location'), 'Home');
+          await save(tester);
+          expect(first()!.location, 'Home');
+
+          await tester.pumpWidget(const SizedBox());
+          final second = await open(tester, locator: () async => spot);
+          await locate(tester);
+          await save(tester);
+          expect(second()!.location, 'Home');
+        });
+
+        testWidgets('explains when there is no location', (tester) async {
+          await open(tester, locator: () async => throw Exception('denied'));
+          await locate(tester);
+          expect(find.textContaining("Couldn't find"), findsOneWidget);
+          expect(find.byTooltip('Use my location'), findsOneWidget);
+        });
+
+        testWidgets('is hidden where the device cannot say', (tester) async {
+          await open(tester);
+          await tester.tap(find.text('More details'));
+          await tester.pumpAndSettle();
+          expect(find.byTooltip('Use my location'), findsNothing);
+        });
+      });
+
+      testWidgets(
+        'opens when editing a play that has details, and clears them',
+        (tester) async {
+          final saved = await open(
+            tester,
+            existing: PlayLogEntry(
+              id: 'a',
+              gameId: 42,
+              name: 'Wingspan',
+              playedAt: DateTime(2026),
+              minutes: 60,
+              location: 'Home',
+              comments: 'Fun',
+            ),
+          );
+          expect(find.text('60'), findsOneWidget);
+          await tester.enterText(field('Location'), '');
+          await save(tester);
+
+          expect(saved()!.minutes, 60);
+          expect(saved()!.location, isNull);
+          expect(saved()!.comments, 'Fun');
+        },
+      );
     });
 
     testWidgets('winner is toggled with a checkbox', (tester) async {
@@ -356,7 +586,7 @@ void main() {
                   context,
                   game: _game,
                   suggestedPlayers: () => names.value,
-                  suggestionsChanged: names,
+                  changes: names,
                 ),
                 child: const Text('open'),
               ),

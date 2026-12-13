@@ -113,6 +113,30 @@ void main() {
       expect(find.text('Catan'), findsNWidgets(2));
     });
 
+    testWidgets('shows duration, location and comments', (tester) async {
+      final service = await PlayLogService.instance();
+      service.logPlay(
+        PlayLogEntry(
+          id: 'a',
+          gameId: 1,
+          name: 'Catan',
+          playedAt: DateTime.now(),
+          minutes: 45,
+          location: 'Club',
+          comments: 'So close!',
+        ),
+      );
+      await mockNetworkImagesFor(() async {
+        await tester.pumpWidget(_buildTestApp(AppModel()));
+        await tester.pumpAndSettle();
+      });
+
+      expect(
+        find.textContaining(RegExp('Today · .*45.* · Club\nSo close!')),
+        findsOneWidget,
+      );
+    });
+
     testWidgets('lists logged plays newest first', (tester) async {
       final service = await PlayLogService.instance();
       service.logPlay(
@@ -517,6 +541,70 @@ void main() {
       expect(countOn(tester, 'play-grid-tile-2026-3-1', 1), '2');
       expect(countOn(tester, 'play-grid-tile-2026-3-2', 2), '1');
       expect(countOn(tester, 'play-grid-tile-2025-12-2', 2), '1');
+    });
+
+    testWidgets('puts a cup on games the user placed in the top three', (
+      tester,
+    ) async {
+      Map<String, Object> bggPlay(int id, List<Map<String, Object>> players) =>
+          {
+            'game_id': id,
+            'game_name': 'Game $id',
+            'total_plays': 1,
+            'plays': [
+              {'play_id': id, 'date': '2026-05-01', 'players': players},
+            ],
+          };
+      Map<String, Object> tess(int score, {bool win = false}) => {
+        'name': 'Tess',
+        'username': 'testuser',
+        'score': '$score',
+        'win': win,
+      };
+      Map<String, Object> guest(int score, {bool win = false}) => {
+        'name': 'Guest $score',
+        'score': '$score',
+        'win': win,
+      };
+      HttpRetryClient.setTestClient(
+        mockApiClient(
+          plays: [
+            bggPlay(1, [tess(9, win: true), guest(5)]),
+            bggPlay(2, [guest(9, win: true), tess(7), guest(5)]),
+            bggPlay(4, [guest(9, win: true), guest(8), guest(7), tess(5)]),
+          ],
+        ),
+      );
+      // Logged here under the real name their BGG plays record.
+      final service = await PlayLogService.instance();
+      service.logPlay(
+        PlayLogEntry(
+          id: 'a',
+          gameId: 3,
+          name: 'Game 3',
+          playedAt: DateTime(2026, 5, 2),
+          players: [
+            PlayerResult(name: 'Ann', won: true, score: 9),
+            PlayerResult(name: 'Bob', score: 8),
+            PlayerResult(name: 'Tess', score: 7),
+          ],
+        ),
+      );
+      final model = AppModel();
+      await model.addItem(Item('testuser'));
+      await model.loadPlays();
+      await showGrid(tester, model);
+
+      Finder cup(String metal, int id) =>
+          find.byKey(ValueKey('play-grid-cup-$metal-$id'));
+      expect(cup('gold', 1), findsOneWidget);
+      expect(cup('silver', 2), findsOneWidget);
+      expect(cup('bronze', 3), findsOneWidget);
+      expect(find.byIcon(Icons.emoji_events), findsNWidgets(3));
+      expect(
+        find.byTooltip('Game 1\n1 May 2026\nBest finish: 1st'),
+        findsOneWidget,
+      );
     });
 
     testWidgets('remembers the grid view', (tester) async {

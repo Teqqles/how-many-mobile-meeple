@@ -92,29 +92,55 @@ class BGGAttribution extends StatelessWidget {
     }
   }
 
+  /// The plate's size: its shape cuts the blank margin above and below the
+  /// logo in the image file, so the plate sits close around the artwork.
+  static const Size _plateSize = Size(144, 36);
+
+  /// BGG's logo has dark lettering, lost on a dark page. Dark mode sets it on
+  /// a white plate rather than recolour their artwork.
+  Widget _buildPlate(Widget logo) => Center(
+    widthFactor: 1,
+    child: Container(
+      key: const ValueKey('bgg-logo-plate'),
+      width: _plateSize.width,
+      height: _plateSize.height,
+      clipBehavior: Clip.antiAlias,
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(6),
+      ),
+      child: DefaultTextStyle.merge(
+        style: const TextStyle(color: Colors.black87),
+        child: logo,
+      ),
+    ),
+  );
+
   @override
   Widget build(BuildContext context) {
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final logo = Image.asset(
+      bggLogoAsset,
+      fit: dark ? BoxFit.cover : BoxFit.contain,
+      errorBuilder: (context, error, stackTrace) => const Padding(
+        padding: EdgeInsets.all(8.0),
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(
+            'Powered by Board Game Geek',
+            style: TextStyle(
+              fontSize: 12,
+              decoration: TextDecoration.underline,
+            ),
+          ),
+        ),
+      ),
+    );
     return InkWell(
       onTap: _launchBGGUrl,
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 8.0, vertical: 4.0),
-        child: Image.asset(
-          bggLogoAsset,
-          fit: BoxFit.contain,
-          errorBuilder: (context, error, stackTrace) {
-            return Padding(
-              padding: const EdgeInsets.all(8.0),
-              child: Text(
-                'Powered by Board Game Geek',
-                style: TextStyle(
-                  color: Theme.of(context).disabledColor,
-                  fontSize: 12,
-                  decoration: TextDecoration.underline,
-                ),
-              ),
-            );
-          },
-        ),
+        child: dark ? _buildPlate(logo) : logo,
       ),
     );
   }

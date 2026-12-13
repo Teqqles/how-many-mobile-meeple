@@ -123,18 +123,9 @@ void main() {
       );
     });
 
-    testWidgets('Log a Play opens BG Stats once switched on in the menu', (
-      tester,
-    ) async {
+    testWidgets('Log a Play opens BG Stats', (tester) async {
+      await BgStatsLogging.instance.setEnabled(true);
       await openPicker(tester);
-      await tester.binding.handlePopRoute();
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Open Drawer'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Log plays in BG Stats'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Log a Play'));
-      await tester.pumpAndSettle();
 
       expect(opened, ['https://app.bgstatsapp.com/addPlay.html']);
       expect(find.text('What did you play?'), findsNothing);
@@ -162,17 +153,6 @@ void main() {
       expect(opened, ['https://app.bgstatsapp.com/addPlay.html?gameId=36218']);
       expect(find.text('Log a play'), findsNothing);
     });
-
-    testWidgets('the switch is not offered on a computer', (tester) async {
-      await openPicker(tester);
-      await tester.binding.handlePopRoute();
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Open Drawer'));
-      await tester.pumpAndSettle();
-
-      expect(find.text('Log a Play'), findsOneWidget);
-      expect(find.text('Log plays in BG Stats'), findsNothing);
-    }, variant: TargetPlatformVariant.desktop());
   });
 
   testWidgets('dismissing the picker logs nothing', (tester) async {

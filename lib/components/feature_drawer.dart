@@ -6,7 +6,6 @@ import 'package:how_many_mobile_meeple/components/quick_pick_sheet.dart';
 import 'package:how_many_mobile_meeple/model/item.dart';
 import 'package:how_many_mobile_meeple/model/model.dart';
 import 'package:how_many_mobile_meeple/platform/router.dart' as r;
-import 'package:how_many_mobile_meeple/play_log/bg_stats_switch.dart';
 import 'package:how_many_mobile_meeple/play_log/log_play.dart';
 import 'package:how_many_mobile_meeple/recently_viewed/recently_viewed_game.dart';
 import 'package:how_many_mobile_meeple/recently_viewed/recently_viewed_service.dart';
@@ -43,7 +42,6 @@ class FeatureDrawer extends StatelessWidget {
                     pickGameAndLogPlay(navigator.context);
                   },
                 ),
-                const BgStatsSwitch(),
                 _buildItem(
                   context,
                   icon: Icons.bolt,

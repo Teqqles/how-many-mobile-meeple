@@ -198,8 +198,8 @@ class HelpContent {
           icon: Icons.swap_horiz,
           title: 'Logging in BG Stats Instead',
           body:
-              'On a phone or tablet, turn on Log plays in BG Stats in the menu '
-              'and Played it opens a new play in BG Stats with the game '
+              'On a phone or tablet, turn on Log plays in BG Stats in '
+              'Settings and Played it opens a new play in BG Stats with the game '
               'already chosen. So is the location, if you have named the '
               'place with Use my location and your browser still lets us see '
               'where you are. Those plays only appear here if BG Stats posts '

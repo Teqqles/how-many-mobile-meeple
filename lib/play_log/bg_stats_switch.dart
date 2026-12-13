@@ -1,32 +1,43 @@
 import 'package:flutter/material.dart';
 
-import 'bg_stats.dart';
+import '../components/app_switch.dart';
 import 'bg_stats_logging.dart';
 
-/// Menu switch between logging plays here and in BG Stats. Takes no room on
-/// devices BG Stats doesn't run on.
+/// Settings switch between logging plays here and in BG Stats. [index] is its
+/// row in the drawer, which shades every other one.
 class BgStatsSwitch extends StatelessWidget {
-  const BgStatsSwitch({super.key});
+  final int index;
+
+  const BgStatsSwitch({super.key, this.index = 0});
 
   @override
   Widget build(BuildContext context) {
-    if (!canPostToBgStats) return const SizedBox.shrink();
     final logging = BgStatsLogging.instance;
-    return ListenableBuilder(
-      listenable: logging,
-      builder: (context, _) => SwitchListTile(
-        key: const ValueKey('log-in-bg-stats'),
+    final theme = Theme.of(context);
+    return Material(
+      color: index.isEven ? theme.highlightColor : theme.colorScheme.surface,
+      child: ListTile(
         dense: true,
-        secondary: Image.asset(
+        contentPadding: const EdgeInsets.only(left: 16),
+        leading: Image.asset(
           'lib/images/bg_stats_icon.png',
           width: 24,
           height: 24,
           errorBuilder: (_, _, _) => const Icon(Icons.open_in_new),
         ),
-        title: const Text('Log plays in BG Stats'),
+        title: const Text(
+          'Log plays in BG Stats',
+          style: TextStyle(fontSize: 13),
+        ),
         subtitle: const Text('New plays are saved there, not here'),
-        value: logging.enabled,
-        onChanged: logging.setEnabled,
+        trailing: ListenableBuilder(
+          listenable: logging,
+          builder: (context, _) => AppSwitch(
+            key: const ValueKey('log-in-bg-stats'),
+            value: logging.enabled,
+            onChanged: logging.setEnabled,
+          ),
+        ),
       ),
     );
   }

@@ -8,8 +8,8 @@ import 'play_log_entry.dart';
 /// The two share no id, so they are matched on game and day. Each play matches
 /// one other at most, so two plays in a day are only both matched when BGG has
 /// two as well. Plays whose scores have nothing in common are different ones.
-/// Names may differ, as other apps let people rename their players: they only
-/// help choose between several matches.
+/// Names may differ, as other apps let people rename their players: they and
+/// usernames only help choose between several matches.
 Map<int, String> loggedIdsByBggPlay(
   Iterable<PlayLogEntry> logged,
   Iterable<BggPlayRecord> bggPlays,
@@ -39,7 +39,7 @@ Map<int, String> loggedIdsByBggPlay(
 
 DateTime _dayOf(DateTime date) => DateTime(date.year, date.month, date.day);
 
-/// How many scores and names the two have in common; null when both have
+/// How many scores and players the two have in common; null when both have
 /// scores and share none, so can't be the same play.
 int? _likeness(PlayLogEntry entry, BggPlay play) {
   final scores = [for (final player in entry.players) ?player.score];
@@ -48,11 +48,23 @@ int? _likeness(PlayLogEntry entry, BggPlay play) {
   if (scores.isNotEmpty && bggScores.isNotEmpty && sharedScores == 0) {
     return null;
   }
-  return sharedScores +
-      _shared(
-        [for (final player in entry.players) player.name.toLowerCase()],
-        [for (final player in play.players) player.name.toLowerCase()],
-      );
+  return sharedScores + _sharedPlayers(entry.players, play.players);
+}
+
+/// How many of [logged] are in [onBgg], by username or name.
+int _sharedPlayers(List<PlayerResult> logged, List<BggPlayer> onBgg) {
+  final unmatched = [...onBgg];
+  return logged.where((player) {
+    final username = player.username?.toLowerCase();
+    final index = unmatched.indexWhere(
+      (other) =>
+          (username != null && other.username.toLowerCase() == username) ||
+          other.name.toLowerCase() == player.name.toLowerCase(),
+    );
+    if (index < 0) return false;
+    unmatched.removeAt(index);
+    return true;
+  }).length;
 }
 
 /// How many of [a] are in [b], each of [b] counting once.

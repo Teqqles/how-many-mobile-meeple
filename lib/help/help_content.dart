@@ -195,6 +195,18 @@ class HelpContent {
               'and gains a BGG badge.',
         ),
         HelpItem(
+          icon: Icons.qr_code_2,
+          title: 'Share a Play',
+          body:
+              'After logging a play, or from the menu beside it in your '
+              'history, Share shows a QR code. Friends scan it with their '
+              'phone camera to add the play to their own history here or to '
+              'BG Stats, or you can send them the link. With Log plays in BG '
+              'Stats turned on, the code opens BG Stats directly. The players, with any BGG '
+              'usernames, scores, date and place are shared; your comments '
+              'are not.',
+        ),
+        HelpItem(
           icon: Icons.swap_horiz,
           title: 'Logging in BG Stats Instead',
           body:

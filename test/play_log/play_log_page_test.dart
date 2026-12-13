@@ -17,6 +17,7 @@ import 'package:how_many_mobile_meeple/play_log/play_log_entry.dart';
 import 'package:how_many_mobile_meeple/play_log/play_log_file.dart';
 import 'package:how_many_mobile_meeple/play_log/play_log_page.dart';
 import 'package:how_many_mobile_meeple/play_log/play_log_service.dart';
+import 'package:how_many_mobile_meeple/play_log/share_play_dialog.dart';
 import 'package:network_image_mock/network_image_mock.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -166,9 +167,39 @@ void main() {
         await tester.pumpAndSettle();
       });
 
-      expect(find.byTooltip('Remove'), findsOneWidget);
+      expect(find.byTooltip('More'), findsOneWidget);
       expect(find.byTooltip('Post to BG Stats'), findsNothing);
     }, variant: TargetPlatformVariant.desktop());
+
+    testWidgets('shares and removes a play from its menu', (tester) async {
+      final service = await PlayLogService.instance();
+      service.logPlay(
+        PlayLogEntry(
+          id: 'a',
+          gameId: 1,
+          name: 'Catan',
+          playedAt: DateTime.now(),
+        ),
+      );
+      await mockNetworkImagesFor(() async {
+        await tester.pumpWidget(_buildTestApp(AppModel()));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byTooltip('More'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Share play'));
+        await tester.pumpAndSettle();
+        expect(find.byType(SharePlayDialog), findsOneWidget);
+
+        await tester.tap(find.text('Close'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byTooltip('More'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Remove'));
+        await tester.pumpAndSettle();
+      });
+
+      expect(service.entries, isEmpty);
+    });
 
     testWidgets('shows duration, location and comments', (tester) async {
       final service = await PlayLogService.instance();
@@ -575,7 +606,7 @@ void main() {
       expect(find.text('Catan'), findsOneWidget);
       expect(find.textContaining('Club'), findsOneWidget);
       expect(find.byType(SvgPicture), findsOneWidget);
-      expect(find.byTooltip('Remove'), findsOneWidget);
+      expect(find.byTooltip('More'), findsOneWidget);
     });
   });
 

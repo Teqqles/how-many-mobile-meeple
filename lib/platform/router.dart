@@ -22,6 +22,8 @@ import 'package:how_many_mobile_meeple/play_log/play_log_page.dart'
     deferred as play_log;
 import 'package:how_many_mobile_meeple/settings_summary_page.dart'
     deferred as settings_page;
+import 'package:how_many_mobile_meeple/play_log/shared_play_page.dart'
+    deferred as shared_play;
 import 'package:how_many_mobile_meeple/shelf_of_shame/shelf_of_shame_page.dart'
     deferred as shelf_of_shame;
 import 'package:how_many_mobile_meeple/year_in_review/year_in_review_page.dart'
@@ -37,6 +39,9 @@ class Router {
   static const String favouritesRoute = '/favourites';
   static const String ignoredRoute = '/ignored';
   static const String playLogRoute = '/play-log';
+
+  /// A play a friend shared, e.g. `/shared-play?p=<play>`.
+  static const String sharedPlayRoute = '/shared-play';
   static const String aboutRoute = '/about';
   static const String helpRoute = '/help';
   static const String shelfOfShameRoute = '/shelf-of-shame';
@@ -59,6 +64,7 @@ class Router {
     favouritesRoute,
     ignoredRoute,
     playLogRoute,
+    sharedPlayRoute,
     aboutRoute,
     helpRoute,
     shelfOfShameRoute,
@@ -200,6 +206,18 @@ class Router {
         pageBuilder: (_, state) => page(
           state,
           _deferred(play_log.loadLibrary, () => play_log.PlayLogPage()),
+        ),
+      ),
+      GoRoute(
+        path: sharedPlayRoute,
+        pageBuilder: (_, state) => page(
+          state,
+          _deferred(
+            shared_play.loadLibrary,
+            () => shared_play.SharedPlayPage(
+              data: state.uri.queryParameters['p'],
+            ),
+          ),
         ),
       ),
       GoRoute(
@@ -411,6 +429,11 @@ class Router {
     );
     return '${originOf(Uri.base)}$location';
   }
+
+  /// A link that opens a shared play, given as `sharedPlayData` writes it. In
+  /// the query, as the site's host refuses a path as long as a play can be.
+  static String sharedPlayLink(String data) =>
+      '${originOf(Uri.base)}$sharedPlayRoute?p=$data';
 
   /// The scheme+authority to prefix a permalink with. On the web [Uri.base] is
   /// http(s) and [Uri.origin] applies; off the web (e.g. VM tests) [Uri.base]

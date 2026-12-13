@@ -22,10 +22,14 @@ bool get canPostToBgStats => switch (defaultTargetPlatform) {
 ///
 /// BG Stats knows a play by its id, so sending one again updates it, and
 /// remembers which of its players and games ours were matched to.
-Uri bgStatsLink(PlayLogEntry entry) {
+///
+/// Leave comments out with [withComments] when the link is for someone else.
+Uri bgStatsLink(PlayLogEntry entry, {bool withComments = true}) {
   // Not Uri's queryParameters, which write a space as "+": not every parser
   // turns that back into a space.
-  final data = Uri.encodeComponent(jsonEncode(_playData(entry)));
+  final data = Uri.encodeComponent(
+    jsonEncode(_playData(entry, withComments: withComments)),
+  );
   return Uri.parse('https://app.bgstatsapp.com/createPlay.html?data=$data');
 }
 
@@ -42,13 +46,16 @@ Uri bgStatsAddPlayLink({int? gameId, String? location}) {
   );
 }
 
-Map<String, dynamic> _playData(PlayLogEntry entry) => {
+Map<String, dynamic> _playData(
+  PlayLogEntry entry, {
+  required bool withComments,
+}) => {
   'sourceName': AppCommon.appTitle,
   'sourcePlayId': entry.id,
   'playDate': _utcDateTime(entry.playedAt),
   'durationMin': ?entry.minutes,
   'location': ?entry.location,
-  'comments': ?_shortened(entry.comments),
+  if (withComments) 'comments': ?_shortened(entry.comments),
   'game': {
     'name': entry.name,
     'sourceGameId': '${entry.gameId}',
@@ -60,14 +67,20 @@ Map<String, dynamic> _playData(PlayLogEntry entry) => {
     for (final player in entry.players)
       {
         'name': player.name,
-        // Players have no id here; people are told apart by name alone.
-        'sourcePlayerId': player.name.toLowerCase(),
+        'sourcePlayerId': _playerId(player),
         // Not recorded here, but the app rejects a play without it.
         'startPlayer': false,
         'winner': player.won,
         'score': ?player.score,
       },
   ],
+};
+
+/// What BG Stats remembers a player by: their BGG username, else only a name.
+/// Marked as one, so that it is never taken for someone else's name.
+String _playerId(PlayerResult player) => switch (player.username) {
+  final username? => 'bgg:${username.toLowerCase()}',
+  null => player.name.toLowerCase(),
 };
 
 bool? _lowestWins(PlayLogEntry entry) => lowestScoreWins([

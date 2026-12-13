@@ -74,6 +74,12 @@ void main() {
     });
   });
 
+  test('leaves comments out of a link for someone else', () {
+    final link = bgStatsLink(_entry(comments: 'Private'), withComments: false);
+    expect(link.toString(), isNot(contains('comments')));
+    expect(link.toString(), isNot(contains('Private')));
+  });
+
   test('sends the date in UTC', () {
     final local = DateTime(2026, 7, 1, 23, 30);
     final entry = PlayLogEntry(
@@ -120,5 +126,20 @@ void main() {
   test('shortens a very long comment without splitting an emoji', () {
     final sent = _dataOf(_entry(comments: '🏆' * 600))['comments'] as String;
     expect(sent, '${'🏆' * 499}…');
+  });
+
+  test('knows a player by BGG username, however their name is written', () {
+    final data = _dataOf(
+      _entry(
+        players: [
+          PlayerResult(name: 'Steve', username: 'SteveW'),
+          PlayerResult(name: 'stevew'),
+        ],
+      ),
+    );
+    expect(
+      [for (final player in data['players'] as List) player['sourcePlayerId']],
+      ['bgg:stevew', 'stevew'],
+    );
   });
 }

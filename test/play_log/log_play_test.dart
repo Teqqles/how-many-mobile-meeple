@@ -15,6 +15,7 @@ import 'package:how_many_mobile_meeple/model/play_data.dart';
 import 'package:how_many_mobile_meeple/play_log/bg_stats_logging.dart';
 import 'package:how_many_mobile_meeple/play_log/log_play.dart';
 import 'package:how_many_mobile_meeple/play_log/play_log_service.dart';
+import 'package:how_many_mobile_meeple/play_log/share_play_dialog.dart';
 import 'package:how_many_mobile_meeple/recently_viewed/recently_viewed_service.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -112,6 +113,13 @@ void main() {
     final entry = PlayLogService.cached!.entries.single;
     expect((entry.gameId, entry.name), (1, 'Wingspan'));
     expect(find.text('Logged a play of Wingspan'), findsOneWidget);
+
+    await tester.tap(find.text('Share'));
+    await tester.pumpAndSettle();
+    expect(
+      tester.widget<SharePlayDialog>(find.byType(SharePlayDialog)).entry,
+      entry,
+    );
   });
 
   group('with plays logged in BG Stats', () {
@@ -153,6 +161,38 @@ void main() {
       expect(opened, ['https://app.bgstatsapp.com/addPlay.html?gameId=36218']);
       expect(find.text('Log a play'), findsNothing);
     });
+  });
+
+  testWidgets('keeps the BGG username of a suggested player', (tester) async {
+    await openPicker(tester);
+    model.setPlaysForTest(
+      playsData: {
+        1: PlayData(
+          gameId: 1,
+          gameName: 'Wingspan',
+          totalPlays: 1,
+          plays: [
+            BggPlay(
+              playId: 1,
+              date: DateTime(2026),
+              players: [BggPlayer(name: 'Ann Lee', username: 'annl')],
+            ),
+          ],
+        ),
+      },
+      collectionGameIds: const {},
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Wingspan'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Ann Lee'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Save play'));
+    await tester.tap(find.text('Save play'));
+    await tester.pumpAndSettle();
+
+    final player = PlayLogService.cached!.entries.single.players.single;
+    expect((player.name, player.username), ('Ann Lee', 'annl'));
   });
 
   testWidgets('dismissing the picker logs nothing', (tester) async {

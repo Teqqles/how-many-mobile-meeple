@@ -24,6 +24,7 @@ import 'play_grid_view.dart';
 import 'play_log_file.dart';
 import 'play_log_entry.dart';
 import 'play_log_service.dart';
+import 'share_play_dialog.dart';
 
 /// One row in the merged play history: either a locally logged play (editable)
 /// or a play loaded from BGG (read-only). Plays on BGG are badged with its
@@ -59,7 +60,7 @@ class _HistoryItem {
     date: playedOn,
     place: placeOf([
       for (final player in local?.players ?? const <PlayerResult>[])
-        (isSelf: isSelf(player.name), won: player.won, score: player.score),
+        (isSelf: player.isUser(isSelf), won: player.won, score: player.score),
       for (final player in bgg?.play.players ?? const <BggPlayer>[])
         (
           isSelf: isSelf(player.username) || isSelf(player.name),
@@ -447,19 +448,42 @@ class _PlayLogPageState extends State<PlayLogPage> with AppPage {
               errorBuilder: (_, _, _) => const Icon(Icons.send_outlined),
             ),
             tooltip: 'Post to BG Stats',
-            onPressed: () => widget.openLink(bgStatsLink(entry)),
+            onPressed: () =>
+                widget.openLink(bgStatsLink(_withUsernames(entry))),
           ),
-        IconButton(
-          icon: Icon(
-            Icons.remove_circle_outline,
-            color: Theme.of(context).colorScheme.error,
-          ),
-          tooltip: 'Remove',
-          onPressed: () => _service!.remove(entry.id),
+        // A menu, as a third button would squeeze the play on a small phone.
+        PopupMenuButton<VoidCallback>(
+          key: ValueKey('play-actions-${entry.id}'),
+          tooltip: 'More',
+          onSelected: (action) => action(),
+          itemBuilder: (context) => [
+            PopupMenuItem(
+              value: () =>
+                  SharePlayDialog.show(this.context, _withUsernames(entry)),
+              child: const ListTile(
+                leading: Icon(Icons.qr_code_2),
+                title: Text('Share play'),
+              ),
+            ),
+            PopupMenuItem(
+              value: () => _service!.remove(entry.id),
+              child: ListTile(
+                leading: Icon(
+                  Icons.remove_circle_outline,
+                  color: Theme.of(context).colorScheme.error,
+                ),
+                title: const Text('Remove'),
+              ),
+            ),
+          ],
         ),
       ],
     );
   }
+
+  /// [entry] with usernames learned since it was logged.
+  PlayLogEntry _withUsernames(PlayLogEntry entry) =>
+      entry.withUsernames(AppModel.of(context, listen: false).bggUsernameOf);
 
   Widget _bggBadge(BuildContext context) {
     // The BGG logo asset is a single white shape; tint it with the theme
@@ -485,6 +509,7 @@ class _PlayLogPageState extends State<PlayLogPage> with AppPage {
       changes: model,
       locations: _service!.locations,
       openLink: widget.openLink,
+      usernameOf: model.bggUsernameOf,
     );
     if (updated != null) _service!.update(updated);
   }

@@ -8,9 +8,10 @@ import 'bg_stats_logging.dart';
 import 'play_log_entry.dart';
 import 'shared_play.dart';
 
-/// Shows a play as a QR code friends scan to add it to their own plays: here,
-/// or in BG Stats for a user who logs plays there.
-class SharePlayDialog extends StatelessWidget {
+/// Shows a play as a QR code friends scan to add it to their own plays, here
+/// or in BG Stats. Both are offered on every device, as it is the friend's
+/// phone that opens the code; a user who logs plays in BG Stats starts there.
+class SharePlayDialog extends StatefulWidget {
   final PlayLogEntry entry;
 
   const SharePlayDialog({super.key, required this.entry});
@@ -22,20 +23,27 @@ class SharePlayDialog extends StatelessWidget {
       );
 
   @override
+  State<SharePlayDialog> createState() => _SharePlayDialogState();
+}
+
+class _SharePlayDialogState extends State<SharePlayDialog> {
+  bool _toBgStats = BgStatsLogging.instance.enabled;
+
+  @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final entry = widget.entry;
     // Neither carries comments, which are the user's own notes.
-    final toBgStats = BgStatsLogging.instance.enabled;
-    final link = toBgStats
+    final link = _toBgStats
         ? bgStatsLink(entry, withComments: false).toString()
         : r.Router.sharedPlayLink(sharedPlayData(entry));
     final code = QrCodeImage.tryFrom(
       link,
       semanticsLabel: 'QR code for this play of ${entry.name}',
     );
-    // Leaves room for the buttons on a short screen, but stays big enough to
-    // scan.
-    final codeWidth = (MediaQuery.sizeOf(context).height * 0.5).clamp(
+    // As big as fits above the text and buttons, as a play with many players
+    // makes a dense code; never too small to scan.
+    final codeWidth = (MediaQuery.sizeOf(context).height - 344).clamp(
       256.0,
       448.0,
     );
@@ -54,6 +62,17 @@ class SharePlayDialog extends StatelessWidget {
               const SizedBox(height: 4),
               Text(entry.name, style: theme.textTheme.titleMedium),
               const SizedBox(height: 12),
+              SegmentedButton<bool>(
+                showSelectedIcon: false,
+                segments: const [
+                  ButtonSegment(value: false, label: Text('How Many Meeple?')),
+                  ButtonSegment(value: true, label: Text('BG Stats')),
+                ],
+                selected: {_toBgStats},
+                onSelectionChanged: (selection) =>
+                    setState(() => _toBgStats = selection.first),
+              ),
+              const SizedBox(height: 12),
               if (code != null) ...[
                 Center(
                   child: ConstrainedBox(
@@ -63,7 +82,7 @@ class SharePlayDialog extends StatelessWidget {
                 ),
                 const SizedBox(height: 12),
                 Text(
-                  toBgStats
+                  _toBgStats
                       ? 'Friends scan this with their phone camera to add the '
                             'play to their BG Stats.'
                       : 'Friends scan this with their phone camera to add the '

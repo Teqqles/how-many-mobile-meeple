@@ -47,6 +47,9 @@ class LogPlayDialog extends StatefulWidget {
   /// Finds a player's BGG username, to keep with their name.
   final String? Function(String name)? usernameOf;
 
+  /// Removes the play being edited; null hides the button for it.
+  final VoidCallback? onRemove;
+
   const LogPlayDialog({
     super.key,
     this.game,
@@ -58,6 +61,7 @@ class LogPlayDialog extends StatefulWidget {
     this.locator,
     this.openLink = openOutsideApp,
     this.usernameOf,
+    this.onRemove,
   }) : assert(
          game != null || existing != null,
          'Provide a game to log or an entry to edit',
@@ -84,6 +88,7 @@ class LogPlayDialog extends StatefulWidget {
     Locator? locator,
     LinkOpener openLink = openOutsideApp,
     String? Function(String name)? usernameOf,
+    VoidCallback? onRemove,
   }) {
     return showModalBottomSheet<PlayLogEntry>(
       context: context,
@@ -103,6 +108,7 @@ class LogPlayDialog extends StatefulWidget {
           locator: locator ?? deviceLocator,
           openLink: openLink,
           usernameOf: usernameOf,
+          onRemove: onRemove,
         ),
       ),
     );
@@ -365,6 +371,20 @@ class _LogPlayDialogState extends State<LogPlayDialog> {
                 padding: const EdgeInsets.symmetric(vertical: 16),
               ),
             ),
+            if (widget.onRemove case final onRemove?) ...[
+              const SizedBox(height: 8),
+              TextButton.icon(
+                onPressed: () {
+                  Navigator.of(context).pop();
+                  onRemove();
+                },
+                icon: const Icon(Icons.delete_outline),
+                label: const Text('Remove play'),
+                style: TextButton.styleFrom(
+                  foregroundColor: theme.colorScheme.error,
+                ),
+              ),
+            ],
             const SizedBox(height: 12),
             if (canPostToBgStats) ...[
               _buildPostToBgStats(theme),

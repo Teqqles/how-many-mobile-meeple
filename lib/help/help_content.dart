@@ -181,7 +181,9 @@ class HelpContent {
               'took, where you played and any comments. The duration starts '
               'as the game\'s minimum playtime. Use my location picks a place '
               'you named there before; its position stays on this device, as '
-              'does your history.',
+              'does your history. Tap a play logged here to change or '
+              'remove it. Plays from BoardGameGeek open with a link to '
+              'manage them there.',
         ),
         HelpItem(
           icon: Icons.send_outlined,
@@ -198,11 +200,12 @@ class HelpContent {
           icon: Icons.qr_code_2,
           title: 'Share a Play',
           body:
-              'After logging a play, or from the menu beside it in your '
-              'history, Share shows a QR code. Friends scan it with their '
+              'After logging a play, or beside any play in your history, '
+              'Share shows a QR code. That includes plays from '
+              'BoardGameGeek. Friends scan it with their '
               'phone camera to add the play to their own history here or to '
-              'BG Stats, or you can send them the link. With Log plays in BG '
-              'Stats turned on, the code opens BG Stats directly. The players, with any BGG '
+              'BG Stats, or you can send them the link. Pick BG Stats above '
+              'the code to open it there directly. The players, with any BGG '
               'usernames, scores, date and place are shared; your comments '
               'are not.',
         ),

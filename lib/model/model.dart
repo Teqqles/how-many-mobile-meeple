@@ -1006,6 +1006,16 @@ class AppModel extends ChangeNotifier {
     return _store!;
   }
 
+  /// Makes sure the user's collections and plays are loading, for a page they
+  /// may open directly, by a link or a refresh, without passing the home page.
+  void ensureLoaded() {
+    if (!hasLoadedPersistedData) {
+      unawaited(loadStoredData());
+    } else if (!playsLoaded && primaryPlayer != null) {
+      loadPlays();
+    }
+  }
+
   Future<void> loadStoredData() async {
     if (_extractor.containsModel()) {
       // A shared/deep link encodes the model in the URL fragment. Apply it here

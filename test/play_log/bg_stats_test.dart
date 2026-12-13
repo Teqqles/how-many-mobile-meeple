@@ -56,8 +56,20 @@ void main() {
         'noPoints': false,
       },
       'players': [
-        {'name': 'Ann', 'sourcePlayerId': 'ann', 'winner': true, 'score': 80},
-        {'name': 'Bob', 'sourcePlayerId': 'bob', 'winner': false, 'score': 71},
+        {
+          'name': 'Ann',
+          'sourcePlayerId': 'ann',
+          'startPlayer': false,
+          'winner': true,
+          'score': 80,
+        },
+        {
+          'name': 'Bob',
+          'sourcePlayerId': 'bob',
+          'startPlayer': false,
+          'winner': false,
+          'score': 71,
+        },
       ],
     });
   });

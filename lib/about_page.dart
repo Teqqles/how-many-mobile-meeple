@@ -6,6 +6,8 @@ import 'package:how_many_mobile_meeple/components/disclaimer_text.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import 'theme_extensions.dart';
+
 class AboutPage extends StatelessWidget {
   const AboutPage({super.key});
 
@@ -141,7 +143,7 @@ class AboutPage extends StatelessWidget {
                             : Icons.build,
                         size: 16,
                         color: change['type'] == 'feat'
-                            ? Theme.of(context).colorScheme.primary
+                            ? Theme.of(context).linkColor
                             : Theme.of(context).colorScheme.tertiary,
                       ),
                       const SizedBox(width: 8),
@@ -180,7 +182,7 @@ class AboutPage extends StatelessWidget {
               Text(
                 'Features',
                 style: Theme.of(context).textTheme.labelLarge
-                    ?.copyWith(color: Theme.of(context).colorScheme.primary),
+                    ?.copyWith(color: Theme.of(context).linkColor),
               ),
               const SizedBox(height: 4),
               ...features.map(
@@ -192,7 +194,7 @@ class AboutPage extends StatelessWidget {
                       Icon(
                         Icons.lightbulb_outline,
                         size: 16,
-                        color: Theme.of(context).colorScheme.primary,
+                        color: Theme.of(context).linkColor,
                       ),
                       const SizedBox(width: 8),
                       Expanded(child: Text(issue['title'] as String)),
@@ -263,13 +265,13 @@ class AboutPage extends StatelessWidget {
                       Icon(
                         Icons.person_outline,
                         size: 16,
-                        color: Theme.of(context).colorScheme.primary,
+                        color: Theme.of(context).linkColor,
                       ),
                       const SizedBox(width: 8),
                       Text(
                         c['name']!,
                         style: TextStyle(
-                          color: Theme.of(context).colorScheme.primary,
+                          color: Theme.of(context).linkColor,
                           decoration: TextDecoration.underline,
                         ),
                       ),
@@ -320,13 +322,13 @@ class AboutPage extends StatelessWidget {
                       Icon(
                         link['icon'] as IconData,
                         size: 16,
-                        color: Theme.of(context).colorScheme.primary,
+                        color: Theme.of(context).linkColor,
                       ),
                       const SizedBox(width: 8),
                       Text(
                         link['label'] as String,
                         style: TextStyle(
-                          color: Theme.of(context).colorScheme.primary,
+                          color: Theme.of(context).linkColor,
                           decoration: TextDecoration.underline,
                         ),
                       ),
@@ -370,7 +372,7 @@ class AboutPage extends StatelessWidget {
                   Text(
                     'BG Stats',
                     style: TextStyle(
-                      color: Theme.of(context).colorScheme.primary,
+                      color: Theme.of(context).linkColor,
                       decoration: TextDecoration.underline,
                     ),
                   ),

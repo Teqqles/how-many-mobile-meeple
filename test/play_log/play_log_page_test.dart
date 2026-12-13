@@ -11,6 +11,8 @@ import 'package:how_many_mobile_meeple/api/plays_service.dart';
 import 'package:how_many_mobile_meeple/components/game_thumbnail.dart';
 import 'package:how_many_mobile_meeple/model/item.dart';
 import 'package:how_many_mobile_meeple/model/model.dart';
+import 'package:how_many_mobile_meeple/play_log/bg_stats.dart';
+import 'package:how_many_mobile_meeple/play_log/link_opener.dart';
 import 'package:how_many_mobile_meeple/play_log/play_log_entry.dart';
 import 'package:how_many_mobile_meeple/play_log/play_log_file.dart';
 import 'package:how_many_mobile_meeple/play_log/play_log_page.dart';
@@ -31,10 +33,16 @@ const _gloomhavenPlay = {
   ],
 };
 
-Widget _buildTestApp(AppModel model, {PlayLogFiles? files}) {
+Widget _buildTestApp(
+  AppModel model, {
+  PlayLogFiles? files,
+  LinkOpener openLink = openOutsideApp,
+}) {
   return ChangeNotifierProvider<AppModel>.value(
     value: model,
-    child: MaterialApp(home: PlayLogPage(files: files)),
+    child: MaterialApp(
+      home: PlayLogPage(files: files, openLink: openLink),
+    ),
   );
 }
 
@@ -112,6 +120,55 @@ void main() {
       expect(service.entries, hasLength(2));
       expect(find.text('Catan'), findsNWidgets(2));
     });
+
+    testWidgets('posts a logged play to BG Stats, on a small phone', (
+      tester,
+    ) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(320, 640);
+      addTearDown(tester.view.reset);
+      final service = await PlayLogService.instance();
+      final entry = PlayLogEntry(
+        id: 'a',
+        gameId: 1,
+        name: 'Terraforming Mars: Ares Expedition',
+        playedAt: DateTime.now(),
+        players: [PlayerResult(name: 'Ann', won: true, score: 80)],
+      );
+      service.logPlay(entry);
+      final opened = <Uri>[];
+      await mockNetworkImagesFor(() async {
+        await tester.pumpWidget(
+          _buildTestApp(AppModel(), openLink: opened.add),
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(find.byTooltip('Post to BG Stats'));
+        await tester.pumpAndSettle();
+      });
+
+      expect(opened, [bgStatsLink(entry)]);
+      expect(find.text('Edit play'), findsNothing);
+      expect(service.entries, hasLength(1));
+    });
+
+    testWidgets('has no BG Stats button on a computer', (tester) async {
+      final service = await PlayLogService.instance();
+      service.logPlay(
+        PlayLogEntry(
+          id: 'a',
+          gameId: 1,
+          name: 'Catan',
+          playedAt: DateTime.now(),
+        ),
+      );
+      await mockNetworkImagesFor(() async {
+        await tester.pumpWidget(_buildTestApp(AppModel()));
+        await tester.pumpAndSettle();
+      });
+
+      expect(find.byTooltip('Remove'), findsOneWidget);
+      expect(find.byTooltip('Post to BG Stats'), findsNothing);
+    }, variant: TargetPlatformVariant.desktop());
 
     testWidgets('shows duration, location and comments', (tester) async {
       final service = await PlayLogService.instance();
@@ -356,6 +413,7 @@ void main() {
         findsOneWidget,
         reason: 'BGG rows carry the BGG logo badge',
       );
+      expect(find.byTooltip('Post to BG Stats'), findsNothing);
     });
 
     test('BGG plays pick up the collection thumbnail', () async {
@@ -476,6 +534,48 @@ void main() {
 
       expect(find.text('Local Game'), findsOneWidget);
       expect(find.text('BGG Game'), findsOneWidget);
+    });
+
+    testWidgets('shows a logged play that is also on BGG once, badged', (
+      tester,
+    ) async {
+      final service = await PlayLogService.instance();
+      service.logPlay(
+        PlayLogEntry(
+          id: 'local1',
+          gameId: 2,
+          name: 'Catan',
+          playedAt: DateTime(2026, 5, 1, 20),
+          location: 'Club',
+        ),
+      );
+      HttpRetryClient.setTestClient(
+        mockApiClient(
+          plays: [
+            {
+              'game_id': 2,
+              'game_name': 'Catan',
+              'total_plays': 1,
+              'plays': [
+                {'play_id': 900, 'date': '2026-05-01', 'players': []},
+              ],
+            },
+          ],
+        ),
+      );
+      final model = AppModel()..attachPlayLog(service);
+      await model.addItem(Item('testuser'));
+      await model.loadPlays();
+
+      await mockNetworkImagesFor(() async {
+        await tester.pumpWidget(_buildTestApp(model));
+        await tester.pumpAndSettle();
+      });
+
+      expect(find.text('Catan'), findsOneWidget);
+      expect(find.textContaining('Club'), findsOneWidget);
+      expect(find.byType(SvgPicture), findsOneWidget);
+      expect(find.byTooltip('Remove'), findsOneWidget);
     });
   });
 

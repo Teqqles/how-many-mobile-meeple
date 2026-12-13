@@ -32,6 +32,13 @@ Widget _buildTestApp({AppModel? model}) {
   );
 }
 
+/// Tall enough for the whole menu, which otherwise builds only what shows.
+void _usePhoneHeight(WidgetTester tester) {
+  tester.view.devicePixelRatio = 1;
+  tester.view.physicalSize = const Size(400, 1000);
+  addTearDown(tester.view.reset);
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -63,6 +70,7 @@ void main() {
     });
 
     testWidgets('displays My Games section header', (tester) async {
+      _usePhoneHeight(tester);
       await tester.pumpWidget(_buildTestApp());
       await tester.tap(find.text('Open Drawer'));
       await tester.pumpAndSettle();
@@ -130,6 +138,7 @@ void main() {
     );
 
     testWidgets('displays Favourites in My Games section', (tester) async {
+      _usePhoneHeight(tester);
       await tester.pumpWidget(_buildTestApp());
       await tester.tap(find.text('Open Drawer'));
       await tester.pumpAndSettle();

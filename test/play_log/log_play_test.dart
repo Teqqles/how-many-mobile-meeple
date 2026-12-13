@@ -12,6 +12,8 @@ import 'package:how_many_mobile_meeple/components/feature_drawer.dart';
 import 'package:how_many_mobile_meeple/favourites/favourites_service.dart';
 import 'package:how_many_mobile_meeple/model/model.dart';
 import 'package:how_many_mobile_meeple/model/play_data.dart';
+import 'package:how_many_mobile_meeple/play_log/bg_stats_logging.dart';
+import 'package:how_many_mobile_meeple/play_log/log_play.dart';
 import 'package:how_many_mobile_meeple/play_log/play_log_service.dart';
 import 'package:how_many_mobile_meeple/recently_viewed/recently_viewed_service.dart';
 import 'package:provider/provider.dart';
@@ -30,6 +32,7 @@ void main() {
   late AppModel model;
 
   void resetServices() {
+    BgStatsLogging.instance = BgStatsLogging();
     PlayLogService.resetForTesting();
     FavouritesService.resetForTesting();
     RecentlyViewedService.resetForTesting();
@@ -109,6 +112,67 @@ void main() {
     final entry = PlayLogService.cached!.entries.single;
     expect((entry.gameId, entry.name), (1, 'Wingspan'));
     expect(find.text('Logged a play of Wingspan'), findsOneWidget);
+  });
+
+  group('with plays logged in BG Stats', () {
+    late List<String> opened;
+    setUp(() {
+      opened = [];
+      BgStatsLogging.instance = BgStatsLogging(
+        openLink: (link) => opened.add('$link'),
+      );
+    });
+
+    testWidgets('Log a Play opens BG Stats once switched on in the menu', (
+      tester,
+    ) async {
+      await openPicker(tester);
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Open Drawer'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Log plays in BG Stats'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Log a Play'));
+      await tester.pumpAndSettle();
+
+      expect(opened, ['https://app.bgstatsapp.com/addPlay.html']);
+      expect(find.text('What did you play?'), findsNothing);
+    });
+
+    testWidgets('a known game is chosen there already', (tester) async {
+      await BgStatsLogging.instance.setEnabled(true);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Builder(
+            builder: (context) => TextButton(
+              onPressed: () => logPlayOf(context, (
+                id: 36218,
+                name: 'Dominion',
+                thumbnail: null,
+              )),
+              child: const Text('Played it'),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('Played it'));
+      await tester.pumpAndSettle();
+
+      expect(opened, ['https://app.bgstatsapp.com/addPlay.html?gameId=36218']);
+      expect(find.text('Log a play'), findsNothing);
+    });
+
+    testWidgets('the switch is not offered on a computer', (tester) async {
+      await openPicker(tester);
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Open Drawer'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Log a Play'), findsOneWidget);
+      expect(find.text('Log plays in BG Stats'), findsNothing);
+    }, variant: TargetPlatformVariant.desktop());
   });
 
   testWidgets('dismissing the picker logs nothing', (tester) async {

@@ -11,6 +11,7 @@ import 'package:how_many_mobile_meeple/api/plays_service.dart';
 import 'package:how_many_mobile_meeple/model/filter_seeder.dart';
 import 'package:how_many_mobile_meeple/model/game_night.dart';
 import 'package:how_many_mobile_meeple/model/play_data.dart';
+import 'package:how_many_mobile_meeple/play_log/duplicate_plays.dart';
 import 'package:how_many_mobile_meeple/play_log/play_log_entry.dart';
 import 'package:how_many_mobile_meeple/play_log/play_log_service.dart';
 import 'package:how_many_mobile_meeple/play_log/player_suggestions.dart';
@@ -241,8 +242,35 @@ class AppModel extends ChangeNotifier {
         ),
   ];
 
+  /// Plays logged here that BGG has too, as the logged play's id by BGG play
+  /// id. Wherever the two are put together, these count once.
+  Map<int, String> get loggedIdsByBggPlayId => _duplicates.ids;
+
+  ({Map<int, String> ids, Map<int, int> countByGame}) get _duplicates {
+    final key = (_playsData, _playLog, _playLogVersion);
+    if (key != _duplicatesKey) {
+      final plays = bggPlays;
+      final ids = loggedIdsByBggPlay(_playLog?.entries ?? const [], plays);
+      final countByGame = <int, int>{};
+      for (final record in plays) {
+        if (!ids.containsKey(record.play.playId)) continue;
+        countByGame.update(record.gameId, (n) => n + 1, ifAbsent: () => 1);
+      }
+      _duplicatesCache = (ids: ids, countByGame: countByGame);
+      _duplicatesKey = key;
+    }
+    return _duplicatesCache;
+  }
+
+  ({Map<int, String> ids, Map<int, int> countByGame}) _duplicatesCache = const (
+    ids: {},
+    countByGame: {},
+  );
+  Object? _duplicatesKey;
+
   /// Every play the primary player has made, as summaries see them: each
-  /// individual BGG play plus each play logged here, unordered. The primary
+  /// individual BGG play plus each play logged here, unordered, with a play
+  /// found in both taken from here. The primary
   /// player is left out of each play's opponents, matched by BGG username or
   /// by the real name their plays record.
   ///
@@ -293,6 +321,7 @@ class AppModel extends ChangeNotifier {
         username: _primaryPlayer,
         thumbnails: _collectionThumbnails,
         isSelf: isSelf,
+        without: loggedIdsByBggPlayId.keys.toSet(),
       ),
       for (final entry in _playLog?.entries ?? const <PlayLogEntry>[])
         GamePlay(
@@ -313,27 +342,30 @@ class AppModel extends ChangeNotifier {
   /// play, leaving [username] - by username or real name - out of the
   /// opponents. Thumbnails come from [thumbnails] where known. [isSelf]
   /// saves working out who [username] is when the caller already has.
+  /// Plays with an id in [without] are left out.
   static List<GamePlay> bggGamePlays(
     Map<int, PlayData> playsData, {
     required String? username,
     Map<int, String> thumbnails = const {},
     bool Function(String)? isSelf,
+    Set<int> without = const {},
   }) {
     final self = isSelf ?? _selfMatcher(playsData, username);
     return [
       for (final data in playsData.values)
         for (final play in data.plays)
-          GamePlay(
-            gameId: data.gameId,
-            name: data.gameName,
-            thumbnail: thumbnails[data.gameId],
-            date: play.date,
-            minutes: play.length,
-            opponents: [
-              for (final player in play.players)
-                if (!self(player.username) && !self(player.name)) player.name,
-            ],
-          ),
+          if (!without.contains(play.playId))
+            GamePlay(
+              gameId: data.gameId,
+              name: data.gameName,
+              thumbnail: thumbnails[data.gameId],
+              date: play.date,
+              minutes: play.length,
+              opponents: [
+                for (final player in play.players)
+                  if (!self(player.username) && !self(player.name)) player.name,
+              ],
+            ),
     ];
   }
 
@@ -375,11 +407,12 @@ class AppModel extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Total plays for a game: BGG-reported plays plus any logged locally.
+  /// Total plays for a game: BGG-reported plays plus any logged locally that
+  /// BGG doesn't have.
   int getPlayCount(int gameId) {
     final remote = _playsData[gameId]?.totalPlays ?? 0;
     final local = _playLog?.playCount(gameId) ?? 0;
-    return remote + local;
+    return remote + local - (_duplicates.countByGame[gameId] ?? 0);
   }
 
   bool isUnplayed(int gameId) => getPlayCount(gameId) == 0;

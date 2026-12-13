@@ -2,10 +2,11 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../app_common.dart';
+import 'bg_stats.dart';
 import 'known_games.dart';
+import 'link_opener.dart';
 import 'locator_stub.dart' if (dart.library.js_interop) 'locator_web.dart';
 import 'places.dart';
 import 'play_date_format.dart';
@@ -41,6 +42,8 @@ class LogPlayDialog extends StatefulWidget {
   /// Finds where the device is, for "Use my location"; null hides it.
   final Locator? locator;
 
+  final LinkOpener openLink;
+
   const LogPlayDialog({
     super.key,
     this.game,
@@ -50,6 +53,7 @@ class LogPlayDialog extends StatefulWidget {
     this.usualMinutes,
     this.locations = const [],
     this.locator,
+    this.openLink = openOutsideApp,
   }) : assert(
          game != null || existing != null,
          'Provide a game to log or an entry to edit',
@@ -74,6 +78,7 @@ class LogPlayDialog extends StatefulWidget {
     String? primaryPlayer,
     List<String> locations = const [],
     Locator? locator,
+    LinkOpener openLink = openOutsideApp,
   }) {
     return showModalBottomSheet<PlayLogEntry>(
       context: context,
@@ -91,6 +96,7 @@ class LogPlayDialog extends StatefulWidget {
           usualMinutes: usualMinutes?.call(),
           locations: locations,
           locator: locator ?? deviceLocator,
+          openLink: openLink,
         ),
       ),
     );
@@ -261,12 +267,22 @@ class _LogPlayDialogState extends State<LogPlayDialog> {
     });
   }
 
-  void _save() {
+  void _save() => Navigator.of(context).pop(_buildEntry());
+
+  /// Sends the play to BG Stats, saving it here too.
+  void _postToBgStats() {
+    final entry = _buildEntry();
+    widget.openLink(bgStatsLink(entry));
+    Navigator.of(context).pop(entry);
+  }
+
+  /// The play as entered, remembering where it was if the device was asked.
+  PlayLogEntry _buildEntry() {
     final location = _textOrNull(_locationController);
     if ((location, _position) case (final name?, final position?)) {
       unawaited(Places.remember(name, position).catchError((_) {}));
     }
-    final entry = PlayLogEntry(
+    return PlayLogEntry(
       id:
           widget.existing?.id ??
           DateTime.now().microsecondsSinceEpoch.toString(),
@@ -279,7 +295,6 @@ class _LogPlayDialogState extends State<LogPlayDialog> {
       location: location,
       comments: _textOrNull(_commentsController),
     );
-    Navigator.of(context).pop(entry);
   }
 
   @override
@@ -342,6 +357,10 @@ class _LogPlayDialogState extends State<LogPlayDialog> {
               ),
             ),
             const SizedBox(height: 12),
+            if (canPostToBgStats) ...[
+              _buildPostToBgStats(theme),
+              const SizedBox(height: 4),
+            ],
             _buildBgStatsLink(theme),
           ],
         ),
@@ -463,12 +482,44 @@ class _LogPlayDialogState extends State<LogPlayDialog> {
     );
   }
 
+  /// BG Stats' own button artwork, as they ask apps to use.
+  Widget _buildPostToBgStats(ThemeData theme) {
+    return Column(
+      children: [
+        Semantics(
+          button: true,
+          label: 'Post to BG Stats',
+          excludeSemantics: true,
+          onTap: _postToBgStats,
+          child: InkWell(
+            key: const ValueKey('post-to-bg-stats'),
+            onTap: _postToBgStats,
+            borderRadius: BorderRadius.circular(12),
+            child: Image.asset(
+              'lib/images/post_to_bg_stats.png',
+              height: 48,
+              errorBuilder: (_, _, _) => const SizedBox(
+                height: 48,
+                child: Center(child: Text('Post to BG Stats')),
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(height: 4),
+        Text(
+          'Saves the play here too',
+          style: theme.textTheme.bodySmall?.copyWith(
+            color: theme.colorScheme.onSurfaceVariant,
+          ),
+        ),
+      ],
+    );
+  }
+
   Widget _buildBgStatsLink(ThemeData theme) {
     return TextButton.icon(
-      onPressed: () => launchUrl(
-        Uri.parse('https://www.bgstatsapp.com/'),
-        mode: LaunchMode.externalApplication,
-      ),
+      onPressed: () =>
+          widget.openLink(Uri.parse('https://www.bgstatsapp.com/')),
       icon: const Icon(Icons.open_in_new, size: 16),
       iconAlignment: IconAlignment.end,
       label: Text(

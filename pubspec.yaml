@@ -64,6 +64,8 @@ flutter:
     - lib/images/launcher_icon.png
     - lib/images/powered_by_bgg.png
     - lib/images/bgg-logo.svg
+    - lib/images/post_to_bg_stats.png
+    - lib/images/bg_stats_icon.png
     - lib/assets/fun_facts.txt
     - lib/assets/about_data.json
 

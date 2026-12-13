@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math';
 
 import 'package:flutter/material.dart';
@@ -9,6 +10,7 @@ import 'package:provider/provider.dart';
 import 'package:how_many_mobile_meeple/model/model.dart';
 import 'package:how_many_mobile_meeple/components/theme_mode_selector.dart';
 import 'package:how_many_mobile_meeple/app_config.dart';
+import 'package:how_many_mobile_meeple/play_log/bg_stats_logging.dart';
 import 'package:how_many_mobile_meeple/play_log/play_log_service.dart';
 import 'package:how_many_mobile_meeple/pwa/pwa_update_service.dart';
 
@@ -25,6 +27,7 @@ void main() async {
   await AppConfig.initialize();
 
   PwaUpdateService.start();
+  unawaited(BgStatsLogging.instance.start());
 
   runApp(const MyApp());
 }

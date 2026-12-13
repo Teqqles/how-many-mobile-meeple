@@ -29,3 +29,11 @@ Future<Position> _browserPosition() {
   );
   return found.future;
 }
+
+/// Whether the user has already let the app see where they are, so that
+/// [deviceLocator] won't ask. False where the browser won't say.
+Future<bool> isLocationAllowed() async {
+  final query = {'name': 'geolocation'}.jsify()! as JSObject;
+  final status = await web.window.navigator.permissions.query(query).toDart;
+  return status.state == 'granted';
+}

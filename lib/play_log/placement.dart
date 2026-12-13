@@ -22,7 +22,7 @@ int? placeOf(Iterable<PlayerOutcome> players) {
   if (ownScore == null || losers.any((player) => player.score == null)) {
     return null;
   }
-  final lowestWins = _lowestWins(winners, losers);
+  final lowestWins = lowestScoreWins(players);
   if (lowestWins == null) return null;
   final ahead = losers.where(
     (player) =>
@@ -31,12 +31,18 @@ int? placeOf(Iterable<PlayerOutcome> players) {
   return winners.length + ahead.length + 1;
 }
 
-/// Whether low scores win, judged by the [winners] against the [losers], all
-/// of whom have scores. Null when the scores don't settle it.
-bool? _lowestWins(List<PlayerOutcome> winners, List<PlayerOutcome> losers) {
-  final winning = [for (final player in winners) ?player.score];
-  final losing = [for (final player in losers) player.score!];
-  if (winning.isEmpty) return null;
+/// Whether low scores win, judged by the winners among [players] against the
+/// rest, going by the scores there are. Null when they don't settle it.
+bool? lowestScoreWins(Iterable<PlayerOutcome> players) {
+  final winning = [
+    for (final player in players)
+      if (player.won) ?player.score,
+  ];
+  final losing = [
+    for (final player in players)
+      if (!player.won) ?player.score,
+  ];
+  if (winning.isEmpty || losing.isEmpty) return null;
   final highest = winning.every((w) => losing.every((l) => w >= l));
   final lowest = winning.every((w) => losing.every((l) => w <= l));
   if (highest == lowest) return null;

@@ -76,7 +76,8 @@ class SharePlayDialog extends StatelessWidget {
                 ),
               const SizedBox(height: 4),
               Text(
-                'Shares the players, scores, date and place, but not your comments.',
+                'Shares the players, with any BGG usernames, scores, date and '
+                'place, but not your comments.',
                 style: theme.textTheme.bodySmall,
               ),
               const SizedBox(height: 12),

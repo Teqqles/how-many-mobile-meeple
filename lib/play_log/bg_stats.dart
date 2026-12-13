@@ -67,14 +67,20 @@ Map<String, dynamic> _playData(
     for (final player in entry.players)
       {
         'name': player.name,
-        // Players have no id here; people are told apart by name alone.
-        'sourcePlayerId': player.name.toLowerCase(),
+        'sourcePlayerId': _playerId(player),
         // Not recorded here, but the app rejects a play without it.
         'startPlayer': false,
         'winner': player.won,
         'score': ?player.score,
       },
   ],
+};
+
+/// What BG Stats remembers a player by: their BGG username, else only a name.
+/// Marked as one, so that it is never taken for someone else's name.
+String _playerId(PlayerResult player) => switch (player.username) {
+  final username? => 'bgg:${username.toLowerCase()}',
+  null => player.name.toLowerCase(),
 };
 
 bool? _lowestWins(PlayLogEntry entry) => lowestScoreWins([

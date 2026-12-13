@@ -163,6 +163,38 @@ void main() {
     });
   });
 
+  testWidgets('keeps the BGG username of a suggested player', (tester) async {
+    await openPicker(tester);
+    model.setPlaysForTest(
+      playsData: {
+        1: PlayData(
+          gameId: 1,
+          gameName: 'Wingspan',
+          totalPlays: 1,
+          plays: [
+            BggPlay(
+              playId: 1,
+              date: DateTime(2026),
+              players: [BggPlayer(name: 'Ann Lee', username: 'annl')],
+            ),
+          ],
+        ),
+      },
+      collectionGameIds: const {},
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Wingspan'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Ann Lee'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Save play'));
+    await tester.tap(find.text('Save play'));
+    await tester.pumpAndSettle();
+
+    final player = PlayLogService.cached!.entries.single.players.single;
+    expect((player.name, player.username), ('Ann Lee', 'annl'));
+  });
+
   testWidgets('dismissing the picker logs nothing', (tester) async {
     await openPicker(tester);
     await tester.binding.handlePopRoute();

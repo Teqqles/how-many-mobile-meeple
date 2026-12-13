@@ -127,4 +127,19 @@ void main() {
     final sent = _dataOf(_entry(comments: '🏆' * 600))['comments'] as String;
     expect(sent, '${'🏆' * 499}…');
   });
+
+  test('knows a player by BGG username, however their name is written', () {
+    final data = _dataOf(
+      _entry(
+        players: [
+          PlayerResult(name: 'Steve', username: 'SteveW'),
+          PlayerResult(name: 'stevew'),
+        ],
+      ),
+    );
+    expect(
+      [for (final player in data['players'] as List) player['sourcePlayerId']],
+      ['bgg:stevew', 'stevew'],
+    );
+  });
 }

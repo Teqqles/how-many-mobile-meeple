@@ -15,6 +15,7 @@ import 'package:how_many_mobile_meeple/play_log/duplicate_plays.dart';
 import 'package:how_many_mobile_meeple/play_log/play_log_entry.dart';
 import 'package:how_many_mobile_meeple/play_log/play_log_service.dart';
 import 'package:how_many_mobile_meeple/play_log/player_suggestions.dart';
+import 'package:how_many_mobile_meeple/play_log/player_usernames.dart';
 import 'package:how_many_mobile_meeple/platform/web/url_fragment_extractor.dart';
 import 'package:how_many_mobile_meeple/storage/preferences_history_interface.dart';
 import 'package:how_many_mobile_meeple/storage/storage_factory.dart';
@@ -242,6 +243,23 @@ class AppModel extends ChangeNotifier {
         ),
   ];
 
+  /// The BGG username of the player called [name], where plays give just one.
+  String? bggUsernameOf(String name) {
+    final key = (_playsData, _playLog, _playLogVersion, _primaryPlayer);
+    if (key != _usernamesKey) {
+      _usernames = usernamesByName(
+        bggPlays: [for (final record in bggPlays) record.play],
+        logged: _playLog?.entries ?? const [],
+        primaryPlayer: _primaryPlayer,
+      );
+      _usernamesKey = key;
+    }
+    return _usernames[name.trim().toLowerCase()];
+  }
+
+  Map<String, String> _usernames = const {};
+  Object? _usernamesKey;
+
   /// Plays logged here that BGG has too, as the logged play's id by BGG play
   /// id. Wherever the two are put together, these count once.
   Map<int, String> get loggedIdsByBggPlayId => _duplicates.ids;
@@ -332,7 +350,7 @@ class AppModel extends ChangeNotifier {
           minutes: entry.minutes ?? 0,
           opponents: [
             for (final player in entry.players)
-              if (!isSelf(player.name)) player.name,
+              if (!player.isUser(isSelf)) player.name,
           ],
         ),
     ];

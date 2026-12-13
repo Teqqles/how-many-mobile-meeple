@@ -44,6 +44,9 @@ class LogPlayDialog extends StatefulWidget {
 
   final LinkOpener openLink;
 
+  /// Finds a player's BGG username, to keep with their name.
+  final String? Function(String name)? usernameOf;
+
   const LogPlayDialog({
     super.key,
     this.game,
@@ -54,6 +57,7 @@ class LogPlayDialog extends StatefulWidget {
     this.locations = const [],
     this.locator,
     this.openLink = openOutsideApp,
+    this.usernameOf,
   }) : assert(
          game != null || existing != null,
          'Provide a game to log or an entry to edit',
@@ -79,6 +83,7 @@ class LogPlayDialog extends StatefulWidget {
     List<String> locations = const [],
     Locator? locator,
     LinkOpener openLink = openOutsideApp,
+    String? Function(String name)? usernameOf,
   }) {
     return showModalBottomSheet<PlayLogEntry>(
       context: context,
@@ -97,6 +102,7 @@ class LogPlayDialog extends StatefulWidget {
           locations: locations,
           locator: locator ?? deviceLocator,
           openLink: openLink,
+          usernameOf: usernameOf,
         ),
       ),
     );
@@ -218,6 +224,7 @@ class _LogPlayDialogState extends State<LogPlayDialog> {
     final current = _players[index];
     _players[index] = PlayerResult(
       name: current.name,
+      username: current.username,
       won: current.won,
       score: int.tryParse(value.trim()),
     );
@@ -282,7 +289,7 @@ class _LogPlayDialogState extends State<LogPlayDialog> {
     if ((location, _position) case (final name?, final position?)) {
       unawaited(Places.remember(name, position).catchError((_) {}));
     }
-    return PlayLogEntry(
+    final entry = PlayLogEntry(
       id:
           widget.existing?.id ??
           DateTime.now().microsecondsSinceEpoch.toString(),
@@ -295,6 +302,8 @@ class _LogPlayDialogState extends State<LogPlayDialog> {
       location: location,
       comments: _textOrNull(_commentsController),
     );
+    final usernameOf = widget.usernameOf;
+    return usernameOf == null ? entry : entry.withUsernames(usernameOf);
   }
 
   @override

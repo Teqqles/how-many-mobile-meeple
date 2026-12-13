@@ -7,26 +7,47 @@ class PlayerResult {
   final bool won;
   final int? score;
 
-  PlayerResult({required this.name, this.won = false, this.score});
+  /// Their BGG username, when known. Tells people apart where names can't.
+  final String? username;
 
-  PlayerResult copyWith({String? name, bool? won, int? score}) => PlayerResult(
+  PlayerResult({
+    required this.name,
+    this.won = false,
+    this.score,
+    this.username,
+  });
+
+  PlayerResult copyWith({
+    String? name,
+    bool? won,
+    int? score,
+    String? username,
+  }) => PlayerResult(
     name: name ?? this.name,
+    username: username ?? this.username,
     won: won ?? this.won,
     score: score ?? this.score,
   );
 
+  /// Whether [isSelf], which tells the user's names from others', knows this
+  /// player by name or username.
+  bool isUser(bool Function(String) isSelf) =>
+      isSelf(name) || (username != null && isSelf(username!));
+
   // Stored with short keys to keep the persisted log compact: n=name, w=won,
-  // s=score. Defaults (won=false, no score) are omitted entirely.
+  // s=score, u=username. Defaults (won=false, no score) are omitted entirely.
   factory PlayerResult.fromJson(Map<String, dynamic> json) => PlayerResult(
     name: (json['n'] ?? json['name']) as String,
     won: json['w'] == 1 || json['w'] == true || json['won'] == true,
     score: json['s'] ?? json['score'],
+    username: json['u'] as String?,
   );
 
   Map<String, dynamic> toJson() => {
     'n': name,
     if (won) 'w': 1,
     if (score != null) 's': score,
+    'u': ?username,
   };
 }
 
@@ -58,6 +79,16 @@ class PlayLogEntry {
     this.location,
     this.comments,
   });
+
+  /// This play with players' usernames filled in from [usernameOf] where they
+  /// aren't known yet.
+  PlayLogEntry withUsernames(String? Function(String name) usernameOf) =>
+      withPlayers([
+        for (final player in players)
+          player.username == null
+              ? player.copyWith(username: usernameOf(player.name))
+              : player,
+      ]);
 
   PlayLogEntry withPlayers(List<PlayerResult> players) => PlayLogEntry(
     id: id,

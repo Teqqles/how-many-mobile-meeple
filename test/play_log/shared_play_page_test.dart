@@ -116,8 +116,8 @@ void main() {
 
     final players = PlayLogService.cached!.entries.single.players;
     expect(
-      [for (final p in players) (p.name, p.score)],
-      [('Ann', 80), ('bobby99', 71)],
+      [for (final p in players) (p.name, p.username, p.score)],
+      [('Ann', null, 80), ('bobby99', 'bobby99', 71)],
     );
   });
 
@@ -159,5 +159,13 @@ void main() {
     await open(tester, 'broken');
     expect(find.text("This link doesn't work"), findsOneWidget);
     expect(find.text('Add to my plays'), findsNothing);
+  });
+
+  testWidgets('knows the user by BGG username without asking', (tester) async {
+    final play = _play.withPlayers([
+      PlayerResult(name: 'Bob', username: 'Bobby99'),
+    ]);
+    await open(tester, sharedPlayData(play), user: 'bobby99');
+    expect(find.text('Which one is you?'), findsNothing);
   });
 }

@@ -19,7 +19,7 @@ void main() {
     playedAt: DateTime(2026, 3, 4, 19, 5),
     players: [
       PlayerResult(name: 'Ann', won: true, score: 80),
-      PlayerResult(name: 'Zoë'),
+      PlayerResult(name: 'Zoë', username: 'zoe_1'),
     ],
     minutes: 70,
     location: 'Home',

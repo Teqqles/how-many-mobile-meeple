@@ -120,4 +120,30 @@ void main() {
       {9: 'a'},
     );
   });
+
+  test('recognises a renamed player by username', () {
+    final logged = PlayLogEntry(
+      id: 'a',
+      gameId: 1,
+      name: 'Game',
+      playedAt: _evening,
+      players: [PlayerResult(name: 'Steve', username: 'SteveW')],
+    );
+    BggPlayRecord by(int id, String name, String username) => BggPlayRecord(
+      gameId: 1,
+      gameName: 'Game',
+      play: BggPlay(
+        playId: id,
+        date: DateTime(2026, 5),
+        players: [BggPlayer(name: name, username: username)],
+      ),
+    );
+    expect(
+      loggedIdsByBggPlay(
+        [logged],
+        [by(8, 'Ann', ''), by(9, 'Stephen', 'stevew')],
+      ),
+      {9: 'a'},
+    );
+  });
 }

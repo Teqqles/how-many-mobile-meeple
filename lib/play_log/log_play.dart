@@ -37,6 +37,7 @@ Future<void> logPlayOf(BuildContext context, GameRef game) async {
     changes: Listenable.merge([model, model.minPlaytimeLookups]),
     primaryPlayer: model.primaryPlayerName,
     locations: service.locations,
+    usernameOf: model.bggUsernameOf,
   );
   if (entry == null) return;
   service.logPlay(entry);

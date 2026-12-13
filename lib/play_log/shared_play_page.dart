@@ -92,7 +92,7 @@ class _SharedPlayPageState extends State<SharedPlayPage> with AppPage {
         !saved &&
         model.primaryPlayerName != null &&
         entry.players.isNotEmpty &&
-        !entry.players.any((player) => isSelf(player.name));
+        !entry.players.any((player) => player.isUser(isSelf));
     return Center(
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 480),
@@ -225,13 +225,16 @@ class _SharedPlayPageState extends State<SharedPlayPage> with AppPage {
 
   void _save(PlayLogEntry entry, PlayLogService service) {
     final self = _self;
-    final name = AppModel.of(context, listen: false).primaryPlayerName;
+    final model = AppModel.of(context, listen: false);
+    final name = model.primaryPlayerName;
     service.logPlay(
       self == null || name == null
           ? entry
           : entry.withPlayers([
               for (final (index, player) in entry.players.indexed)
-                index == self ? player.copyWith(name: name) : player,
+                index == self
+                    ? player.copyWith(name: name, username: model.primaryPlayer)
+                    : player,
             ]),
     );
     ScaffoldMessenger.of(context)

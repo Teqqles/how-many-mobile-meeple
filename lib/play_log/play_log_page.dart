@@ -60,7 +60,7 @@ class _HistoryItem {
     date: playedOn,
     place: placeOf([
       for (final player in local?.players ?? const <PlayerResult>[])
-        (isSelf: isSelf(player.name), won: player.won, score: player.score),
+        (isSelf: player.isUser(isSelf), won: player.won, score: player.score),
       for (final player in bgg?.play.players ?? const <BggPlayer>[])
         (
           isSelf: isSelf(player.username) || isSelf(player.name),
@@ -448,7 +448,8 @@ class _PlayLogPageState extends State<PlayLogPage> with AppPage {
               errorBuilder: (_, _, _) => const Icon(Icons.send_outlined),
             ),
             tooltip: 'Post to BG Stats',
-            onPressed: () => widget.openLink(bgStatsLink(entry)),
+            onPressed: () =>
+                widget.openLink(bgStatsLink(_withUsernames(entry))),
           ),
         // A menu, as a third button would squeeze the play on a small phone.
         PopupMenuButton<VoidCallback>(
@@ -457,7 +458,8 @@ class _PlayLogPageState extends State<PlayLogPage> with AppPage {
           onSelected: (action) => action(),
           itemBuilder: (context) => [
             PopupMenuItem(
-              value: () => SharePlayDialog.show(this.context, entry),
+              value: () =>
+                  SharePlayDialog.show(this.context, _withUsernames(entry)),
               child: const ListTile(
                 leading: Icon(Icons.qr_code_2),
                 title: Text('Share play'),
@@ -478,6 +480,10 @@ class _PlayLogPageState extends State<PlayLogPage> with AppPage {
       ],
     );
   }
+
+  /// [entry] with usernames learned since it was logged.
+  PlayLogEntry _withUsernames(PlayLogEntry entry) =>
+      entry.withUsernames(AppModel.of(context, listen: false).bggUsernameOf);
 
   Widget _bggBadge(BuildContext context) {
     // The BGG logo asset is a single white shape; tint it with the theme
@@ -503,6 +509,7 @@ class _PlayLogPageState extends State<PlayLogPage> with AppPage {
       changes: model,
       locations: _service!.locations,
       openLink: widget.openLink,
+      usernameOf: model.bggUsernameOf,
     );
     if (updated != null) _service!.update(updated);
   }

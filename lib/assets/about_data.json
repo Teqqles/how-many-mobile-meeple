@@ -1,6 +1,11 @@
 {
-  "version": "3.13.0",
+  "version": "3.13.1",
   "recent_changes": [
+    {
+      "type": "fix",
+      "scope": "",
+      "description": "let BG Stats import plays posted from here"
+    },
     {
       "type": "feat",
       "scope": "",

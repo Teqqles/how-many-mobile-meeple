@@ -3,6 +3,11 @@
 All notable changes to this project are documented here.
 This file is auto-generated from conventional commits on each release.
 
+## [v3.14.0] - 2026-12-13
+
+### Added
+- share a play with friends by QR code or link
+
 ## [v3.13.1] - 2026-12-13
 
 ### Fixed

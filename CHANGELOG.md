@@ -3,6 +3,11 @@
 All notable changes to this project are documented here.
 This file is auto-generated from conventional commits on each release.
 
+## [v3.12.0] - 2026-12-13
+
+### Added
+- play details, remembered places and finish cups
+
 ## [v3.11.0] - 2026-12-12
 
 ### Added

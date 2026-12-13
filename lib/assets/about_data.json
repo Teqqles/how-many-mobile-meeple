@@ -1,6 +1,11 @@
 {
-  "version": "3.12.0",
+  "version": "3.13.0",
   "recent_changes": [
+    {
+      "type": "feat",
+      "scope": "",
+      "description": "post plays to BG Stats, or log them there instead"
+    },
     {
       "type": "feat",
       "scope": "",

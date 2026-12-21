@@ -5,7 +5,8 @@ import 'package:how_many_mobile_meeple/model/play_card.dart';
 typedef PageOpener = void Function(int page);
 
 /// A game's play card as a "Quick reference" panel, folded until tapped:
-/// the goal, how it ends, setup, the turn, scoring and what people forget.
+/// the goal and how it ends, the turn order, key rules, what the symbols
+/// mean and what people forget, with setup and scoring folded away.
 /// Each line names its rulebook page, as a link when [openPage] is given.
 /// [initiallyExpanded] starts it open, for where it is the only thing shown.
 class PlayCardPanel extends StatelessWidget {
@@ -84,29 +85,74 @@ class PlayCardPanel extends StatelessWidget {
     if (card.goal != null) _Section('Goal', [_Prose(card.goal!)]),
     if (card.gameEnd != null)
       _Section('Game end', [_Line(card.gameEnd!, openPage)]),
-    if (card.setup.isNotEmpty)
-      _Section('Setup', [
-        for (final (index, line) in card.setup.indexed)
-          _Line(line, openPage, marker: '${index + 1}.'),
-      ]),
-    if (card.turnSummary != null || card.phases.isNotEmpty)
-      _Section('On your turn', [
+    if (card.turnSummary != null || card.sequences.isNotEmpty)
+      _Section('Turn order', [
         if (card.turnSummary != null) _Prose(card.turnSummary!),
-        for (final phase in card.phases) ...[
-          _PhaseName(phase.name),
-          for (final step in phase.steps) _Line(step, openPage),
-        ],
+        for (final sequence in card.topSequences)
+          _SequenceView(
+            sequence: sequence,
+            card: card,
+            openPage: openPage,
+            opened: {sequence.name.toLowerCase()},
+          ),
       ]),
-    if (card.scoring.isNotEmpty)
-      _Section('Scoring', [
-        for (final line in card.scoring) _Line(line, openPage),
+    if (card.rules.isNotEmpty)
+      _Section('Rules', [
+        for (final rule in card.rules) _EntryLine(rule, openPage),
+      ]),
+    if (card.symbols.isNotEmpty)
+      _Section('Symbols', [
+        for (final symbol in card.symbols) _EntryLine(symbol, openPage),
       ]),
     if (card.oftenForgotten.isNotEmpty)
       _Section('Often forgotten', [
         for (final line in card.oftenForgotten)
           _Line(line, openPage, marker: '!'),
       ], highlight: true),
+    if (card.setup.isNotEmpty || card.scoring.isNotEmpty)
+      _SetupAndScoring(card: card, openPage: openPage),
   ];
+}
+
+/// Setup and scoring matter less mid-game, so they stay folded.
+class _SetupAndScoring extends StatelessWidget {
+  final PlayCard card;
+  final PageOpener? openPage;
+
+  const _SetupAndScoring({required this.card, required this.openPage});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.only(top: 6),
+      child: ExpansionTile(
+        key: const ValueKey('play-card-setup-scoring'),
+        shape: const Border(),
+        collapsedShape: const Border(),
+        tilePadding: EdgeInsets.zero,
+        childrenPadding: EdgeInsets.zero,
+        expandedCrossAxisAlignment: CrossAxisAlignment.start,
+        title: Text(
+          'Setup and scoring',
+          style: theme.textTheme.labelLarge?.copyWith(
+            color: theme.colorScheme.primary,
+          ),
+        ),
+        children: [
+          if (card.setup.isNotEmpty)
+            _Section('Setup', [
+              for (final (index, line) in card.setup.indexed)
+                _Line(line, openPage, marker: '${index + 1}.'),
+            ]),
+          if (card.scoring.isNotEmpty)
+            _Section('Scoring', [
+              for (final line in card.scoring) _Line(line, openPage),
+            ]),
+        ],
+      ),
+    );
+  }
 }
 
 class _Section extends StatelessWidget {
@@ -162,18 +208,210 @@ class _Prose extends StatelessWidget {
   );
 }
 
-class _PhaseName extends StatelessWidget {
-  final String name;
+/// A sequence: its name, when it applies, how its steps are taken, then the
+/// steps, numbered when in order. A step that opens into another sequence
+/// shows that sequence under it, once: [opened] stops a loop.
+class _SequenceView extends StatelessWidget {
+  static const int maxDepth = 3;
 
-  const _PhaseName(this.name);
+  final CardSequence sequence;
+  final PlayCard card;
+  final PageOpener? openPage;
+  final Set<String> opened;
+  final int depth;
+
+  const _SequenceView({
+    required this.sequence,
+    required this.card,
+    required this.openPage,
+    required this.opened,
+    this.depth = 0,
+  });
 
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(top: 4, bottom: 2),
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final howTaken = switch (sequence.order) {
+      StepOrder.inOrder => null,
+      StepOrder.anyOrder => 'In any order',
+      StepOrder.choose => 'Choose ${sequence.choose ?? 'one'}',
+    };
+    return Padding(
+      padding: EdgeInsets.only(top: 6, left: depth == 0 ? 0 : 20),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Wrap(
+            spacing: 6,
+            runSpacing: 2,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              Text(
+                sequence.name,
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              if (sequence.appliesTo != null)
+                _Tag(
+                  sequence.appliesTo!,
+                  scheme.secondaryContainer,
+                  scheme.onSecondaryContainer,
+                ),
+            ],
+          ),
+          if (howTaken != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 2),
+              child: Text(
+                howTaken,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: scheme.onSurfaceVariant,
+                  fontStyle: FontStyle.italic,
+                ),
+              ),
+            ),
+          const SizedBox(height: 2),
+          for (final (index, step) in sequence.steps.indexed) ...[
+            _StepLine(
+              step,
+              openPage,
+              marker: switch (sequence.order) {
+                StepOrder.inOrder => '${index + 1}.',
+                StepOrder.anyOrder => '•',
+                StepOrder.choose => '◇',
+              },
+            ),
+            for (final detail in step.details)
+              Padding(
+                padding: const EdgeInsets.only(left: 20),
+                child: _Line(detail, openPage, marker: '–'),
+              ),
+            if (depth < maxDepth)
+              for (final name in step.expands)
+                if (!opened.contains(name.toLowerCase()))
+                  if (card.sequenceNamed(name) case final inner?)
+                    _SequenceView(
+                      sequence: inner,
+                      card: card,
+                      openPage: openPage,
+                      opened: {...opened, name.toLowerCase()},
+                      depth: depth + 1,
+                    ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// A step: who acts, what they do, when it applies, and whether it may be
+/// skipped, ending in its rulebook page.
+class _StepLine extends StatelessWidget {
+  final CardStep step;
+  final PageOpener? openPage;
+  final String marker;
+
+  const _StepLine(this.step, this.openPage, {required this.marker});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final style = theme.textTheme.bodyMedium;
+    final muted = style?.copyWith(color: scheme.onSurfaceVariant);
+    final page = step.page;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 4),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(width: 20, child: Text(marker, style: style)),
+          Expanded(
+            child: Text.rich(
+              TextSpan(
+                style: style,
+                children: [
+                  if (step.who != null)
+                    TextSpan(
+                      text: '${step.who}: ',
+                      style: const TextStyle(fontWeight: FontWeight.w600),
+                    ),
+                  TextSpan(text: step.text),
+                  if (step.condition != null)
+                    TextSpan(text: ' (${step.condition})', style: muted),
+                  if (step.optional)
+                    TextSpan(
+                      text: ' · optional',
+                      style: muted?.copyWith(fontStyle: FontStyle.italic),
+                    ),
+                ],
+              ),
+            ),
+          ),
+          if (page != null) _PageLink(page, openPage, scheme),
+        ],
+      ),
+    );
+  }
+}
+
+/// A rule or symbol: its name in bold, then one line on it.
+class _EntryLine extends StatelessWidget {
+  final CardEntry entry;
+  final PageOpener? openPage;
+
+  const _EntryLine(this.entry, this.openPage);
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final page = entry.page;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 4),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(
+            child: Text.rich(
+              TextSpan(
+                style: theme.textTheme.bodyMedium,
+                children: [
+                  TextSpan(
+                    text: '${entry.name}: ',
+                    style: const TextStyle(fontWeight: FontWeight.w600),
+                  ),
+                  TextSpan(text: entry.text),
+                ],
+              ),
+            ),
+          ),
+          if (page != null) _PageLink(page, openPage, theme.colorScheme),
+        ],
+      ),
+    );
+  }
+}
+
+class _Tag extends StatelessWidget {
+  final String label;
+  final Color background;
+  final Color foreground;
+
+  const _Tag(this.label, this.background, this.foreground);
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+    decoration: BoxDecoration(
+      color: background,
+      borderRadius: BorderRadius.circular(4),
+    ),
     child: Text(
-      name,
-      style: Theme.of(context).textTheme.bodyMedium
-          ?.copyWith(fontWeight: FontWeight.w600),
+      label,
+      style: Theme.of(context).textTheme.labelSmall
+          ?.copyWith(color: foreground),
     ),
   );
 }

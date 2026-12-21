@@ -5,6 +5,7 @@ import 'package:how_many_mobile_meeple/components/feature_drawer.dart';
 import 'package:how_many_mobile_meeple/components/plays_loading_indicator.dart';
 import 'package:how_many_mobile_meeple/components/expansion_parents_section.dart';
 import 'package:how_many_mobile_meeple/components/game_expansions_section.dart';
+import 'package:how_many_mobile_meeple/components/game_guides_rail.dart';
 import 'package:how_many_mobile_meeple/components/game_image_with_stats.dart';
 import 'package:how_many_mobile_meeple/components/recommendations_widget.dart';
 import 'package:how_many_mobile_meeple/favourites/game_action_buttons.dart';
@@ -82,35 +83,41 @@ class _GameDetailPageState extends State<GameDetailPage>
 
   Widget _buildGameDisplay(BuildContext context, Game game) {
     final model = Provider.of<AppModel>(context, listen: false);
-    return SingleChildScrollView(
-      child: Center(
-        child: Container(
-          width: getScreenWidthPercentageInPixels(
-            context,
-            ScreenTools.eightyPercentScreen,
-          ),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              AppDefaultPadding(
-                child: Text(
-                  game.name,
-                  style: TextStyle(fontWeight: FontWeight.bold),
-                  textAlign: TextAlign.center,
+    // The guides rail pins to the bottom right; the page leaves room under
+    // its last section so it can scroll clear of the rail.
+    return GameGuidesRailHost(
+      gameId: game.id,
+      builder: (context, clearance) => SingleChildScrollView(
+        padding: EdgeInsets.only(bottom: clearance),
+        child: Center(
+          child: Container(
+            width: getScreenWidthPercentageInPixels(
+              context,
+              ScreenTools.eightyPercentScreen,
+            ),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                AppDefaultPadding(
+                  child: Text(
+                    game.name,
+                    style: TextStyle(fontWeight: FontWeight.bold),
+                    textAlign: TextAlign.center,
+                  ),
                 ),
-              ),
-              AppDefaultPadding(child: GameImageWithStats(game: game)),
-              GameActionButtons(game: game),
-              // An expansion links back to the games it expands and lists its
-              // siblings; a base game lists its own expansions. Similar games
-              // follow either way.
-              if (game.isExpansion && game.expands.isNotEmpty)
-                ExpansionParentsSection(expansion: game)
-              else if (!game.isExpansion)
-                GameExpansionsSection(baseGame: game),
-              RecommendationsWidget(sourceGame: game, model: model),
-            ],
+                AppDefaultPadding(child: GameImageWithStats(game: game)),
+                GameActionButtons(game: game),
+                // An expansion links back to the games it expands and lists its
+                // siblings; a base game lists its own expansions. Similar games
+                // follow either way.
+                if (game.isExpansion && game.expands.isNotEmpty)
+                  ExpansionParentsSection(expansion: game)
+                else if (!game.isExpansion)
+                  GameExpansionsSection(baseGame: game),
+                RecommendationsWidget(sourceGame: game, model: model),
+              ],
+            ),
           ),
         ),
       ),

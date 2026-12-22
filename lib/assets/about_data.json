@@ -1,6 +1,11 @@
 {
-  "version": "3.17.1",
+  "version": "3.18.0",
   "recent_changes": [
+    {
+      "type": "feat",
+      "scope": "",
+      "description": "hide play features for people who don't track plays"
+    },
     {
       "type": "feat",
       "scope": "",
@@ -268,11 +273,6 @@
       "labels": []
     },
     {
-      "number": 89,
-      "title": "Setting to hide Shelf of Shame and play stats",
-      "labels": []
-    },
-    {
       "number": 73,
       "title": "Collection overlap - Games we both own",
       "labels": []
@@ -285,6 +285,11 @@
     {
       "number": 68,
       "title": "Game detail page shows a synopsis",
+      "labels": []
+    },
+    {
+      "number": 61,
+      "title": "List screen should show current filtering",
       "labels": []
     }
   ]

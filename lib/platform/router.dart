@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:how_many_mobile_meeple/favourites/favourites_service.dart';
 import 'package:how_many_mobile_meeple/favourites/ignored_games_service.dart';
+import 'package:how_many_mobile_meeple/model/game.dart';
 import 'package:how_many_mobile_meeple/model/game_night.dart';
 import 'package:how_many_mobile_meeple/model/item.dart';
 import 'package:how_many_mobile_meeple/model/model.dart';
@@ -23,6 +24,8 @@ import 'package:how_many_mobile_meeple/settings_summary_page.dart'
     deferred as settings_page;
 import 'package:how_many_mobile_meeple/shelf_of_shame/shelf_of_shame_page.dart'
     deferred as shelf_of_shame;
+import 'package:how_many_mobile_meeple/year_in_review/year_in_review_page.dart'
+    deferred as year_in_review;
 
 class Router {
   static const String homeRoute = '/';
@@ -30,6 +33,7 @@ class Router {
   static const String randomRoute = '/random';
   static const String settingsRoute = '/settings';
   static const String gameDetailRoute = '/game';
+  static const String expansionRoute = '/expansion';
   static const String favouritesRoute = '/favourites';
   static const String ignoredRoute = '/ignored';
   static const String playLogRoute = '/play-log';
@@ -37,10 +41,38 @@ class Router {
   static const String helpRoute = '/help';
   static const String shelfOfShameRoute = '/shelf-of-shame';
   static const String insightsRoute = '/insights';
+  static const String yearInReviewRoute = '/year-in-review';
 
   /// Path prefix for a shared Game Night link, e.g. `/gameNight/teqqles`. The
   /// prefix - not a query flag - is what puts the recipient in Game Night mode.
   static const String gameNightRoute = '/gameNight';
+
+  /// Pages whose links never carry an encoded collection. A trailing segment
+  /// on these is a page parameter (a game id, a username, a help section, a
+  /// year), never a collection - reading it as one seeds a bogus source.
+  /// A collection link can be any bare name (`/teqqles`), so a new page's
+  /// route must be listed here too.
+  static const List<String> pageRoutes = [
+    settingsRoute,
+    gameDetailRoute,
+    expansionRoute,
+    favouritesRoute,
+    ignoredRoute,
+    playLogRoute,
+    aboutRoute,
+    helpRoute,
+    shelfOfShameRoute,
+    insightsRoute,
+    yearInReviewRoute,
+  ];
+
+  /// Whether [location] is one of [pageRoutes], bare or with parameters.
+  static bool isPageRoute(String location) {
+    final path = location.split('?').first;
+    return pageRoutes.any(
+      (route) => path == route || path.startsWith('$route/'),
+    );
+  }
 
   /// Bare routes that carry no encoded model. [UrlFragmentExtractor] uses this
   /// to tell a plain navigation target (`/list`, `/gameNight`) from a
@@ -95,35 +127,35 @@ class Router {
       ),
       GoRoute(
         path: '$gameNightRoute/:payload',
-        pageBuilder: (_, state) => _page(state, pages.homePage()),
+        pageBuilder: (_, state) => page(state, pages.homePage()),
       ),
       GoRoute(
         path: listRoute,
         pageBuilder: (_, state) =>
-            _page(state, _deferred(pages.listGamesLoader, pages.listGamesPage)),
+            page(state, _deferred(pages.listGamesLoader, pages.listGamesPage)),
       ),
       GoRoute(
         path: '$listRoute/:payload',
         pageBuilder: (_, state) =>
-            _page(state, _deferred(pages.listGamesLoader, pages.listGamesPage)),
+            page(state, _deferred(pages.listGamesLoader, pages.listGamesPage)),
       ),
       GoRoute(
         path: randomRoute,
-        pageBuilder: (_, state) => _page(
+        pageBuilder: (_, state) => page(
           state,
           _deferred(pages.randomGameLoader, pages.randomGamePage),
         ),
       ),
       GoRoute(
         path: '$randomRoute/:payload',
-        pageBuilder: (_, state) => _page(
+        pageBuilder: (_, state) => page(
           state,
           _deferred(pages.randomGameLoader, pages.randomGamePage),
         ),
       ),
       GoRoute(
         path: settingsRoute,
-        pageBuilder: (_, state) => _page(
+        pageBuilder: (_, state) => page(
           state,
           _deferred(
             settings_page.loadLibrary,
@@ -133,7 +165,7 @@ class Router {
       ),
       GoRoute(
         path: favouritesRoute,
-        pageBuilder: (_, state) => _page(
+        pageBuilder: (_, state) => page(
           state,
           _deferred(
             game_list.loadLibrary,
@@ -149,7 +181,7 @@ class Router {
       ),
       GoRoute(
         path: ignoredRoute,
-        pageBuilder: (_, state) => _page(
+        pageBuilder: (_, state) => page(
           state,
           _deferred(
             game_list.loadLibrary,
@@ -165,14 +197,14 @@ class Router {
       ),
       GoRoute(
         path: playLogRoute,
-        pageBuilder: (_, state) => _page(
+        pageBuilder: (_, state) => page(
           state,
           _deferred(play_log.loadLibrary, () => play_log.PlayLogPage()),
         ),
       ),
       GoRoute(
         path: insightsRoute,
-        pageBuilder: (_, state) => _page(
+        pageBuilder: (_, state) => page(
           state,
           _deferred(
             collection_insights.loadLibrary,
@@ -181,9 +213,21 @@ class Router {
         ),
       ),
       GoRoute(
+        path: yearInReviewRoute,
+        pageBuilder: (_, state) => _yearInReviewPage(state),
+      ),
+      GoRoute(
+        path: '$yearInReviewRoute/:user',
+        pageBuilder: (_, state) => _yearInReviewPage(state),
+      ),
+      GoRoute(
+        path: '$yearInReviewRoute/:user/:year',
+        pageBuilder: (_, state) => _yearInReviewPage(state),
+      ),
+      GoRoute(
         path: aboutRoute,
         pageBuilder: (_, state) =>
-            _page(state, _deferred(about.loadLibrary, () => about.AboutPage())),
+            page(state, _deferred(about.loadLibrary, () => about.AboutPage())),
       ),
       GoRoute(
         path: helpRoute,
@@ -218,11 +262,31 @@ class Router {
         pageBuilder: (_, state) =>
             _gameDetailPage(state, state.pathParameters['id']),
       ),
+      // An expansion has its own path but the same page, which shows the games
+      // it expands once it loads.
+      GoRoute(
+        path: '$expansionRoute/:id',
+        pageBuilder: (_, state) =>
+            _gameDetailPage(state, state.pathParameters['id']),
+      ),
+      GoRoute(
+        path: '$expansionRoute/:name/:id',
+        pageBuilder: (_, state) =>
+            _gameDetailPage(state, state.pathParameters['id']),
+      ),
     ];
   }
 
-  static Page<dynamic> _page(GoRouterState state, Widget child) =>
-      MaterialPage(key: ValueKey(state.uri.toString()), child: child);
+  /// Keys the page by go_router's page key and the full location. The location
+  /// remounts a re-visited shared link whose query changed; the page key keeps
+  /// each push distinct, so pushing a location already on the stack (game,
+  /// then its expansion, then the game again) does not give the Navigator two
+  /// pages with one key.
+  @visibleForTesting
+  static Page<dynamic> page(GoRouterState state, Widget child) => MaterialPage(
+    key: ValueKey('${state.pageKey.value}|${state.uri}'),
+    child: child,
+  );
 
   /// A fixed key shared by the bare `/` and `/gameNight` routes so toggling the
   /// mode rewrites the URL without remounting, keeping guided-flow step state.
@@ -231,13 +295,37 @@ class Router {
   static Page<dynamic> _homePage(Widget child) =>
       MaterialPage(key: const ValueKey('home'), child: child);
 
-  static Page<dynamic> _helpPage(GoRouterState state, String? section) => _page(
+  static Page<dynamic> _helpPage(GoRouterState state, String? section) => page(
     state,
     _deferred(help.loadLibrary, () => help.HelpPage(initialSectionId: section)),
   );
 
+  static Page<dynamic> _yearInReviewPage(GoRouterState state) => page(
+    state,
+    _deferred(
+      year_in_review.loadLibrary,
+      () => year_in_review.YearInReviewPage(
+        username: switch (state.pathParameters['user']) {
+          final user? => Uri.decodeComponent(user),
+          null => null,
+        },
+        year: int.tryParse(state.pathParameters['year'] ?? ''),
+      ),
+    ),
+  );
+
+  /// The path to [username]'s Year in Review, at [year] if given; without a
+  /// username, the primary player's own.
+  static String yearInReviewPath({String? username, int? year}) => [
+    yearInReviewRoute,
+    if (username != null) ...[
+      '/${Uri.encodeComponent(username)}',
+      if (year != null) '/$year',
+    ],
+  ].join();
+
   static Page<dynamic> _shelfPage(GoRouterState state, String? username) =>
-      _page(
+      page(
         state,
         _deferred(
           shelf_of_shame.loadLibrary,
@@ -248,15 +336,33 @@ class Router {
   static Page<dynamic> _gameDetailPage(GoRouterState state, String? idStr) {
     final gameId = int.tryParse(idStr ?? '');
     if (gameId == null) {
-      return _page(state, Pages.platformPages().homePage());
+      return page(state, Pages.platformPages().homePage());
     }
-    return _page(
+    return page(
       state,
       _deferred(
         game_detail.loadLibrary,
         () => game_detail.GameDetailPage(gameId: gameId),
       ),
     );
+  }
+
+  /// The detail path for [game]: `/expansion/<name>/<id>` for an expansion,
+  /// `/game/<name>/<id>` otherwise. Spaces in the name become `+`.
+  static String gameDetailPath(Game game) => gameDetailPathFor(
+    name: game.name,
+    id: game.id,
+    isExpansion: game.isExpansion,
+  );
+
+  /// [gameDetailPath] for a game known only by its name and id.
+  static String gameDetailPathFor({
+    required String name,
+    required int id,
+    bool isExpansion = false,
+  }) {
+    final route = isExpansion ? expansionRoute : gameDetailRoute;
+    return '$route/${name.replaceAll(' ', '+')}/$id';
   }
 
   /// Encodes the current model (collection + settings) onto [name] as a

@@ -9,7 +9,12 @@ import 'package:how_many_mobile_meeple/components/plays_loading_indicator.dart';
 import 'package:how_many_mobile_meeple/how_many_meeple_app_bar.dart';
 import 'package:how_many_mobile_meeple/model/collection_analytics.dart';
 import 'package:how_many_mobile_meeple/model/model.dart';
+import 'package:how_many_mobile_meeple/model/owned_expansions.dart';
 import 'package:how_many_mobile_meeple/model/play_insights.dart';
+
+import 'package:how_many_mobile_meeple/year_in_review/year_in_review_banner.dart';
+
+import 'play_calendar.dart';
 
 /// A dashboard summarising the primary player's collection from the analytics
 /// endpoint. Reads [AppModel.collectionAnalytics] reactively and degrades to a
@@ -160,12 +165,21 @@ class _CollectionInsightsPageState extends State<CollectionInsightsPage>
       );
     }
 
-    if (stats != null) _addPlaySections(stats, sections);
+    _addExpansionsSection(model, sections);
 
-    return ListView(padding: const EdgeInsets.all(16), children: sections);
+    if (stats != null) _addPlaySections(model, stats, sections);
+
+    return ListView(
+      padding: const EdgeInsets.all(16),
+      children: [const YearInReviewBanner(), ...sections],
+    );
   }
 
-  void _addPlaySections(PlayInsights stats, List<Widget> sections) {
+  void _addPlaySections(
+    AppModel model,
+    PlayInsights stats,
+    List<Widget> sections,
+  ) {
     if (stats.hasPlays) {
       sections.add(
         _Section(
@@ -188,6 +202,18 @@ class _CollectionInsightsPageState extends State<CollectionInsightsPage>
               StatTile(label: 'Repeated', value: '${stats.playedRepeatedly}'),
             ],
           ),
+        ),
+      );
+    }
+
+    final plays = model.allPlays;
+    if (plays.any((play) => play.date != null)) {
+      sections.add(
+        _Section(
+          key: const ValueKey('insights-play-calendar'),
+          title: 'Play Calendar',
+          subtitle: 'Days you played, from BGG and logged here',
+          child: PlayCalendar(plays: plays, now: DateTime.now()),
         ),
       );
     }
@@ -225,13 +251,73 @@ class _CollectionInsightsPageState extends State<CollectionInsightsPage>
     }
   }
 
+  /// How many expansions the primary player owns, across how many games,
+  /// how many of those games are still unplayed, and the most expanded.
+  /// Absent when they own none.
+  void _addExpansionsSection(AppModel model, List<Widget> sections) {
+    final byBase = model.ownedExpansionsByBase;
+    if (model.ownedExpansionIds.isEmpty) return;
+    final mostExpanded = mostExpandedGames(byBase, model.collectionGameNames);
+    final unplayedExpanded = model.playsLoaded
+        ? byBase.keys
+              .where((id) => model.isInCollection(id) && model.isUnplayed(id))
+              .length
+        : null;
+    sections.add(
+      _Section(
+        key: const ValueKey('insights-expansions'),
+        title: 'Expansions',
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Wrap(
+              spacing: 12,
+              runSpacing: 12,
+              children: [
+                StatTile(
+                  label: 'Expansions Owned',
+                  value: '${model.ownedExpansionIds.length}',
+                ),
+                StatTile(label: 'Games Expanded', value: '${byBase.length}'),
+                if (unplayedExpanded != null)
+                  StatTile(
+                    label: 'Expanded, Unplayed',
+                    value: '$unplayedExpanded',
+                  ),
+              ],
+            ),
+            if (mostExpanded.isNotEmpty) ...[
+              const SizedBox(height: 16),
+              Text(
+                'Most expanded',
+                style: Theme.of(context).textTheme.titleSmall,
+              ),
+              const SizedBox(height: 8),
+              MechanicChips(
+                data: [
+                  for (final g in mostExpanded)
+                    BarDatum(label: g.name, value: g.count),
+                ],
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
   List<BarDatum> _bucketData(List<DistributionBucket> buckets) => [
     for (final b in buckets) BarDatum(label: b.name, value: b.count),
   ];
 }
 
 class _Section extends StatelessWidget {
-  const _Section({required this.title, required this.child, this.subtitle});
+  const _Section({
+    super.key,
+    required this.title,
+    required this.child,
+    this.subtitle,
+  });
 
   final String title;
   final String? subtitle;

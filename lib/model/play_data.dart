@@ -29,6 +29,14 @@ class BggPlayer {
       win: json['win'] == true,
     );
   }
+
+  /// The API's shape, for export.
+  Map<String, dynamic> toJson() => {
+    'name': name,
+    if (username.isNotEmpty) 'username': username,
+    'score': ?score,
+    'win': win,
+  };
 }
 
 /// A single dated play recorded on BGG.
@@ -56,6 +64,14 @@ class BggPlay {
         const [],
   );
 
+  /// The API's shape, for export: the date as `YYYY-MM-DD`.
+  Map<String, dynamic> toJson() => {
+    'play_id': playId,
+    'date': ?date?.toIso8601String().substring(0, 10),
+    'length': length,
+    'players': [for (final player in players) player.toJson()],
+  };
+
   static DateTime? _parseDate(Object? value) {
     if (value is! String || value.isEmpty) return null;
     return DateTime.tryParse(value);
@@ -75,6 +91,13 @@ class BggPlayRecord {
     this.thumbnail,
     required this.play,
   });
+
+  /// The play with its game, for export.
+  Map<String, dynamic> toJson() => {
+    'game_id': gameId,
+    'game_name': gameName,
+    ...play.toJson(),
+  };
 }
 
 class PlayData {

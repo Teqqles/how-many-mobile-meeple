@@ -3,12 +3,15 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 
 import 'api/http_retry_client.dart';
+import 'api/partial_loads.dart';
 import 'app_common.dart';
 
 import 'package:how_many_mobile_meeple/model/game_request.dart';
 import 'package:how_many_mobile_meeple/model/item.dart';
 
 import 'model/game.dart';
+import 'model/owned_expansions.dart';
+import 'model/settings.dart';
 import 'model/game_sources.dart';
 import 'model/games.dart';
 
@@ -31,12 +34,81 @@ class LoadGames {
 
     final loaded = <({Item item, List<Game> games})>[];
     for (var i = 0; i < items.length; i++) {
-      final loadedGames = Games.fromJson(jsonDecode(responses[i].body));
+      final loadedGames = Games.fromJson(jsonDecode(responses[i].body))
+        ..complete = !PartialLoads.isPartial(responses[i]);
       games.addGames(loadedGames);
       loaded.add((item: items[i], games: loadedGames.games));
     }
 
     return (games: games, sources: GameSources.fromSources(loaded));
+  }
+
+  /// Fetches the pool for [request], plus the games only expansions seat
+  /// (see [expansionSeatedGames]).
+  static Future<Games> fetchGamesWithExpansionSeats(
+    GameRequest request,
+    Map<int, List<Game>> ownedExpansionsByBase, [
+    Map<int, Game> ownedBaseGames = const {},
+  ]) async {
+    final games = await fetchGames(request);
+    final extras = await expansionSeatedGames(
+      request,
+      games,
+      ownedExpansionsByBase,
+      ownedBaseGames,
+    );
+    return extras.isEmpty ? games : games.addGames(Games(gamesByName: extras));
+  }
+
+  /// The base games, keyed by name, that [games] - fetched for [request] -
+  /// lacks but that seat the requested player count thanks to expansions the
+  /// primary player owns ([ownedExpansionsByBase], keyed by base game id).
+  /// The API filters on a game's own player counts, so these are fetched again
+  /// without the player filters - every other filter still applies - and kept
+  /// only if the game with its expansions seats the count. No request is made
+  /// unless an owned expansion seats the count for a game [games] lacks.
+  ///
+  /// [ownedBaseGames] - the base games in the primary player's collection, by
+  /// id - narrows that further: a base game that seats the count on its own
+  /// was left out by another filter, so fetching it again cannot help.
+  static Future<Map<String, Game>> expansionSeatedGames(
+    GameRequest request,
+    Games games,
+    Map<int, List<Game>> ownedExpansionsByBase, [
+    Map<int, Game> ownedBaseGames = const {},
+  ]) async {
+    final count = int.tryParse(
+      request.headers[Settings.filterNumberOfPlayers.header!] ?? '',
+    );
+    if (count == null || ownedExpansionsByBase.isEmpty) return const {};
+
+    bool mightSeat(int baseId, List<Game> expansions) {
+      final base = ownedBaseGames[baseId];
+      final seatsAlone = base != null && rangeSeats(base.playerRange, count);
+      return !seatsAlone &&
+          expansions.any((e) => rangeSeats(e.playerRange, count));
+    }
+
+    final present = {for (final g in games.games) g.id};
+    final candidates = {
+      for (final MapEntry(key: baseId, value: expansions)
+          in ownedExpansionsByBase.entries)
+        if (!present.contains(baseId) && mightSeat(baseId, expansions)) baseId,
+    };
+    if (candidates.isEmpty) return const {};
+
+    final unfiltered = Map<String, String>.from(request.headers)
+      ..remove(Settings.filterNumberOfPlayers.header)
+      ..remove(Settings.filterUsingUserRecommendations.header);
+    final everyCount = await fetchGames(
+      GameRequest(items: request.items, headers: unfiltered),
+    );
+    return {
+      for (final game in everyCount.games)
+        if (candidates.contains(game.id) &&
+            seatsWithExpansions(game, ownedExpansionsByBase[game.id]!, count))
+          game.name: game,
+    };
   }
 
   static Future<http.Response> _fetchItem(
@@ -49,7 +121,13 @@ class LoadGames {
             "${AppCommon.boardGameGeekProxyUrl}/${item.itemType.name}/${Uri.encodeComponent(item.name)}",
           );
 
-    final response = await HttpRetryClient.getWithRetry(url, headers: headers);
+    // The pool shows what's cached so far and comes back for the rest (see
+    // the game fetcher in network_content_widget.dart).
+    final response = await HttpRetryClient.getWithRetry(
+      url,
+      headers: headers,
+      acceptPartial: true,
+    );
 
     if (response.statusCode == 200) return response;
 

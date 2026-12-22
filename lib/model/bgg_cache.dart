@@ -83,6 +83,23 @@ class BggCache {
     _remainingPool = _buildWeightedPool();
   }
 
+  /// Adds [extras] to the cached games and to the random draw still under
+  /// way, so they can come up without restarting the cycle or replacing the
+  /// game on screen. Weighted and filtered like the rest of the pool.
+  void addGames(Map<String, Game> extras) {
+    final fresh = Games(
+      gamesByName: {
+        for (final entry in extras.entries)
+          if (!_games.gamesByName.containsKey(entry.key))
+            entry.key: entry.value,
+      },
+    );
+    if (fresh.gamesByName.isEmpty) return;
+    _games.addGames(fresh);
+    // Draws pick a random index, so the new entries need no shuffling in.
+    _remainingPool.addAll(_buildWeightedPool(from: fresh.games));
+  }
+
   Game? randomIncludingIgnored() {
     final pool = _buildWeightedPool(includeIgnored: true);
     if (pool.isEmpty) return null;
@@ -90,11 +107,14 @@ class BggCache {
     return pool[index];
   }
 
-  List<Game> _buildWeightedPool({bool includeIgnored = false}) {
+  List<Game> _buildWeightedPool({
+    bool includeIgnored = false,
+    List<Game>? from,
+  }) {
     final ignoredService = IgnoredGamesService.cached;
     final favouritesService = FavouritesService.cached;
 
-    var pool = _games.games;
+    var pool = from ?? _games.games;
     if (!includeIgnored) {
       pool = pool
           .where((g) => !(ignoredService?.contains(g.id) ?? false))

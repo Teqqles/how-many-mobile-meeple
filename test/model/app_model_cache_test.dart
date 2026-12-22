@@ -3,6 +3,7 @@ library;
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:how_many_mobile_meeple/model/game_request.dart';
+import 'package:how_many_mobile_meeple/model/games.dart';
 import 'package:how_many_mobile_meeple/model/item.dart';
 import 'package:how_many_mobile_meeple/model/model.dart';
 import 'package:how_many_mobile_meeple/model/settings.dart';
@@ -15,6 +16,50 @@ void main() {
 
   setUp(() {
     SharedPreferences.setMockInitialValues({});
+  });
+
+  group('AppModel.mergeIntoCache', () {
+    AppModel modelWith(Games partial) {
+      final model = AppModel()..hasLoadedPersistedData = true;
+      model.items.itemList.add(Item('teqqles'));
+      model.replaceCache(partial, model.buildRequest());
+      return model;
+    }
+
+    test('adds the newcomers and keeps the random pick on screen', () {
+      final model = modelWith(TestHelpers.oneGame()..complete = false);
+      final pick = model.bggCache.random;
+
+      model.mergeIntoCache(TestHelpers.twoGames(), model.buildRequest());
+
+      expect(
+        model.bggCache.games.games.map((g) => g.id),
+        unorderedEquals([1, 2]),
+      );
+      expect(model.bggCache.lastRandom, pick);
+      expect(model.bggCache.games.complete, isTrue);
+    });
+
+    test('stays incomplete while the source is still loading', () {
+      final model = modelWith(TestHelpers.oneGame()..complete = false);
+
+      model.mergeIntoCache(
+        TestHelpers.twoGames()..complete = false,
+        model.buildRequest(),
+      );
+
+      expect(model.bggCache.games.complete, isFalse);
+    });
+
+    test('ignores games fetched for a request since changed', () {
+      final model = modelWith(TestHelpers.oneGame()..complete = false);
+      final stale = model.buildRequest();
+      model.items.itemList.add(Item('dragonc'));
+
+      model.mergeIntoCache(TestHelpers.twoGames(), stale);
+
+      expect(model.bggCache.games.games, hasLength(1));
+    });
   });
 
   group('AppModel.replaceCache stale-response guard', () {

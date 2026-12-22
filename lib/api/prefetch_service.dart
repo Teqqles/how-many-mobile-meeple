@@ -14,18 +14,27 @@ class PrefetchService {
     _warmed.clear();
   }
 
-  static Future<void> warmCache(Item item) async {
-    final key = '${item.itemType.name}:${item.name}';
+  static Future<void> warmCache(Item item) =>
+      warm(item.itemType.name, item.name);
+
+  /// Asks the API to load [username]'s plays and collection ahead of the
+  /// requests for them. A big history can't be fetched within one request:
+  /// prefetched, the collection request answers "still loading" (retried)
+  /// rather than timing out.
+  static Future<void> warmPlayer(String username) async {
+    await (warm('plays', username), warm('collection', username)).wait;
+  }
+
+  /// Asks the API to prefetch [sourceType] [sourceId], once a visit.
+  static Future<void> warm(String sourceType, String sourceId) async {
+    final key = '$sourceType:$sourceId';
     if (!_warmed.add(key)) return;
     final client = _testClient ?? http.Client();
     try {
       await client.post(
         Uri.parse('${AppCommon.boardGameGeekProxyUrl}/prefetch'),
         headers: {'Content-Type': 'application/json'},
-        body: json.encode({
-          'source_type': item.itemType.name,
-          'source_id': item.name,
-        }),
+        body: json.encode({'source_type': sourceType, 'source_id': sourceId}),
       );
     } catch (_) {
       _warmed.remove(key);

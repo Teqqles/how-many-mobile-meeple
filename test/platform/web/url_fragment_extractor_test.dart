@@ -40,6 +40,13 @@ main() {
       expect(extractor.containsModel(), false);
     });
 
+    test('returns false for an expansion deep link', () {
+      final extractor = UrlFragmentExtractor.fromLocation(
+        '/expansion/7+Wonders:+Cities/111661',
+      );
+      expect(extractor.containsModel(), false);
+    });
+
     test('returns false for the bare game route', () {
       final extractor = UrlFragmentExtractor.fromLocation('/game');
       expect(extractor.containsModel(), false);
@@ -54,6 +61,30 @@ main() {
         '/shelf-of-shame/teqqles',
       );
       expect(extractor.containsModel(), false);
+    });
+
+    for (final location in [
+      '/year-in-review',
+      '/year-in-review/2026',
+      '/help/collection-insights',
+      '/play-log',
+      '/about',
+      '/insights',
+      '/favourites',
+    ]) {
+      test('returns false for the $location page', () {
+        expect(
+          UrlFragmentExtractor.fromLocation(location).containsModel(),
+          false,
+        );
+      });
+    }
+
+    test('still reads a collection whose name starts like a page', () {
+      expect(
+        UrlFragmentExtractor.fromLocation('/helpful').containsModel(),
+        true,
+      );
     });
 
     test('returns false for the bare shelf of shame route', () {

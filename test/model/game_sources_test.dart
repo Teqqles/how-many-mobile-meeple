@@ -6,7 +6,7 @@ import 'package:how_many_mobile_meeple/model/game.dart';
 import 'package:how_many_mobile_meeple/model/game_sources.dart';
 import 'package:how_many_mobile_meeple/model/item.dart';
 
-Game _game(int id) => Game(
+Game _game(int id, {int ownedExpansions = 0}) => Game(
   id: id,
   name: 'Game $id',
   maxPlayers: 4,
@@ -15,6 +15,7 @@ Game _game(int id) => Game(
   imageUrl: '',
   averageRating: 7,
   averageWeight: 2.5,
+  ownedExpansions: ownedExpansions,
 );
 
 void main() {
@@ -61,6 +62,43 @@ void main() {
       ]);
 
       expect(sources.sourceFor(1), first);
+    });
+
+    test('prefers the collection whose owner has the most expansions', () {
+      final alice = Item('alice', itemType: ItemType.collection);
+      final bob = Item('bob', itemType: ItemType.collection);
+      final sources = GameSources.fromSources([
+        (item: alice, games: [_game(1, ownedExpansions: 1), _game(2)]),
+        (item: bob, games: [_game(1, ownedExpansions: 4), _game(2)]),
+      ]);
+
+      expect(sources.sourceFor(1), bob);
+      // No expansions either side: add order still decides.
+      expect(sources.sourceFor(2), alice);
+    });
+
+    test('an expansion owner beats a geeklist listing the game', () {
+      final list = Item('12345', itemType: ItemType.geekList);
+      final alice = Item('alice', itemType: ItemType.collection);
+      final sources = GameSources.fromSources([
+        (item: list, games: [_game(1)]),
+        (item: alice, games: [_game(1, ownedExpansions: 2)]),
+      ]);
+
+      expect(sources.sourceFor(1), alice);
+    });
+
+    test('a tie on expansions falls back to collection, then add order', () {
+      final list = Item('12345', itemType: ItemType.geekList);
+      final alice = Item('alice', itemType: ItemType.collection);
+      final bob = Item('bob', itemType: ItemType.collection);
+      final sources = GameSources.fromSources([
+        (item: list, games: [_game(1, ownedExpansions: 2)]),
+        (item: alice, games: [_game(1, ownedExpansions: 2)]),
+        (item: bob, games: [_game(1, ownedExpansions: 2)]),
+      ]);
+
+      expect(sources.sourceFor(1), alice);
     });
 
     test('excludes hotlist sources', () {

@@ -1,24 +1,43 @@
 @Tags(['widget'])
 library;
 
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:how_many_mobile_meeple/api/http_retry_client.dart';
+import 'package:how_many_mobile_meeple/api/partial_loads.dart';
 import 'package:how_many_mobile_meeple/model/model.dart';
 import 'package:how_many_mobile_meeple/model/item.dart';
 import 'package:how_many_mobile_meeple/network_content_widget.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'helpers/sync_mock_client.dart';
+
 class _TestNetworkWidget extends NetworkWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       body: loadNetworkContent(
-        (context, model) => const Text('Game content loaded'),
+        (context, model) => model.bggCache.games.games.isEmpty
+            ? const Text('Game content loaded')
+            : Text('${model.bggCache.games.games.length} games'),
       ),
     );
   }
 }
+
+Map<String, dynamic> _game(int id) => {
+  'id': id,
+  'name': 'Game $id',
+  'minplayers': 1,
+  'maxplayers': 4,
+  'maxplaytime': 60,
+  'image': '',
+  'stats': {'average': 7.0, 'averageweight': 2.0},
+};
 
 Widget _buildTestWidget(AppModel model) {
   return ChangeNotifierProvider<AppModel>.value(
@@ -100,6 +119,86 @@ void main() {
         await tester.pumpWidget(_buildTestWidget(model));
 
         expect(find.text(NetworkWidget.findingGames), findsOneWidget);
+      });
+    });
+
+    group('partly loaded sources', () {
+      late List<http.Response> answers;
+
+      setUp(() {
+        HttpRetryClient.setDelayFunction((_) async {});
+        HttpRetryClient.setTestClient(
+          SyncMockClient((_) => answers.removeAt(0)),
+        );
+      });
+
+      tearDown(() {
+        HttpRetryClient.resetTestClient();
+        HttpRetryClient.resetDelayFunction();
+        PartialLoads.instance.reset();
+      });
+
+      http.Response serve(List<int> ids, {String? progress}) => http.Response(
+        jsonEncode([for (final id in ids) _game(id)]),
+        200,
+        headers: {
+          if (progress != null) ...{
+            'bgg-complete': 'false',
+            'bgg-progress': progress,
+          },
+        },
+      );
+
+      testWidgets('shows what has loaded, then fills in the rest', (
+        tester,
+      ) async {
+        answers = [
+          serve([1], progress: '1/2'),
+          serve([1, 2]),
+        ];
+        final model = AppModel()
+          ..hasLoadedPersistedData = true
+          ..items.itemList.add(Item('alice', itemType: ItemType.collection));
+
+        await tester.pumpWidget(_buildTestWidget(model));
+        await tester.pump();
+        await tester.pump();
+
+        expect(find.text('1 games'), findsOneWidget);
+        expect(
+          find.text('Still loading from BoardGameGeek: 1 of 2 games so far'),
+          findsOneWidget,
+        );
+
+        await tester.pump(PartialLoads.defaultRetryAfter);
+        await tester.pump();
+        await tester.pump();
+
+        expect(find.text('2 games'), findsOneWidget);
+        expect(find.textContaining('Still loading'), findsNothing);
+        expect(answers, isEmpty);
+      });
+
+      testWidgets('keeps loading while nothing has been cached yet', (
+        tester,
+      ) async {
+        answers = [
+          serve([], progress: '0/2'),
+          serve([1, 2]),
+        ];
+        final model = AppModel()
+          ..hasLoadedPersistedData = true
+          ..items.itemList.add(Item('alice', itemType: ItemType.collection));
+
+        await tester.pumpWidget(_buildTestWidget(model));
+        await tester.pump();
+        await tester.pump();
+
+        expect(find.text(NetworkWidget.findingGames), findsOneWidget);
+        expect(
+          find.text(NetworkWidget.pageErrorNoGamesAvailable),
+          findsNothing,
+        );
       });
     });
 

@@ -3,6 +3,42 @@
 All notable changes to this project are documented here.
 This file is auto-generated from conventional commits on each release.
 
+## [v3.9.0] - 2026-12-12
+
+### Added
+- lighter year in review effects for devices that can't keep up
+
+## [v3.8.0] - 2026-12-12
+
+### Added
+- tell players a big BGG load can take a while, and that it carries on
+
+## [v3.7.0] - 2026-12-11
+
+### Added
+- year in review story (#153)
+
+## [v3.6.0] - 2026-12-11
+
+### Added
+- play history thumbnail grid, play calendar heatmap, play log export/import
+
+## [v3.5.0] - 2026-12-10
+
+### Added
+- show the primary player's owned expansions across the app
+
+## [v3.4.0] - 2026-12-10
+
+### Added
+- suggest owned expansions in Game Night and list a game's expansions
+- credit a game night slot to the owner with the most expansions
+
+## [v3.2.0] - 2026-12-03
+
+### Added
+- share the current search from the list and random pages
+
 ## [v3.1.0] - 2026-09-19
 
 ### Added

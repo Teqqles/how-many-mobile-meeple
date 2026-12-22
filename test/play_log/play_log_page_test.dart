@@ -1,14 +1,18 @@
 @Tags(['widget'])
 library;
 
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:how_many_mobile_meeple/api/http_retry_client.dart';
 import 'package:how_many_mobile_meeple/api/plays_service.dart';
+import 'package:how_many_mobile_meeple/components/game_thumbnail.dart';
 import 'package:how_many_mobile_meeple/model/item.dart';
 import 'package:how_many_mobile_meeple/model/model.dart';
 import 'package:how_many_mobile_meeple/play_log/play_log_entry.dart';
+import 'package:how_many_mobile_meeple/play_log/play_log_file.dart';
 import 'package:how_many_mobile_meeple/play_log/play_log_page.dart';
 import 'package:how_many_mobile_meeple/play_log/play_log_service.dart';
 import 'package:network_image_mock/network_image_mock.dart';
@@ -17,10 +21,20 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../helpers/mock_api_client.dart';
 
-Widget _buildTestApp(AppModel model) {
+/// One undated-player BGG play of Gloomhaven (id 55), as the API sends it.
+const _gloomhavenPlay = {
+  'game_id': 55,
+  'game_name': 'Gloomhaven',
+  'total_plays': 1,
+  'plays': [
+    {'play_id': 900, 'date': '2026-05-01', 'players': []},
+  ],
+};
+
+Widget _buildTestApp(AppModel model, {PlayLogFiles? files}) {
   return ChangeNotifierProvider<AppModel>.value(
     value: model,
-    child: const MaterialApp(home: PlayLogPage()),
+    child: MaterialApp(home: PlayLogPage(files: files)),
   );
 }
 
@@ -273,16 +287,7 @@ void main() {
     test('BGG plays pick up the collection thumbnail', () async {
       HttpRetryClient.setTestClient(
         mockApiClient(
-          plays: [
-            {
-              'game_id': 55,
-              'game_name': 'Gloomhaven',
-              'total_plays': 1,
-              'plays': [
-                {'play_id': 900, 'date': '2026-05-01', 'players': []},
-              ],
-            },
-          ],
+          plays: [_gloomhavenPlay],
           collection: [
             {'id': 55, 'name': 'Gloomhaven', 'thumbnail': 'http://img/gh.png'},
           ],
@@ -300,20 +305,7 @@ void main() {
     test(
       'BGG play thumbnail is null when the game is not in the collection',
       () async {
-        HttpRetryClient.setTestClient(
-          mockApiClient(
-            plays: [
-              {
-                'game_id': 55,
-                'game_name': 'Gloomhaven',
-                'total_plays': 1,
-                'plays': [
-                  {'play_id': 900, 'date': '2026-05-01', 'players': []},
-                ],
-              },
-            ],
-          ),
-        );
+        HttpRetryClient.setTestClient(mockApiClient(plays: [_gloomhavenPlay]));
 
         final model = AppModel();
         await model.addItem(Item('testuser'));
@@ -323,22 +315,39 @@ void main() {
       },
     );
 
+    testWidgets('a row shown without a thumbnail looks it up and shows it', (
+      tester,
+    ) async {
+      await PlayLogService.instance();
+      HttpRetryClient.setTestClient(mockApiClient(plays: [_gloomhavenPlay]));
+      final lookedUp = <int>[];
+      final model = AppModel(
+        lookUpThumbnail: (gameId) async {
+          lookedUp.add(gameId);
+          return 'http://img/$gameId.png';
+        },
+      );
+      await tester.runAsync(() async {
+        await model.addItem(Item('testuser'));
+        await model.loadPlays();
+      });
+      expect(lookedUp, isEmpty);
+
+      await mockNetworkImagesFor(() async {
+        await tester.pumpWidget(_buildTestApp(model));
+        await tester.pumpAndSettle();
+      });
+
+      expect(lookedUp, [55]);
+      expect(
+        tester.widget<GameThumbnail>(find.byType(GameThumbnail)).thumbnail,
+        'http://img/55.png',
+      );
+    });
+
     testWidgets('BGG plays are not editable on tap', (tester) async {
       await PlayLogService.instance();
-      HttpRetryClient.setTestClient(
-        mockApiClient(
-          plays: [
-            {
-              'game_id': 55,
-              'game_name': 'Gloomhaven',
-              'total_plays': 1,
-              'plays': [
-                {'play_id': 900, 'date': '2026-05-01', 'players': []},
-              ],
-            },
-          ],
-        ),
-      );
+      HttpRetryClient.setTestClient(mockApiClient(plays: [_gloomhavenPlay]));
 
       final model = AppModel();
       await model.addItem(Item('testuser'));
@@ -393,6 +402,273 @@ void main() {
 
       expect(find.text('Local Game'), findsOneWidget);
       expect(find.text('BGG Game'), findsOneWidget);
+    });
+  });
+
+  group('PlayLogPage thumbnail grid', () {
+    Future<void> logPlays(List<(int, String, DateTime)> plays) async {
+      final service = await PlayLogService.instance();
+      var n = 0;
+      for (final (id, name, date) in plays) {
+        service.logPlay(
+          PlayLogEntry(id: 'p${n++}', gameId: id, name: name, playedAt: date),
+        );
+      }
+    }
+
+    Future<void> showPage(WidgetTester tester, AppModel model) =>
+        mockNetworkImagesFor(() async {
+          await tester.pumpWidget(_buildTestApp(model));
+          await tester.pumpAndSettle();
+        });
+
+    Future<void> showGrid(WidgetTester tester, AppModel model) async {
+      await showPage(tester, model);
+      await mockNetworkImagesFor(() async {
+        await tester.tap(find.byKey(const ValueKey('play-log-view-grid')));
+        await tester.pumpAndSettle();
+      });
+    }
+
+    String countOn(WidgetTester tester, String tileKey, int gameId) {
+      final badge = find.descendant(
+        of: find.byKey(ValueKey(tileKey)),
+        matching: find.byKey(ValueKey('play-grid-count-$gameId')),
+      );
+      return tester
+          .widget<Text>(find.descendant(of: badge, matching: find.byType(Text)))
+          .data!;
+    }
+
+    testWidgets('starts in the list view', (tester) async {
+      await logPlays([(1, 'Catan', DateTime(2026, 3, 2))]);
+
+      await showPage(tester, AppModel());
+
+      expect(find.byKey(const ValueKey('play-grid')), findsNothing);
+      expect(find.text('Catan'), findsOneWidget);
+    });
+
+    testWidgets('groups plays under year and month headers', (tester) async {
+      await logPlays([
+        (1, 'Catan', DateTime(2026, 3, 2)),
+        (1, 'Catan', DateTime(2026, 3, 9)),
+        (2, 'Azul', DateTime(2026, 3, 4)),
+        (2, 'Azul', DateTime(2025, 12, 24)),
+      ]);
+
+      await showGrid(tester, AppModel());
+
+      expect(find.byKey(const ValueKey('play-grid')), findsOneWidget);
+      expect(find.text('2026'), findsOneWidget);
+      expect(find.text('March'), findsOneWidget);
+      expect(find.text('2025'), findsOneWidget);
+      expect(find.text('December'), findsOneWidget);
+      expect(countOn(tester, 'play-grid-tile-2026-3-1', 1), '2');
+      expect(countOn(tester, 'play-grid-tile-2026-3-2', 2), '1');
+      expect(countOn(tester, 'play-grid-tile-2025-12-2', 2), '1');
+    });
+
+    testWidgets('remembers the grid view', (tester) async {
+      await logPlays([(1, 'Catan', DateTime(2026, 3, 2))]);
+      await showGrid(tester, AppModel());
+
+      final prefs = await SharedPreferences.getInstance();
+      expect(prefs.getBool('play_log_grid_view'), isTrue);
+
+      await tester.pumpWidget(const SizedBox());
+      await showPage(tester, AppModel());
+      expect(find.byKey(const ValueKey('play-grid')), findsOneWidget);
+    });
+
+    testWidgets('merges local and BGG plays of a game in a month', (
+      tester,
+    ) async {
+      await logPlays([(2, 'Brass', DateTime(2026, 5, 20))]);
+      HttpRetryClient.setTestClient(
+        mockApiClient(
+          plays: [
+            {
+              'game_id': 2,
+              'game_name': 'Brass',
+              'total_plays': 2,
+              'plays': [
+                {'play_id': 900, 'date': '2026-05-01', 'players': []},
+                {'play_id': 901, 'players': []},
+              ],
+            },
+          ],
+        ),
+      );
+      final model = AppModel();
+      await model.addItem(Item('testuser'));
+      await model.loadPlays();
+
+      await showGrid(tester, model);
+
+      expect(countOn(tester, 'play-grid-tile-2026-5-2', 2), '2');
+      expect(find.text('Undated'), findsOneWidget);
+      expect(countOn(tester, 'play-grid-tile-undated-2', 2), '1');
+    });
+
+    testWidgets('names the game and its play dates on long press', (
+      tester,
+    ) async {
+      await logPlays([(1, 'Catan', DateTime(2026, 3, 2))]);
+      await showGrid(tester, AppModel());
+
+      final tooltip = tester.widget<Tooltip>(
+        find.descendant(
+          of: find.byKey(const ValueKey('play-grid-tile-2026-3-1')),
+          matching: find.byType(Tooltip),
+        ),
+      );
+      expect(tooltip.message, 'Catan\n2 Mar 2026');
+    });
+  });
+
+  group('export and import', () {
+    PlayLogEntry catan() => PlayLogEntry(
+      id: 'a',
+      gameId: 1,
+      name: 'Catan',
+      playedAt: DateTime(2026, 1, 1),
+    );
+
+    Future<void> openMenu(
+      WidgetTester tester,
+      PlayLogFiles files, {
+      AppModel? model,
+    }) async {
+      await mockNetworkImagesFor(() async {
+        await tester.pumpWidget(
+          _buildTestApp(model ?? AppModel(), files: files),
+        );
+        await tester.pumpAndSettle();
+      });
+      await tester.tap(find.byKey(const ValueKey('play-log-file-menu')));
+      await tester.pumpAndSettle();
+    }
+
+    PopupMenuItem<Object?> menuItem(WidgetTester tester, String key) =>
+        tester.widget<PopupMenuItem<Object?>>(find.byKey(ValueKey(key)));
+
+    testWidgets('export saves the local plays as a dated JSON file', (
+      tester,
+    ) async {
+      final service = await PlayLogService.instance();
+      service.logPlay(catan());
+      String? savedName;
+      String? savedContents;
+      final files = PlayLogFiles(
+        save: (name, contents) async {
+          savedName = name;
+          savedContents = contents;
+        },
+      );
+
+      await openMenu(tester, files);
+      await tester.tap(find.byKey(const ValueKey('play-log-export')));
+      await tester.pumpAndSettle();
+
+      expect(
+        savedName,
+        matches(RegExp(r'^howmanymeeple-plays-\d{4}-\d{2}-\d{2}\.json$')),
+      );
+      expect(savedContents, contains('"type":"play_log"'));
+      expect(savedContents, contains('"n":"Catan"'));
+    });
+
+    testWidgets('export includes BGG plays, even with none logged here', (
+      tester,
+    ) async {
+      await PlayLogService.instance();
+      HttpRetryClient.setTestClient(mockApiClient(plays: [_gloomhavenPlay]));
+      final model = AppModel();
+      await tester.runAsync(() async {
+        await model.addItem(Item('testuser'));
+        await model.loadPlays();
+      });
+      String? savedName;
+      String? savedContents;
+      final files = PlayLogFiles(
+        save: (name, contents) async {
+          savedName = name;
+          savedContents = contents;
+        },
+      );
+
+      await openMenu(tester, files, model: model);
+      expect(menuItem(tester, 'play-log-export').enabled, isTrue);
+      await tester.tap(find.byKey(const ValueKey('play-log-export')));
+      await tester.pumpAndSettle();
+
+      expect(savedName, startsWith('howmanymeeple-plays-testuser-'));
+      final doc = jsonDecode(savedContents!) as Map<String, dynamic>;
+      expect(doc['username'], 'testuser');
+      expect(doc['plays'], isEmpty);
+      expect(doc['bgg_plays'], [
+        {
+          'game_id': 55,
+          'game_name': 'Gloomhaven',
+          'play_id': 900,
+          'date': '2026-05-01',
+          'length': 0,
+          'players': [],
+        },
+      ]);
+    });
+
+    testWidgets('export is disabled with no plays', (tester) async {
+      await openMenu(tester, PlayLogFiles(save: (_, _) async {}));
+
+      expect(menuItem(tester, 'play-log-export').enabled, isFalse);
+    });
+
+    testWidgets('import is hidden without a picker', (tester) async {
+      await openMenu(tester, PlayLogFiles(save: (_, _) async {}));
+
+      expect(find.byKey(const ValueKey('play-log-import')), findsNothing);
+    });
+
+    testWidgets('import merges the picked file and reports new plays', (
+      tester,
+    ) async {
+      final service = await PlayLogService.instance();
+      service.logPlay(catan());
+      final file = jsonEncode([
+        catan().toJson(),
+        PlayLogEntry(
+          id: 'b',
+          gameId: 2,
+          name: 'Wingspan',
+          playedAt: DateTime(2026, 2, 1),
+        ).toJson(),
+      ]);
+      final files = PlayLogFiles(save: (_, _) async {}, pick: () async => file);
+
+      await openMenu(tester, files);
+      await mockNetworkImagesFor(() async {
+        await tester.tap(find.byKey(const ValueKey('play-log-import')));
+        await tester.pumpAndSettle();
+      });
+
+      expect(find.text('Imported 1 new play'), findsOneWidget);
+      expect(find.text('Wingspan'), findsOneWidget);
+      expect(service.entries.length, 2);
+    });
+
+    testWidgets('import of an invalid file shows an error', (tester) async {
+      final files = PlayLogFiles(
+        save: (_, _) async {},
+        pick: () async => 'not json',
+      );
+
+      await openMenu(tester, files);
+      await tester.tap(find.byKey(const ValueKey('play-log-import')));
+      await tester.pumpAndSettle();
+
+      expect(find.textContaining("Couldn't import"), findsOneWidget);
     });
   });
 }

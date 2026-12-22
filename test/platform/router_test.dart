@@ -32,6 +32,9 @@ void main() {
       '/shelf-of-shame',
       '/shelf-of-shame/testuser',
       '/shelf-of-shame/user%20name',
+      '/year-in-review',
+      '/year-in-review/teqqles',
+      '/year-in-review/teqqles/2026',
       '/game/174430',
       '/game/Wingspan/174430',
     ]) {
@@ -49,6 +52,24 @@ void main() {
       expect(
         match('/shelf-of-shame/testuser').pathParameters['user'],
         'testuser',
+      );
+    });
+
+    test('year in review exposes the user and year', () {
+      final params = match('/year-in-review/teqqles/2026').pathParameters;
+      expect(params['user'], 'teqqles');
+      expect(params['year'], '2026');
+    });
+
+    test('builds year in review paths', () {
+      expect(r.Router.yearInReviewPath(), '/year-in-review');
+      expect(
+        r.Router.yearInReviewPath(username: 'teqqles'),
+        '/year-in-review/teqqles',
+      );
+      expect(
+        r.Router.yearInReviewPath(username: 'user name', year: 2026),
+        '/year-in-review/user%20name/2026',
       );
     });
 

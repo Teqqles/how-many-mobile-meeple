@@ -148,4 +148,56 @@ void main() {
       expect(callCount, 2);
     });
   });
+
+  group('GameDetailService.fetchThumbnail', () {
+    test('asks for the thumbnail alone and returns it', () async {
+      http.BaseRequest? sent;
+      GameDetailService.setTestClient(
+        SyncMockClient((request) {
+          sent = request;
+          return http.Response(
+            json.encode({'id': 42, 'name': 'Wingspan', 'thumbnail': 't.jpg'}),
+            200,
+          );
+        }),
+      );
+
+      expect(await GameDetailService.fetchThumbnail(42), 't.jpg');
+      expect(sent!.url.path, endsWith('/game/42'));
+      expect(sent!.headers['Bgg-Field-Whitelist'], 'id,name,thumbnail');
+    });
+
+    test('is null for a game without one', () async {
+      GameDetailService.setTestClient(
+        SyncMockClient(
+          (_) => http.Response(json.encode({'id': 42, 'name': 'X'}), 200),
+        ),
+      );
+
+      expect(await GameDetailService.fetchThumbnail(42), isNull);
+    });
+
+    test('throws on non-200 response', () async {
+      GameDetailService.setTestClient(
+        SyncMockClient((_) => http.Response('not found', 404)),
+      );
+
+      expect(() => GameDetailService.fetchThumbnail(999), throwsException);
+    });
+
+    test('leaves the game cache alone', () async {
+      var calls = 0;
+      GameDetailService.setTestClient(
+        SyncMockClient((_) {
+          calls++;
+          return http.Response(_gameJson, 200);
+        }),
+      );
+
+      await GameDetailService.fetchThumbnail(42);
+      await GameDetailService.fetchGame(42);
+
+      expect(calls, 2);
+    });
+  });
 }

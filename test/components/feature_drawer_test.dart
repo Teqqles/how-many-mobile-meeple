@@ -137,11 +137,29 @@ void main() {
       expect(find.text('Favourites'), findsOneWidget);
     });
 
+    testWidgets('hides Year in Review with no year to review', (tester) async {
+      await tester.pumpWidget(_buildTestApp());
+      await tester.tap(find.text('Open Drawer'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Year in Review'), findsNothing);
+    });
+
     testWidgets('displays Ignored Games in My Games section', (tester) async {
       await tester.pumpWidget(_buildTestApp());
       await tester.tap(find.text('Open Drawer'));
       await tester.pumpAndSettle();
 
+      await tester.scrollUntilVisible(
+        find.text('Ignored Games'),
+        100,
+        scrollable: find
+            .descendant(
+              of: find.byType(Drawer),
+              matching: find.byType(Scrollable),
+            )
+            .first,
+      );
       expect(find.text('Ignored Games'), findsOneWidget);
     });
 

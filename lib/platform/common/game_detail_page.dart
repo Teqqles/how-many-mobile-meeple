@@ -3,6 +3,8 @@ import 'package:provider/provider.dart';
 import 'package:how_many_mobile_meeple/components/app_default_padding.dart';
 import 'package:how_many_mobile_meeple/components/feature_drawer.dart';
 import 'package:how_many_mobile_meeple/components/plays_loading_indicator.dart';
+import 'package:how_many_mobile_meeple/components/expansion_parents_section.dart';
+import 'package:how_many_mobile_meeple/components/game_expansions_section.dart';
 import 'package:how_many_mobile_meeple/components/game_image_with_stats.dart';
 import 'package:how_many_mobile_meeple/components/recommendations_widget.dart';
 import 'package:how_many_mobile_meeple/favourites/game_action_buttons.dart';
@@ -100,6 +102,13 @@ class _GameDetailPageState extends State<GameDetailPage>
               ),
               AppDefaultPadding(child: GameImageWithStats(game: game)),
               GameActionButtons(game: game),
+              // An expansion links back to the games it expands and lists its
+              // siblings; a base game lists its own expansions. Similar games
+              // follow either way.
+              if (game.isExpansion && game.expands.isNotEmpty)
+                ExpansionParentsSection(expansion: game)
+              else if (!game.isExpansion)
+                GameExpansionsSection(baseGame: game),
               RecommendationsWidget(sourceGame: game, model: model),
             ],
           ),

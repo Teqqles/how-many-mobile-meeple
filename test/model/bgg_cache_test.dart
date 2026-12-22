@@ -212,4 +212,43 @@ main() {
       },
     );
   });
+
+  group('addGames', () {
+    Game game(int id) => Game(
+      id: id,
+      name: 'game$id',
+      maxPlayers: 4,
+      minPlayers: 2,
+      maxPlaytime: 60,
+      imageUrl: '',
+      averageRating: 7,
+      averageWeight: 2,
+    );
+
+    test('adds new games to the cache', () {
+      final cache = BggCache(Games(gamesByName: {'game1': game(1)}), 1);
+
+      cache.addGames({'game3': game(3)});
+
+      expect(cache.games.games.map((g) => g.id), unorderedEquals([1, 3]));
+    });
+
+    test('lets an added game come up in the draw under way', () {
+      final cache = BggCache(Games(gamesByName: {'game1': game(1)}), 1);
+      final first = cache.random;
+
+      cache.addGames({'game3': game(3)});
+
+      expect(first!.id, 1);
+      expect(cache.random!.id, 3);
+    });
+
+    test('ignores a game already cached', () {
+      final cache = BggCache(Games(gamesByName: {'game1': game(1)}), 1);
+
+      cache.addGames({'game1': game(1)});
+
+      expect(cache.games.games, hasLength(1));
+    });
+  });
 }

@@ -3,12 +3,15 @@ import 'dart:convert';
 
 import 'package:flutter/cupertino.dart';
 import 'package:how_many_mobile_meeple/api/collection_analytics_service.dart';
+import 'package:how_many_mobile_meeple/api/game_detail_service.dart';
 import 'package:how_many_mobile_meeple/model/collection_analytics.dart';
 import 'package:how_many_mobile_meeple/api/http_retry_client.dart';
+import 'package:how_many_mobile_meeple/api/partial_loads.dart';
 import 'package:how_many_mobile_meeple/api/plays_service.dart';
 import 'package:how_many_mobile_meeple/model/filter_seeder.dart';
 import 'package:how_many_mobile_meeple/model/game_night.dart';
 import 'package:how_many_mobile_meeple/model/play_data.dart';
+import 'package:how_many_mobile_meeple/play_log/play_log_entry.dart';
 import 'package:how_many_mobile_meeple/play_log/play_log_service.dart';
 import 'package:how_many_mobile_meeple/platform/web/url_fragment_extractor.dart';
 import 'package:how_many_mobile_meeple/storage/preferences_history_interface.dart';
@@ -27,6 +30,11 @@ import 'package:how_many_mobile_meeple/model/item.dart';
 
 import '../api/prefetch_service.dart';
 import '../app_common.dart';
+import '../load_games.dart';
+import 'game_play.dart';
+import 'owned_expansions.dart';
+import 'collection_snapshot.dart';
+import 'game_lookups.dart';
 import 'game.dart';
 import 'games.dart';
 import 'items.dart';
@@ -54,8 +62,23 @@ class AppModel extends ChangeNotifier {
   String? _primaryPlayer;
   Map<int, PlayData> _playsData = {};
   bool _playsLoaded = false;
+  bool _playsComplete = true;
   Set<int> _collectionGameIds = {};
+  Set<int> _ownedExpansionIds = {};
+  Map<int, List<Game>> _ownedExpansionsByBase = {};
+  Map<int, Game> _collectionBaseGames = {};
   Map<int, String> _collectionThumbnails = {};
+  Map<int, int> _collectionMinPlaytimes = {};
+
+  /// Thumbnails looked up for played games outside the collection, as their
+  /// rows come on screen. Kept across player changes and reloads: a game's
+  /// thumbnail is the same for everyone. Notifies on its own, so an arrival
+  /// rebuilds the thumbnails waiting on it, not every page on this model.
+  final GameLookups<String> thumbnailLookups;
+
+  /// Minimum playtimes looked up for played games outside the collection,
+  /// to estimate plays logged without a length. Kept like [thumbnailLookups].
+  final GameLookups<int> minPlaytimeLookups;
   PlayLogService? _playLog;
   bool _disposed = false;
 
@@ -70,37 +93,88 @@ class AppModel extends ChangeNotifier {
 
   String? get primaryPlayer => _primaryPlayer;
 
-  set primaryPlayer(String? value) {
+  set primaryPlayer(String? value) => _switchPrimaryPlayer(value);
+
+  /// Every change of primary player comes through here: the last player's
+  /// plays and collection go, so nothing shows them under the new name.
+  /// The new player's plays start loading at once: what shows only with
+  /// plays (Year in Review in the drawer, say) waits on them.
+  void _switchPrimaryPlayer(String? value) {
     if (_primaryPlayer == value) return;
     _playsRetry.cancel();
     _primaryPlayer = value;
     _playsLoaded = false;
+    _playsComplete = true;
     _playsData = {};
     _collectionGameIds = {};
+    _ownedExpansionIds = {};
+    _ownedExpansionsByBase = {};
+    _collectionBaseGames = {};
     _collectionThumbnails = {};
+    _collectionMinPlaytimes = {};
     _persistPrimaryPlayer();
     notifyListeners();
-    if (value != null) {
-      loadPlays();
-    }
+    // Nothing awaits this load; a failure leaves the plays unloaded, for
+    // the next page that wants them to try again.
+    if (value != null) unawaited(loadPlays().catchError((_) {}));
   }
 
   Map<int, PlayData> get playsData => _playsData;
 
   bool get playsLoaded => _playsLoaded;
 
+  /// False while the loaded plays are only part of the primary player's
+  /// history, BGG still handing over the rest (they reload until complete).
+  bool get playsComplete => _playsComplete;
+
   /// The set of game ids in the primary player's collection, as loaded
   /// alongside their plays. Empty until [loadPlays] has run.
   Set<int> get collectionGameIds => _collectionGameIds;
+
+  /// The ids of the expansions the primary player owns, loaded with their
+  /// collection but kept apart from [collectionGameIds] so collection stats
+  /// still count base games only. Empty until [loadPlays] has run.
+  Set<int> get ownedExpansionIds => _ownedExpansionIds;
+
+  /// The expansions the primary player owns for the base game [baseId], by
+  /// name. Empty when they own none, or until [loadPlays] has run.
+  List<Game> ownedExpansionsFor(int baseId) =>
+      _ownedExpansionsByBase[baseId] ?? const [];
+
+  /// Every base game the primary player owns expansions for, with them.
+  Map<int, List<Game>> get ownedExpansionsByBase => _ownedExpansionsByBase;
+
+  /// The names of the base games in the primary player's collection, by id.
+  /// Empty until [loadPlays] has run.
+  Map<int, String> get collectionGameNames => {
+    for (final game in _collectionBaseGames.values) game.id: game.name,
+  };
+
+  /// Fetches the pool for [request], with the base games that only the
+  /// primary player's owned expansions seat at its player count added (see
+  /// LoadGames.expansionSeatedGames).
+  Future<Games> fetchPool(GameRequest request) =>
+      LoadGames.fetchGamesWithExpansionSeats(
+        request,
+        _ownedExpansionsByBase,
+        _collectionBaseGames,
+      );
 
   @visibleForTesting
   void setPlaysForTest({
     required Map<int, PlayData> playsData,
     required Set<int> collectionGameIds,
+    List<Game> ownedExpansions = const [],
+    List<Game> collectionBaseGames = const [],
     bool loaded = true,
+    bool complete = true,
   }) {
+    _playsComplete = complete;
+    _collectionBaseGames = {for (final g in collectionBaseGames) g.id: g};
     _playsData = playsData;
     _collectionGameIds = collectionGameIds;
+    _ownedExpansionIds = {for (final e in ownedExpansions) e.id};
+    _ownedExpansionsByBase = groupExpansionsByBase(ownedExpansions);
     _playsLoaded = loaded;
     notifyListeners();
   }
@@ -108,11 +182,16 @@ class AppModel extends ChangeNotifier {
   /// The primary player's real name as recorded on their BGG plays, if any
   /// play lists them by [_primaryPlayer] as its username. Falls back to the
   /// username so callers always have something to show.
-  String? get primaryPlayerName {
-    final username = _primaryPlayer;
-    if (username == null) return null;
+  String? get primaryPlayerName => switch (_primaryPlayer) {
+    final username? => realNameIn(_playsData, username),
+    null => null,
+  };
+
+  /// [username]'s real name as recorded on their BGG [playsData], else the
+  /// username.
+  static String realNameIn(Map<int, PlayData> playsData, String username) {
     final lower = username.toLowerCase();
-    for (final data in _playsData.values) {
+    for (final data in playsData.values) {
       for (final play in data.plays) {
         for (final player in play.players) {
           if (player.username.toLowerCase() == lower &&
@@ -125,8 +204,28 @@ class AppModel extends ChangeNotifier {
     return username;
   }
 
-  /// Thumbnail URL for a game if we have it (from the collection), else null.
-  String? thumbnailFor(int gameId) => _collectionThumbnails[gameId];
+  /// Whether [username] names the primary player, ignoring case as BGG does.
+  bool isPrimaryPlayer(String? username) =>
+      username != null &&
+      username.toLowerCase() == _primaryPlayer?.toLowerCase();
+
+  /// Thumbnail URL for a game if we have it - from the collection, or looked
+  /// up by [thumbnailLookups] - else null.
+  String? thumbnailFor(int gameId) =>
+      _collectionThumbnails[gameId] ?? thumbnailLookups[gameId];
+
+  /// Everything the primary player owns: base games and expansions, each
+  /// once. Empty until [loadPlays] has run.
+  Iterable<Game> get ownedGames => {
+    for (final game in _collectionBaseGames.values) game.id: game,
+    for (final expansions in _ownedExpansionsByBase.values)
+      for (final expansion in expansions) expansion.id: expansion,
+  }.values;
+
+  /// A game's minimum playtime in minutes if we have it - from the
+  /// collection, or looked up by [minPlaytimeLookups] - else null.
+  int? minPlaytimeFor(int gameId) =>
+      _collectionMinPlaytimes[gameId] ?? minPlaytimeLookups[gameId];
 
   /// Every individual play loaded from BGG, flattened across games and paired
   /// with the game it belongs to. Aggregated-only games contribute nothing.
@@ -140,6 +239,97 @@ class AppModel extends ChangeNotifier {
           play: play,
         ),
   ];
+
+  /// Every play the primary player has made, as summaries see them: each
+  /// individual BGG play plus each play logged here, unordered. The primary
+  /// player is left out of each play's opponents, matched by BGG username or
+  /// by the real name their plays record.
+  ///
+  /// Built once and reused until the plays, collection, player or play log
+  /// change: pages, banners and the drawer all read it on every build.
+  List<GamePlay> get allPlays {
+    final key = (
+      _playsData,
+      _collectionThumbnails,
+      _primaryPlayer,
+      _playLog,
+      _playLogVersion,
+    );
+    if (key != _allPlaysKey) {
+      _allPlays = List.unmodifiable(_buildAllPlays());
+      _allPlaysKey = key;
+    }
+    return _allPlays;
+  }
+
+  List<GamePlay> _allPlays = const [];
+  Object? _allPlaysKey;
+  int _playLogVersion = 0;
+
+  List<GamePlay> _buildAllPlays() {
+    final isSelf = _selfMatcher(_playsData, _primaryPlayer);
+    return [
+      ...bggGamePlays(
+        _playsData,
+        username: _primaryPlayer,
+        thumbnails: _collectionThumbnails,
+        isSelf: isSelf,
+      ),
+      for (final entry in _playLog?.entries ?? const <PlayLogEntry>[])
+        GamePlay(
+          gameId: entry.gameId,
+          name: entry.name,
+          thumbnail: entry.thumbnail,
+          date: entry.playedAt,
+          opponents: [
+            for (final player in entry.players)
+              if (!isSelf(player.name)) player.name,
+          ],
+        ),
+    ];
+  }
+
+  /// [playsData] as summaries see it: one [GamePlay] per individual BGG
+  /// play, leaving [username] - by username or real name - out of the
+  /// opponents. Thumbnails come from [thumbnails] where known. [isSelf]
+  /// saves working out who [username] is when the caller already has.
+  static List<GamePlay> bggGamePlays(
+    Map<int, PlayData> playsData, {
+    required String? username,
+    Map<int, String> thumbnails = const {},
+    bool Function(String)? isSelf,
+  }) {
+    final self = isSelf ?? _selfMatcher(playsData, username);
+    return [
+      for (final data in playsData.values)
+        for (final play in data.plays)
+          GamePlay(
+            gameId: data.gameId,
+            name: data.gameName,
+            thumbnail: thumbnails[data.gameId],
+            date: play.date,
+            minutes: play.length,
+            opponents: [
+              for (final player in play.players)
+                if (!self(player.username) && !self(player.name)) player.name,
+            ],
+          ),
+    ];
+  }
+
+  /// Whether a player name or username is [username] or their real name;
+  /// never, without a username.
+  static bool Function(String) _selfMatcher(
+    Map<int, PlayData> playsData,
+    String? username,
+  ) {
+    if (username == null) return (_) => false;
+    final self = {
+      username.toLowerCase(),
+      realNameIn(playsData, username).toLowerCase(),
+    };
+    return (name) => self.contains(name.toLowerCase());
+  }
 
   /// Attaches the local play log so locally logged plays are counted alongside
   /// the plays fetched from BGG. Listens for changes so counts update live.
@@ -156,6 +346,7 @@ class AppModel extends ChangeNotifier {
 
   void _onPlayLogChanged() {
     if (_disposed) return;
+    _playLogVersion++;
     notifyListeners();
   }
 
@@ -171,6 +362,9 @@ class AppModel extends ChangeNotifier {
   bool isInCollection(int gameId) => _collectionGameIds.contains(gameId);
 
   Future<void>? _loadPlaysInFlight;
+
+  /// Whose plays [_loadPlaysInFlight] is loading.
+  String? _loadingPlaysFor;
   final RetryScheduler _playsRetry = RetryScheduler();
 
   String? _analyticsSeededFor;
@@ -222,10 +416,19 @@ class AppModel extends ChangeNotifier {
   @visibleForTesting
   Future<void>? analyticsSeedFuture;
 
+  /// Loads the primary player's plays and collection. A load already under
+  /// way for the same player is shared; one for a previous primary player
+  /// is left to finish unheard.
   Future<void> loadPlays() {
-    if (_primaryPlayer == null) return Future.value();
-    analyticsSeedFuture = _seedFiltersFromAnalytics(_primaryPlayer!);
-    return _loadPlaysInFlight ??= _doLoadPlays();
+    final player = _primaryPlayer;
+    if (player == null) return Future.value();
+    analyticsSeedFuture = _seedFiltersFromAnalytics(player);
+    if (_loadPlaysInFlight case final loading?
+        when _loadingPlaysFor == player) {
+      return loading;
+    }
+    _loadingPlaysFor = player;
+    return _loadPlaysInFlight = _doLoadPlays(player);
   }
 
   // Analytics compute async; early requests can be not-ready (non-200, or an
@@ -270,28 +473,69 @@ class AppModel extends ChangeNotifier {
     );
   }
 
-  Future<void> _doLoadPlays() async {
+  Future<void> _doLoadPlays(String player) async {
     try {
+      // The collection was warmed when it was added as a source; this
+      // readies the plays for next time without holding up this load.
+      unawaited(PrefetchService.warmPlayer(player));
       final results = await Future.wait([
-        PlaysService.fetchPlays(_primaryPlayer!),
-        _fetchCollection(_primaryPlayer!),
+        PlaysService.fetchPlays(player),
+        fetchCollection(player, acceptPartial: true),
       ]);
+      // Switched player while this loaded: theirs is loading instead.
+      if (player != _primaryPlayer) return;
       final playsResult = results[0] as PlaysResult;
-      final collection = results[1] as List<dynamic>;
+      final fetched = results[1] as ({List<dynamic> items, bool complete});
+      final collection = CollectionSnapshot.fromJson(fetched.items);
       _playsData = playsResult.plays;
-      _collectionGameIds = collection.map<int>((g) => g['id'] as int).toSet();
-      _collectionThumbnails = {
-        for (final g in collection)
-          if (g['thumbnail'] != null) g['id'] as int: g['thumbnail'] as String,
-      };
+      _playsComplete = playsResult.complete;
+      _collectionGameIds = collection.baseGameIds;
+      _ownedExpansionIds = {for (final e in collection.expansions) e.id};
+      _collectionBaseGames = collection.baseGames;
+      _ownedExpansionsByBase = groupExpansionsByBase(collection.expansions);
+      unawaited(_topUpCacheForExpansionSeats());
+      _collectionThumbnails = collection.thumbnails;
+      _collectionMinPlaytimes = collection.minPlaytimes;
       _playsLoaded = true;
       notifyListeners();
 
+      // Either still being gathered: load both again for the rest.
       if (!playsResult.complete) {
         _schedulePlaysRetry(playsResult.retryAfterSeconds);
+      } else if (!fetched.complete) {
+        _schedulePlaysRetry(PartialLoads.instance.retryAfter.inSeconds);
       }
     } finally {
-      _loadPlaysInFlight = null;
+      if (_loadingPlaysFor == player) {
+        _loadPlaysInFlight = null;
+        _loadingPlaysFor = null;
+      }
+    }
+  }
+
+  /// Adds to the cached pool the games that only the owned expansions just
+  /// loaded seat at the filtered player count (see
+  /// LoadGames.expansionSeatedGames). Merged in place rather than refetched,
+  /// so a random pick on screen stays put. A stale cache is left alone: its
+  /// next fetch includes them. A failed top-up is dropped - the pool is still
+  /// right for the games' own player counts.
+  Future<void> _topUpCacheForExpansionSeats() async {
+    if (_ownedExpansionsByBase.isEmpty || _bggCache.isStale()) return;
+    final request = buildRequest();
+    final cache = _bggCache;
+    try {
+      final extras = await LoadGames.expansionSeatedGames(
+        request,
+        cache.games,
+        _ownedExpansionsByBase,
+        _collectionBaseGames,
+      );
+      if (extras.isEmpty || _disposed) return;
+      if (!identical(cache, _bggCache) || request != buildRequest()) return;
+      cache.addGames(extras);
+      notifyListeners();
+    } catch (error) {
+      debugPrint('Expansion seat top-up failed: $error');
     }
   }
 
@@ -299,6 +543,8 @@ class AppModel extends ChangeNotifier {
   void dispose() {
     _disposed = true;
     _playsRetry.cancel();
+    thumbnailLookups.dispose();
+    minPlaytimeLookups.dispose();
     _analyticsRetry.cancel();
     // Flush any pending debounced write so a change made just before the user
     // navigates away is not lost.
@@ -317,21 +563,36 @@ class AppModel extends ChangeNotifier {
     });
   }
 
-  Future<List<dynamic>> _fetchCollection(String username) async {
+  /// [username]'s collection as the API's raw JSON, expansions included and
+  /// flagged; empty when it can't be loaded. With [acceptPartial], the part
+  /// cached so far while the API gathers the rest, marked incomplete.
+  static Future<({List<dynamic> items, bool complete})> fetchCollection(
+    String username, {
+    bool acceptPartial = false,
+  }) async {
     final url = Uri.parse(
       '${AppCommon.boardGameGeekProxyUrl}/collection/${Uri.encodeComponent(username)}',
     );
+    // Expansions come too, flagged and with the base games they expand, so the
+    // primary player's owned expansions can be ticked on a game's expansion
+    // list and folded under their base games.
     final headers = {
-      Settings.fieldsToReturnFromApi.header!: Settings
-          .fieldsToReturnFromApi
-          .value
-          .toString(),
+      Settings.fieldsToReturnFromApi.header!:
+          '${Settings.fieldsToReturnFromApi.value},expansion,expands',
+      Settings.filterIncludesExpansions.header!: 'true',
     };
-    final response = await HttpRetryClient.getWithRetry(url, headers: headers);
+    final response = await HttpRetryClient.getWithRetry(
+      url,
+      headers: headers,
+      acceptPartial: acceptPartial,
+    );
     if (response.statusCode == 200) {
-      return jsonDecode(response.body) as List<dynamic>;
+      return (
+        items: jsonDecode(response.body) as List<dynamic>,
+        complete: !PartialLoads.isPartial(response),
+      );
     }
-    return const [];
+    return (items: const <dynamic>[], complete: true);
   }
 
   Future<void> _persistPrimaryPlayer() async {
@@ -352,9 +613,25 @@ class AppModel extends ChangeNotifier {
   AppModel({
     PreferencesHistoryInterface? preferencesHistory,
     UrlFragmentExtractor? urlExtractor,
+    GameLookup<String>? lookUpThumbnail,
+    LookupStore<String>? thumbnailStore,
+    GameLookup<int>? lookUpMinPlaytime,
+    LookupStore<int>? minPlaytimeStore,
   }) : _preferencesHistory =
            preferencesHistory ?? StorageFactory.getPreferencesHistory(),
-       _extractor = urlExtractor ?? UrlFragmentExtractor(Uri.base) {
+       _extractor = urlExtractor ?? UrlFragmentExtractor(Uri.base),
+       minPlaytimeLookups = GameLookups<int>(
+         lookUpMinPlaytime ?? GameDetailService.fetchMinPlaytime,
+         store:
+             minPlaytimeStore ??
+             const PrefsLookupStore<int>('looked_up_min_playtimes'),
+       ),
+       thumbnailLookups = GameLookups<String>(
+         lookUpThumbnail ?? GameDetailService.fetchThumbnail,
+         store:
+             thumbnailStore ??
+             const PrefsLookupStore<String>('looked_up_thumbnails'),
+       ) {
     _settings = Settings.defaultSettings();
   }
 
@@ -427,10 +704,7 @@ class AppModel extends ChangeNotifier {
     _items.itemList.add(item);
     final establishedPrimary =
         item.itemType == ItemType.collection && _primaryPlayer == null;
-    if (establishedPrimary) {
-      _primaryPlayer = item.name;
-      _persistPrimaryPlayer();
-    }
+    if (establishedPrimary) _switchPrimaryPlayer(item.name);
     invalidateCache();
     await updateStore();
     // New primary player: seed filter defaults now, not on the next refresh.
@@ -486,12 +760,22 @@ class AppModel extends ChangeNotifier {
   /// in the view rather than sent to the server, so the fetched pool stays
   /// complete - a shared lineup can then pin any game it names, even one the
   /// count would otherwise drop. Mechanics ride along in the payload so a slot
-  /// can filter on mechanic locally.
+  /// can filter on mechanic locally, and owned expansion counts so a slot can
+  /// credit the collection whose owner has the most expansions. Expansions are
+  /// fetched too, with the base games they expand, so the view can split them
+  /// out of the pool and suggest one the owner has for the main game.
   GameRequest buildGameNightRequest() {
-    return GameRequest.from(
-      Settings.defaultSettings(),
-      _items,
-    ).withWhitelistField('mechanics');
+    final settings = Settings.defaultSettings();
+    settings.updateSetting(
+      settings.setting(Settings.filterIncludesExpansions.name).clone()
+        ..value = true
+        ..enabled = true,
+    );
+    return GameRequest.from(settings, _items)
+        .withWhitelistField('mechanics')
+        .withWhitelistField('owned_expansions')
+        .withWhitelistField('expansion')
+        .withWhitelistField('expands');
   }
 
   /// Settings tuned for a shareable Game Night link: the chosen [lineup] encoded
@@ -557,6 +841,16 @@ class AppModel extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Adds games fetched again for [request] - more of a source that was
+  /// still loading - to the cached pool, keeping the random pick on screen.
+  void mergeIntoCache(Games games, GameRequest request) {
+    if (request != buildRequest()) return;
+    _bggCache.addGames(games.gamesByName);
+    _bggCache.games.complete = games.complete;
+    _bggCache.refreshCacheTimestamp();
+    notifyListeners();
+  }
+
   void replaceCache(Games games, GameRequest request) {
     if (request != buildRequest()) {
       return;
@@ -574,10 +868,9 @@ class AppModel extends ChangeNotifier {
       final nextCollection = _items.itemList
           .where((i) => i.itemType == ItemType.collection)
           .toList();
-      _primaryPlayer = nextCollection.isNotEmpty
-          ? nextCollection.first.name
-          : null;
-      _persistPrimaryPlayer();
+      _switchPrimaryPlayer(
+        nextCollection.isNotEmpty ? nextCollection.first.name : null,
+      );
     }
     invalidateCache();
     await _storeItems(_items);

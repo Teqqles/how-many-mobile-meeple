@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:how_many_mobile_meeple/analytics/analytics.dart';
 import 'package:how_many_mobile_meeple/analytics/app_events.dart';
+import 'package:how_many_mobile_meeple/components/game_expansion_card.dart';
 import 'package:how_many_mobile_meeple/components/platform_independent_image.dart';
 import 'package:how_many_mobile_meeple/favourites/favourites_service.dart';
 import 'package:how_many_mobile_meeple/favourites/ignored_games_service.dart';
@@ -11,16 +12,21 @@ import 'package:how_many_mobile_meeple/model/game_night.dart';
 import 'package:how_many_mobile_meeple/model/game_sources.dart';
 import 'package:how_many_mobile_meeple/model/item.dart';
 import 'package:how_many_mobile_meeple/model/model.dart';
+import 'package:how_many_mobile_meeple/model/owned_expansions.dart';
 import 'package:how_many_mobile_meeple/model/settings.dart';
 import 'package:how_many_mobile_meeple/platform/router.dart' as r;
 import 'package:share_plus/share_plus.dart';
 
 /// Recommends an evening's lineup - filler, main and backup - from a pool
 /// within a time budget. Any slot can be pinned and the rest regenerated.
-/// Expansion slot deferred until the backend exposes expansions (issue #119).
+/// When a source owns an expansion for the main game, one is suggested too.
 class GameNightView extends StatefulWidget {
   final AppModel model;
   final List<Game> pool;
+
+  /// Expansions the sources own, each listing the base games it expands. Kept
+  /// out of [pool] so they never fill a slot; one is suggested for the main.
+  final List<Game> expansions;
 
   /// Which source each pool game came from, so a slot can show its provenance.
   final GameSources sources;
@@ -30,6 +36,7 @@ class GameNightView extends StatefulWidget {
     super.key,
     required this.model,
     required this.pool,
+    this.expansions = const [],
     this.sources = const GameSources.empty(),
     GameNightPlanner? planner,
   }) : planner = planner ?? GameNightPlanner();
@@ -52,6 +59,20 @@ class _GameNightViewState extends State<GameNightView> {
   final Map<GameNightSlot, Game> _pinned = {};
   final Map<GameNightSlot, String> _slotMechanics = {};
   GameNightLineup _lineup = const GameNightLineup();
+
+  /// The slots whose game gets owned expansions suggested under it: the main,
+  /// and the backup that stands in for it. Filler and outro are short by
+  /// design, so expansions would work against them.
+  static const _expandableSlots = [GameNightSlot.main, GameNightSlot.backup];
+
+  /// Owned expansions for each expandable slot's game, tonight's suggestion
+  /// first (see [GameNightPlanner.pickExpansions]). Re-drawn whenever the
+  /// lineup is.
+  Map<GameNightSlot, List<Game>> _expansions = const {};
+
+  /// The slots whose expansions beyond the suggestion are shown. Collapses
+  /// again on every re-plan, as the suggestion changes.
+  final Set<GameNightSlot> _showAllExpansions = {};
   _PlayFilter _playFilter = _PlayFilter.all;
 
   /// The source shown on each filled slot's chip.
@@ -90,17 +111,25 @@ class _GameNightViewState extends State<GameNightView> {
       widget.model.settings.setting(Settings.gameNightOutro.name).getBool();
 
   /// The pool the planner draws from: ignored games dropped, the chosen player
-  /// count applied, then the play-history filter. Player count is filtered here
-  /// rather than at fetch so [widget.pool] stays whole and a shared lineup can
-  /// still pin a game the count excludes (pinned games bypass this pool). The
-  /// play-history filter waits for plays to load, else every game looks
-  /// unplayed.
+  /// count applied (counting the primary player's owned expansions), then the
+  /// play-history filter. Player count is filtered here rather than at fetch
+  /// so [widget.pool] stays whole and a shared lineup can still pin a game the
+  /// count excludes (pinned games bypass this pool). The play-history filter
+  /// waits for plays to load, else every game looks unplayed.
   List<Game> get _effectivePool {
     var pool = _withoutIgnored(widget.pool);
     final count = _playerCount;
     if (count != null) {
+      // A game counts as seating the group with the expansions the primary
+      // player owns for it, e.g. a 4-player game with its 5-6 extension.
       pool = pool
-          .where((g) => g.minPlayers <= count && count <= g.maxPlayers)
+          .where(
+            (g) => seatsWithExpansions(
+              g,
+              widget.model.ownedExpansionsFor(g.id),
+              count,
+            ),
+          )
           .toList();
     }
     if (_playFilter == _PlayFilter.all || !widget.model.playsLoaded) {
@@ -243,6 +272,14 @@ class _GameNightViewState extends State<GameNightView> {
         playCounts: _playCounts,
         lockedEmpty: lockedEmpty,
       );
+      _expansions = {
+        for (final slot in _expandableSlots)
+          slot: widget.planner.pickExpansions(
+            _lineup.slot(slot),
+            widget.expansions,
+          ),
+      };
+      _showAllExpansions.clear();
       _syncSlotSources();
     });
   }
@@ -357,8 +394,7 @@ class _GameNightViewState extends State<GameNightView> {
 
   void _openGameDetail(BuildContext context, Game game) {
     _holdLineupForReturn();
-    final name = game.name.replaceAll(' ', '+');
-    context.push('${r.Router.gameDetailRoute}/$name/${game.id}');
+    context.push(r.Router.gameDetailPath(game));
   }
 
   /// Freeze the current lineup before leaving for a game's detail, so returning
@@ -427,6 +463,7 @@ class _GameNightViewState extends State<GameNightView> {
           if (_lineup.filler != null && _lineup.main != null)
             _buildChangeover(context, GameNightSlot.main, _lineup.main!),
           _buildSlot(context, GameNightSlot.main, 'Main', 'The centrepiece', 1),
+          _buildExpansions(context, GameNightSlot.main),
           _buildSlot(
             context,
             GameNightSlot.backup,
@@ -434,6 +471,7 @@ class _GameNightViewState extends State<GameNightView> {
             'If the mood shifts',
             2,
           ),
+          _buildExpansions(context, GameNightSlot.backup),
           if (_outroApplies && _includeOutro) ...[
             if (_lineup.main != null && _lineup.outro != null)
               _buildChangeover(context, GameNightSlot.outro, _lineup.outro!),
@@ -662,6 +700,85 @@ class _GameNightViewState extends State<GameNightView> {
                       icon: const Icon(Icons.push_pin_outlined),
                       onPressed: () => _togglePin(slot),
                     ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// The owned expansions for [slot]'s game, under it as a lighter card: up to
+  /// [GameNightPlanner.maxSuggestedExpansions] as compact tiles, with the rest
+  /// behind a "+N more" toggle. They follow their game, so none has a pin.
+  /// Nothing when the game has no owned expansions.
+  Widget _buildExpansions(BuildContext context, GameNightSlot slot) {
+    final expansions = _expansions[slot] ?? const <Game>[];
+    if (expansions.isEmpty) return const SizedBox.shrink();
+    final scheme = Theme.of(context).colorScheme;
+    const suggested = GameNightPlanner.maxSuggestedExpansions;
+    final showAll = _showAllExpansions.contains(slot);
+    final hidden = expansions.length - suggested;
+    final shown = showAll || hidden <= 0
+        ? expansions
+        : expansions.take(suggested).toList();
+    final keyPrefix = 'game-night-${slot.name}';
+    return Card(
+      key: ValueKey('$keyPrefix-expansions'),
+      color: scheme.surfaceContainerLow,
+      margin: const EdgeInsets.only(left: 24, bottom: 12),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(12),
+        side: BorderSide(color: scheme.outlineVariant),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(Icons.extension, size: 16, color: scheme.onSurfaceVariant),
+                const SizedBox(width: 4),
+                Text(
+                  expansions.length == 1
+                      ? 'Expansion · Add to the ${slot.name}'
+                      : 'Expansions · Add to the ${slot.name}',
+                  style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                    color: scheme.onSurface,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final expansion in shown)
+                  GameExpansionCard(
+                    key: ValueKey('$keyPrefix-expansion-${expansion.id}'),
+                    expansion: expansion,
+                    label: shortExpansionName(
+                      expansion.name,
+                      _lineup.slot(slot)?.name,
+                    ),
+                    onTap: () => _openGameDetail(context, expansion),
+                  ),
+              ],
+            ),
+            if (hidden > 0)
+              Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton(
+                  key: ValueKey('$keyPrefix-expansions-more'),
+                  onPressed: () => setState(() {
+                    if (!_showAllExpansions.remove(slot)) {
+                      _showAllExpansions.add(slot);
+                    }
+                  }),
+                  child: Text(showAll ? 'Show fewer' : '+$hidden more you own'),
+                ),
+              ),
           ],
         ),
       ),
@@ -900,10 +1017,8 @@ class _GameNightViewState extends State<GameNightView> {
     );
   }
 
-  static String _playerRange(Game game) {
-    if (game.minPlayers == game.maxPlayers) return '${game.maxPlayers} players';
-    return '${game.minPlayers}-${game.maxPlayers} players';
-  }
+  static String _playerRange(Game game) =>
+      playerRangeLabel(game.playerRange, suffix: ' players');
 
   static String _formatDuration(int minutes) {
     final hours = minutes / 60;

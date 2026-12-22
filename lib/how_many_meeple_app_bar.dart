@@ -18,6 +18,7 @@ class HowManyMeepleAppBar extends AppBar {
     String? helpSection,
     String? shareSearchRoute,
     AppModel? model,
+    List<Widget> actions = const [],
   }) : super(
          backgroundColor: Theme.of(context).colorScheme.primary,
          foregroundColor: Theme.of(context).colorScheme.onPrimary,
@@ -114,6 +115,7 @@ class HowManyMeepleAppBar extends AppBar {
                      builder: (context) => SaveDialog(model: model),
                    ),
                  ),
+               ...actions,
                Builder(
                  builder: (ctx) => IconButton(
                    icon: const Icon(Icons.settings, size: 20),

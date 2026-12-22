@@ -58,4 +58,48 @@ void main() {
       expect(game.averageRating, 8.6);
     });
   });
+
+  group('Game.fromJson ownedExpansions', () {
+    test("reads the owner's expansion count", () {
+      final game = Game.fromJson({..._gameJson(), 'owned_expansions': 3});
+      expect(game.ownedExpansions, 3);
+    });
+
+    test('is zero when the field is absent or not a number', () {
+      expect(Game.fromJson(_gameJson()).ownedExpansions, 0);
+      expect(
+        Game.fromJson({..._gameJson(), 'owned_expansions': null})
+            .ownedExpansions,
+        0,
+      );
+    });
+  });
+
+  group('Game.fromJson expansion fields', () {
+    test('reads the expansion flag and the base games it expands', () {
+      final game = Game.fromJson({
+        ..._gameJson(),
+        'expansion': true,
+        'expands': [68448, 92539],
+      });
+      expect(game.isExpansion, isTrue);
+      expect(game.expands, [68448, 92539]);
+    });
+
+    test('defaults to a base game expanding nothing when absent', () {
+      final game = Game.fromJson(_gameJson());
+      expect(game.isExpansion, isFalse);
+      expect(game.expands, isEmpty);
+    });
+
+    test('ignores malformed expands entries', () {
+      final game = Game.fromJson({
+        ..._gameJson(),
+        'expansion': 'yes',
+        'expands': [1, 'two', null, 3],
+      });
+      expect(game.isExpansion, isFalse);
+      expect(game.expands, [1, 3]);
+    });
+  });
 }

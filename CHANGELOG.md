@@ -3,6 +3,11 @@
 All notable changes to this project are documented here.
 This file is auto-generated from conventional commits on each release.
 
+## [v3.17.0] - 2026-12-22
+
+### Added
+- anonymous usage analytics, home mode A/B test and privacy page
+
 ## [v3.16.1] - 2026-12-22
 
 ### Fixed

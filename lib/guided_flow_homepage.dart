@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
+import 'package:how_many_mobile_meeple/platform/deferred_load.dart';
 import 'package:how_many_mobile_meeple/model/model.dart';
 import 'package:how_many_mobile_meeple/model/settings.dart';
 import 'package:how_many_mobile_meeple/game_night/game_night_content.dart';
@@ -44,22 +45,35 @@ class _GuidedFlowHomePageState extends State<GuidedFlowHomePage> {
   final int _totalSteps = 5;
 
   bool _advancedModeLoaded = false;
+  bool _advancedModeFailed = false;
   bool _featureDrawerLoaded = false;
+  bool _featureDrawerFailed = false;
   bool _quickPickLoaded = false;
   bool _routeApplied = false;
 
   @override
   void initState() {
     super.initState();
-    feature_drawer.loadLibrary().then((_) {
-      if (mounted) setState(() => _featureDrawerLoaded = true);
-    });
-    advanced_mode.loadLibrary().then((_) {
-      if (mounted) setState(() => _advancedModeLoaded = true);
-    });
-    quick_pick.loadLibrary().then((_) {
+    // A failed load shows a way to reload instead of a spinner that never ends.
+    loadDeferred(feature_drawer.loadLibrary).then(
+      (_) {
+        if (mounted) setState(() => _featureDrawerLoaded = true);
+      },
+      onError: (Object _) {
+        if (mounted) setState(() => _featureDrawerFailed = true);
+      },
+    );
+    loadDeferred(advanced_mode.loadLibrary).then(
+      (_) {
+        if (mounted) setState(() => _advancedModeLoaded = true);
+      },
+      onError: (Object _) {
+        if (mounted) setState(() => _advancedModeFailed = true);
+      },
+    );
+    loadDeferred(quick_pick.loadLibrary).then((_) {
       if (mounted) _quickPickLoaded = true;
-    });
+    }, onError: (Object _) {});
   }
 
   @override
@@ -202,6 +216,9 @@ class _GuidedFlowHomePageState extends State<GuidedFlowHomePage> {
   Widget _buildFeatureDrawer() {
     if (_featureDrawerLoaded) {
       return feature_drawer.FeatureDrawer();
+    }
+    if (_featureDrawerFailed) {
+      return const Drawer(child: DeferredLoadFailed());
     }
     return const Drawer(child: Center(child: CircularProgressIndicator()));
   }
@@ -458,7 +475,14 @@ class _GuidedFlowHomePageState extends State<GuidedFlowHomePage> {
   void _showQuickPick(BuildContext context) {
     if (_quickPickLoaded) {
       quick_pick.QuickPickSheet.show(context);
+      return;
     }
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text("Quick Pick couldn't load yet."),
+        action: SnackBarAction(label: 'Reload', onPressed: reloadPage),
+      ),
+    );
   }
 
   /// Builds the BGG attribution footer (required by BGG API usage guidelines)
@@ -518,6 +542,7 @@ class _GuidedFlowHomePageState extends State<GuidedFlowHomePage> {
     if (_advancedModeLoaded) {
       return _buildAdvancedModeContent(context);
     }
+    if (_advancedModeFailed) return const DeferredLoadFailed();
     return const Center(child: CircularProgressIndicator());
   }
 

@@ -366,6 +366,17 @@ class HelpContent {
               'up for six.',
         ),
         HelpItem(
+          icon: Icons.menu_book,
+          title: 'Learn to play (experimental)',
+          body:
+              'Some games show buttons pinned to the bottom right: the '
+              'rulebook, a quick reference made from it (the turn order, '
+              'key rules and what the symbols mean, each with its page), '
+              'and a how-to-play video, which plays right here when '
+              'it is on YouTube. They are found automatically, so check they '
+              'match your edition. Games without any show no buttons.',
+        ),
+        HelpItem(
           icon: Icons.open_in_new,
           title: 'View on BGG',
           body:

@@ -6,6 +6,7 @@ import 'package:flutter_inject/flutter_inject.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:how_many_mobile_meeple/components/game_expansion_card.dart';
 import 'package:how_many_mobile_meeple/model/game.dart';
+import 'package:how_many_mobile_meeple/model/game_guides.dart';
 import 'package:how_many_mobile_meeple/model/model.dart';
 import 'package:how_many_mobile_meeple/model/recommendation.dart';
 import 'package:how_many_mobile_meeple/platform/common/game_detail_page.dart';
@@ -73,6 +74,15 @@ class _FakeExpansionsFetcher implements ExpansionsFetcher {
   }
 }
 
+class _FakeGuidesFetcher implements GuidesFetcher {
+  final GameGuides guides;
+
+  _FakeGuidesFetcher([this.guides = const GameGuides()]);
+
+  @override
+  Future<GameGuides> fetchGuides(int gameId) => Future.value(guides);
+}
+
 class _FakeRecommendationsFetcher implements RecommendationsFetcher {
   @override
   Future<List<Recommendation>> fetchRecommendations({
@@ -103,6 +113,7 @@ Widget _buildTestApp(
   required GameDetailFetcher fetcher,
   RecommendationsFetcher? recommendations,
   ExpansionsFetcher? expansions,
+  GuidesFetcher? guides,
   GameServices? services,
   int gameId = 42,
 }) {
@@ -117,6 +128,7 @@ Widget _buildTestApp(
         Dependency<ExpansionsFetcher>(
           (_) => expansions ?? _FakeExpansionsFetcher(),
         ),
+        Dependency<GuidesFetcher>((_) => guides ?? _FakeGuidesFetcher()),
         if (services != null) Dependency<GameServices>((_) => services),
       ],
       builder: (_) => MaterialApp(home: GameDetailPage(gameId: gameId)),
@@ -253,6 +265,30 @@ void main() {
       });
 
       expect(find.text('Favourite'), findsOneWidget);
+    });
+
+    testWidgets('links to the guides found for the game', (tester) async {
+      await mockNetworkImagesFor(() async {
+        await tester.pumpWidget(
+          _buildTestApp(
+            model,
+            fetcher: _FakeGameDetailFetcher(game: _testGame),
+            guides: _FakeGuidesFetcher(
+              GameGuides(
+                rulebook: GuideLink(url: Uri.parse('https://example.com/r')),
+              ),
+            ),
+            services: _FakeGameServices(favs, ignored, playLog),
+          ),
+        );
+        await tester.pump();
+        await tester.pump();
+      });
+
+      expect(
+        find.byKey(const ValueKey('game-guides-rulebook')),
+        findsOneWidget,
+      );
     });
 
     testWidgets('records the game as recently viewed once it loads', (

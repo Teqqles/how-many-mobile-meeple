@@ -2,11 +2,13 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_inject/flutter_inject.dart';
 import 'package:how_many_mobile_meeple/api/expansions_service.dart';
 import 'package:how_many_mobile_meeple/api/game_detail_service.dart';
+import 'package:how_many_mobile_meeple/api/guides_service.dart';
 import 'package:how_many_mobile_meeple/api/recommendations_service.dart';
 import 'package:how_many_mobile_meeple/favourites/favourites_service.dart';
 import 'package:how_many_mobile_meeple/favourites/ignored_games_service.dart';
 import 'package:how_many_mobile_meeple/play_log/play_log_service.dart';
 import 'package:how_many_mobile_meeple/model/game.dart';
+import 'package:how_many_mobile_meeple/model/game_guides.dart';
 import 'package:how_many_mobile_meeple/model/recommendation.dart';
 
 abstract class GameDetailFetcher {
@@ -16,6 +18,11 @@ abstract class GameDetailFetcher {
 abstract class ExpansionsFetcher {
   /// Every expansion BGG lists for [gameId], sorted by name.
   Future<List<Game>> fetchExpansions(int gameId);
+}
+
+abstract class GuidesFetcher {
+  /// The rulebook and how-to-play video found for [gameId], if any.
+  Future<GameGuides> fetchGuides(int gameId);
 }
 
 abstract class RecommendationsFetcher {
@@ -42,6 +49,12 @@ class DefaultExpansionsFetcher implements ExpansionsFetcher {
   @override
   Future<List<Game>> fetchExpansions(int gameId) =>
       ExpansionsService.fetchExpansions(gameId);
+}
+
+class DefaultGuidesFetcher implements GuidesFetcher {
+  @override
+  Future<GameGuides> fetchGuides(int gameId) =>
+      GuidesService.fetchGuides(gameId);
 }
 
 class DefaultRecommendationsFetcher implements RecommendationsFetcher {
@@ -76,6 +89,9 @@ extension ServiceLocator on BuildContext {
   ExpansionsFetcher get expansionsFetcher =>
       Dependency.maybeGet<ExpansionsFetcher>(this) ??
       DefaultExpansionsFetcher();
+
+  GuidesFetcher get guidesFetcher =>
+      Dependency.maybeGet<GuidesFetcher>(this) ?? DefaultGuidesFetcher();
 
   RecommendationsFetcher get recommendationsFetcher =>
       Dependency.maybeGet<RecommendationsFetcher>(this) ??

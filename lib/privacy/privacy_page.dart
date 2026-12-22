@@ -76,9 +76,8 @@ class PrivacyPage extends StatelessWidget {
           'was logged.',
       'These events never include usernames, geeklists, game names, page '
           'addresses or anything you type. No cookies are used: each visit is '
-          'a fresh anonymous session, forgotten when you close the page. Like '
-          'any website, PostHog sees the address your request comes from, '
-          'but we do not use it to identify you.',
+          'a fresh anonymous session, forgotten when you close the page, and '
+          'PostHog is set to discard your IP address.',
       'Some first-time visitors are shown one of two versions of a page so '
           'we can compare them. The version you get is saved like any other '
           'setting, and you can change it in the settings drawer.',

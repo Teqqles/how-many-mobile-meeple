@@ -72,6 +72,7 @@ void main() {
       );
       expect(find.byType(BGGAttribution), findsOneWidget);
       expect(find.text('BG Stats'), findsOneWidget);
+      expect(find.text('Privacy'), findsOneWidget);
     });
   });
 }

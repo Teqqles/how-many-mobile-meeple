@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
+import 'package:how_many_mobile_meeple/analytics/analytics.dart';
+import 'package:how_many_mobile_meeple/analytics/app_events.dart';
 import 'package:how_many_mobile_meeple/components/quick_pick_sheet.dart';
 import 'package:how_many_mobile_meeple/model/model.dart';
 import 'package:how_many_mobile_meeple/platform/router.dart' as r;
@@ -63,7 +65,8 @@ class Step5FinalActions extends StatelessWidget {
 
                 // Primary action - Quick Pick
                 FilledButton.icon(
-                  onPressed: () => QuickPickSheet.show(context),
+                  onPressed: () =>
+                      QuickPickSheet.show(context, from: EntryPoint.guided),
                   icon: const Icon(Icons.bolt, size: 24),
                   label: const Text(
                     'Quick Pick',
@@ -82,6 +85,7 @@ class Step5FinalActions extends StatelessWidget {
                 // Secondary action - Random Game
                 OutlinedButton.icon(
                   onPressed: () {
+                    context.analytics.randomRolled(EntryPoint.guided);
                     final randomPageLocation = r.Router.encodeLocation(
                       r.Router.randomRoute,
                       model,

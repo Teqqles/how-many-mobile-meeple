@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:how_many_mobile_meeple/analytics/analytics.dart';
+import 'package:how_many_mobile_meeple/analytics/app_events.dart';
 import 'package:how_many_mobile_meeple/model/model.dart';
 import 'package:how_many_mobile_meeple/model/item.dart';
 import 'package:how_many_mobile_meeple/app_common.dart';
@@ -254,6 +256,7 @@ class _Step1SelectSourceState extends State<Step1SelectSource> {
   void _addHotList(AppModel model) {
     final item = Item('trending', itemType: ItemType.hotList);
     model.addItem(item);
+    context.analytics.sourceAdded(item.itemType.name);
     PrefetchService.warmCache(item);
 
     ScaffoldMessenger.of(context).showSnackBar(
@@ -271,6 +274,7 @@ class _Step1SelectSourceState extends State<Step1SelectSource> {
     final item = Item(_controller.text.trim());
     item.itemType = itemType;
     model.addItem(item);
+    context.analytics.sourceAdded(item.itemType.name);
     PrefetchService.warmCache(item);
 
     _controller.clear();

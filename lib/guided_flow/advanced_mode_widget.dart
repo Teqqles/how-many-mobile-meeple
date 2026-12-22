@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:how_many_mobile_meeple/analytics/analytics.dart';
+import 'package:how_many_mobile_meeple/analytics/app_events.dart';
 import 'package:how_many_mobile_meeple/app_common.dart';
 import 'package:how_many_mobile_meeple/model/model.dart';
 import 'package:how_many_mobile_meeple/model/item.dart';
@@ -60,6 +62,7 @@ class AdvancedModeWidget extends StatelessWidget {
                 : () {
                     final item = Item('trending', itemType: ItemType.hotList);
                     model.addItem(item);
+                    context.analytics.sourceAdded(item.itemType.name);
                     PrefetchService.warmCache(item);
                   },
             icon: const Icon(Icons.local_fire_department, size: 18),

@@ -17,6 +17,7 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 class AppConfig {
   // Cached configuration
   static String? _cachedApiUrl;
+  static String? _posthogKey;
   static bool _isInitialized = false;
 
   // Compile-time defaults (used for mobile or as fallback)
@@ -51,8 +52,7 @@ class AppConfig {
       try {
         var response = await http.get(Uri.parse('/config.local.json'));
         if (response.statusCode == 200) {
-          final config = jsonDecode(response.body);
-          _cachedApiUrl = config['apiUrl'] as String;
+          _applyWebConfig(jsonDecode(response.body));
           return;
         }
       } catch (_) {}
@@ -61,14 +61,22 @@ class AppConfig {
     try {
       var response = await http.get(Uri.parse('/config.json'));
       if (response.statusCode == 200) {
-        final config = jsonDecode(response.body);
-        _cachedApiUrl = config['apiUrl'] as String;
+        _applyWebConfig(jsonDecode(response.body));
         return;
       }
     } catch (_) {}
 
     _cachedApiUrl = productionApiUrl;
   }
+
+  static void _applyWebConfig(Map<String, dynamic> config) {
+    _cachedApiUrl = config['apiUrl'] as String;
+    _posthogKey = config['posthogKey'] as String?;
+  }
+
+  /// PostHog project key from the web config, or null when the config has
+  /// none (local development, mobile) - which leaves analytics off.
+  static String? get posthogKey => _posthogKey;
 
   /// Get the active API URL (synchronous access after initialization)
   static String get apiUrl => _cachedApiUrl ?? _defaultApiUrl;

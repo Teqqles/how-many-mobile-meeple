@@ -3,17 +3,27 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:how_many_mobile_meeple/analytics/analytics.dart';
 import 'package:how_many_mobile_meeple/guided_flow_homepage.dart';
+import 'package:how_many_mobile_meeple/model/item.dart';
 import 'package:how_many_mobile_meeple/model/model.dart';
 import 'package:how_many_mobile_meeple/model/settings.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-Widget _buildTestApp(AppModel model) {
-  return MaterialApp(
-    home: ChangeNotifierProvider.value(
-      value: model,
-      child: GuidedFlowHomePage(),
+import '../helpers/fake_analytics.dart';
+
+Widget _buildTestApp(
+  AppModel model, {
+  Analytics analytics = const NoopAnalytics(),
+}) {
+  return Provider<Analytics>.value(
+    value: analytics,
+    child: MaterialApp(
+      home: ChangeNotifierProvider.value(
+        value: model,
+        child: GuidedFlowHomePage(),
+      ),
     ),
   );
 }
@@ -91,6 +101,62 @@ void main() {
       await tester.pump(const Duration(milliseconds: 100));
 
       expect(find.text('Step 1 of 5'), findsOneWidget);
+    });
+  });
+
+  group('GuidedFlowHomePage analytics', () {
+    late FakeAnalytics analytics;
+
+    setUp(() => analytics = FakeAnalytics());
+
+    List<Object> stepsViewed() => [
+      for (final (name, properties) in analytics.events)
+        if (name == 'guided_step_viewed') properties['step']!,
+    ];
+
+    testWidgets('records each guided step reached, not repeats', (
+      tester,
+    ) async {
+      final model = AppModel()..hasLoadedPersistedData = true;
+      model.items.itemList.add(Item('someone'));
+      await tester.pumpWidget(_buildTestApp(model, analytics: analytics));
+      await tester.pump(const Duration(milliseconds: 100));
+
+      Future<void> tapText(String text) async {
+        final target = find.text(text);
+        await tester.ensureVisible(target);
+        await tester.tap(target);
+        await tester.pump();
+      }
+
+      await tapText('Next');
+      await tapText('Back');
+      await tapText('Finish');
+      // Already on the last step: tapping its label again is no new step.
+      await tapText('Done');
+
+      expect(stepsViewed(), ['players', 'source', 'done']);
+    });
+
+    testWidgets('Back to Guided Flow records the mode switch', (tester) async {
+      final model = AppModel()..hasLoadedPersistedData = true;
+      final setting = model.settings.setting(Settings.preferAdvancedMode.name)
+        ..value = true
+        ..enabled = true;
+      model.settings.updateSetting(setting);
+      await tester.pumpWidget(_buildTestApp(model, analytics: analytics));
+      await tester.pump(const Duration(milliseconds: 100));
+
+      final back = find.text('Back to Guided Flow');
+      await tester.ensureVisible(back);
+      await tester.tap(back);
+      await tester.pump();
+
+      expect(analytics.events.map((e) => e.$1), contains('mode_switched'));
+      final switched = analytics.events.firstWhere(
+        (e) => e.$1 == 'mode_switched',
+      );
+      expect(switched.$2, {'to': 'guided'});
     });
   });
 }

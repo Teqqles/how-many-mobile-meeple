@@ -1,4 +1,5 @@
 {
   "apiUrl": "https://api.howmanymeeple.com",
-  "environment": "production"
+  "environment": "production",
+  "posthogKey": "phc_BHxAVZbLyybXV8W8iqRxr9TsQZnCftJWmMSkpG2Q5wfw"
 }

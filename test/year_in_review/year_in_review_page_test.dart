@@ -155,6 +155,22 @@ void main() {
       expect(storyCardsFor(review([])), isEmpty);
     });
 
+    test('holds the whole collection, newest additions first', () {
+      final review = YearInReview.from(
+        const [],
+        year: 2026,
+        now: DateTime(2026, 12, 11),
+        ownedGames: [
+          _owned(1, DateTime(2024, 1, 1)),
+          _owned(2, DateTime(2026, 6, 1)),
+          _owned(3, DateTime(2025, 1, 1)),
+        ],
+      );
+
+      expect(review.collection.map((game) => game.gameId), [2, 3, 1]);
+      expect(review.newOnShelf.map((game) => game.gameId), [2]);
+    });
+
     test('a year of additions alone gets the intro and the new shelf', () {
       expect(
         storyCardsFor(
@@ -677,18 +693,67 @@ void main() {
       tester,
     ) async {
       final model = await _collectionOnly(tester, [
-        _owned(1, DateTime(2027, 3, 1)),
-        _owned(2, DateTime(2027, 5, 1)),
+        _owned(1, DateTime(2025, 3, 1)),
+        _owned(2, DateTime(2027, 3, 1)),
+        _owned(3, DateTime(2027, 5, 1)),
       ]);
       await _show(tester, model);
 
       expect(find.text('2027'), findsWidgets);
-      expect(find.text('2 added to your collection'), findsOneWidget);
+      expect(
+        find.text('2 games added to your collection of 3'),
+        findsOneWidget,
+      );
       expect(find.textContaining('play'), findsNothing);
 
       await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
       await _settle(tester);
       expect(find.text('New on your shelf'), findsOneWidget);
+      // The new games up front, by name; the rest of the shelf behind them.
+      expect(find.text('Owned 3'), findsOneWidget);
+      expect(find.text('Owned 2'), findsOneWidget);
+      expect(find.byTooltip('Owned 1'), findsOneWidget);
+      expect(find.text('Owned 1'), findsNothing);
+    });
+
+    testWidgets('fits three new games on a small phone', (tester) async {
+      final model = await _collectionOnly(tester, [
+        for (var id = 1; id <= 3; id++) _owned(id, DateTime(2027, 2, id)),
+      ]);
+      await _show(tester, model);
+      tester.view.physicalSize = const Size(320, 568);
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+      await _settle(tester);
+
+      expect(find.text('Owned 1'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('counts a single addition as one game', (tester) async {
+      final model = await _collectionOnly(tester, [
+        _owned(1, DateTime(2025, 3, 1)),
+        _owned(2, DateTime(2027, 3, 1)),
+      ]);
+      await _show(tester, model);
+
+      expect(find.text('1 game added to your collection of 2'), findsOneWidget);
+    });
+
+    testWidgets('rings many new games ahead of the rest of the shelf', (
+      tester,
+    ) async {
+      final model = await _collectionOnly(tester, [
+        for (var id = 1; id <= 5; id++) _owned(id, DateTime(2027, 2, id)),
+        _owned(9, DateTime(2024, 1, 1)),
+      ]);
+      await _show(tester, model);
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+      await _settle(tester);
+
+      expect(find.text('Owned 5'), findsNothing, reason: 'no names past three');
+      for (final id in [1, 2, 3, 4, 5, 9]) {
+        expect(find.byTooltip('Owned $id'), findsOneWidget);
+      }
     });
 
     testWidgets('says so when there are no plays', (tester) async {

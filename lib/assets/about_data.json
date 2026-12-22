@@ -1,6 +1,11 @@
 {
-  "version": "3.16.1",
+  "version": "3.17.0",
   "recent_changes": [
+    {
+      "type": "feat",
+      "scope": "",
+      "description": "anonymous usage analytics, home mode A/B test and privacy page"
+    },
     {
       "type": "fix",
       "scope": "",
@@ -270,6 +275,16 @@
     {
       "number": 73,
       "title": "Collection overlap - Games we both own",
+      "labels": []
+    },
+    {
+      "number": 72,
+      "title": "Quick filter chips on list page",
+      "labels": []
+    },
+    {
+      "number": 68,
+      "title": "Game detail page shows a synopsis",
       "labels": []
     }
   ]

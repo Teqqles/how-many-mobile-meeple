@@ -24,6 +24,7 @@ import 'package:how_many_mobile_meeple/util/retry_scheduler.dart';
 import 'package:provider/provider.dart';
 import 'package:how_many_mobile_meeple/model/setting.dart';
 import 'package:how_many_mobile_meeple/model/settings.dart';
+import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:how_many_mobile_meeple/model/app_preferences.dart';
@@ -35,6 +36,7 @@ import '../api/prefetch_service.dart';
 import '../app_common.dart';
 import '../load_games.dart';
 import 'game_play.dart';
+import 'play_features.dart';
 import 'owned_expansions.dart';
 import 'collection_snapshot.dart';
 import 'game_lookups.dart';
@@ -438,6 +440,62 @@ class AppModel extends ChangeNotifier {
 
   bool isUnplayed(int gameId) => getPlayCount(gameId) == 0;
 
+  /// Whether the user tracks their plays (see [Settings.trackPlays]).
+  bool get trackPlays => _settings.setting(Settings.trackPlays.name).getBool();
+
+  /// Turns play tracking on or off, at once. Off drops the plays loaded and
+  /// stops fetching them; on fetches them again.
+  Future<void> setTrackPlays(bool value) async {
+    final setting = _settings.setting(Settings.trackPlays.name)
+      ..value = value
+      ..enabled = true;
+    _settings.updateSetting(setting);
+    _playsRetry.cancel();
+    if (value) {
+      _playsLoaded = false;
+    } else {
+      _playsData = {};
+      _playsComplete = true;
+    }
+    notifyListeners();
+    await updateStore();
+    if (value && _primaryPlayer != null) {
+      unawaited(loadPlays().catchError((_) {}));
+    }
+  }
+
+  /// Whether the play-based parts of the app show: play tracking is on and
+  /// something was played in the last 12 months (see [PlayFeatures]). Hidden
+  /// until plays have loaded, BGG's or those logged here.
+  bool get showPlayFeatures => trackPlays && _hasRecentPlays;
+
+  bool get _hasRecentPlays {
+    final plays = allPlays;
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    if (!identical(plays, _recentPlaysFor) || today != _recentPlaysOn) {
+      _recentPlays = PlayFeatures.hasRecentPlays(plays, now);
+      _recentPlaysFor = plays;
+      _recentPlaysOn = today;
+    }
+    return _recentPlays;
+  }
+
+  bool _recentPlays = false;
+  List<GamePlay>? _recentPlaysFor;
+  DateTime? _recentPlaysOn;
+
+  /// Whether play counts show beside games: play features show and the
+  /// primary player's plays have loaded, so a count of 0 means unplayed.
+  bool get showPlayCounts => showPlayFeatures && _playsLoaded;
+
+  /// Whether lists keep to unplayed games: the "Unplayed only" filter is on
+  /// and play features show. Hidden, the filter is left alone but ignored.
+  bool get unplayedOnly {
+    final setting = _settings.setting(Settings.filterShelfOfShameOnly.name);
+    return showPlayCounts && setting.enabled && setting.getBool();
+  }
+
   bool isInCollection(int gameId) => _collectionGameIds.contains(gameId);
 
   Future<void>? _loadPlaysInFlight;
@@ -445,6 +503,10 @@ class AppModel extends ChangeNotifier {
   /// Whose plays [_loadPlaysInFlight] is loading.
   String? _loadingPlaysFor;
   final RetryScheduler _playsRetry = RetryScheduler();
+
+  /// How long after a failed plays load to try again, so what waits on plays
+  /// (Year in Review in the drawer, say) still turns up later in the visit.
+  static const playsRetryAfterFailure = Duration(seconds: 60);
 
   String? _analyticsSeededFor;
   String? _analyticsSeedTarget;
@@ -557,8 +619,11 @@ class AppModel extends ChangeNotifier {
       // The collection was warmed when it was added as a source; this
       // readies the plays for next time without holding up this load.
       unawaited(PrefetchService.warmPlayer(player));
+      // Without play tracking, no plays are fetched: the collection still is.
       final results = await Future.wait([
-        PlaysService.fetchPlays(player),
+        trackPlays
+            ? PlaysService.fetchPlays(player)
+            : Future.value(PlaysResult(plays: {}, complete: true)),
         fetchCollection(player, acceptPartial: true),
       ]);
       // Switched player while this loaded: theirs is loading instead.
@@ -584,6 +649,22 @@ class AppModel extends ChangeNotifier {
       } else if (!fetched.complete) {
         _schedulePlaysRetry(PartialLoads.instance.retryAfter.inSeconds);
       }
+    } catch (error) {
+      // Nothing else asks again before the next page that wants plays: after
+      // an outage (a 5xx, or no answer at all) try again in a while, so the
+      // drawer and banners catch up regardless.
+      final transient = switch (error) {
+        PlaysLoadException() => error.isTransient,
+        http.ClientException() || TimeoutException() => true,
+        _ => false,
+      };
+      if (transient && player == _primaryPlayer && !_disposed) {
+        _playsRetry.schedule(
+          playsRetryAfterFailure,
+          () => loadPlays().catchError((_) {}),
+        );
+      }
+      rethrow;
     } finally {
       if (_loadingPlaysFor == player) {
         _loadPlaysInFlight = null;

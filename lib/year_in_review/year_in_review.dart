@@ -154,10 +154,20 @@ class YearInReview {
       if (hIndex > 0 && game.plays == hIndex) game,
   ];
 
-  /// Year in Review season: December, when the year's own review opens.
-  static bool inSeason(DateTime now) => now.month == _seasonMonth;
+  /// Year in Review season: December, when the year's own review opens,
+  /// until the second week of January is out.
+  static bool inSeason(DateTime now) => seasonYear(now) != null;
+
+  /// The year the season under way at [now] reviews: this one in December,
+  /// last year in early January. Null out of season.
+  static int? seasonYear(DateTime now) => switch (now.month) {
+    _seasonMonth => now.year,
+    DateTime.january when now.day <= _seasonLastJanuaryDay => now.year - 1,
+    _ => null,
+  };
 
   static const _seasonMonth = DateTime.december;
+  static const _seasonLastJanuaryDay = 14;
 
   /// The month the season opens, for copy: "December".
   static String get seasonName => PlayDateFormat.monthName(_seasonMonth);
@@ -169,8 +179,7 @@ class YearInReview {
   /// [firstYear] on, and this year once it's in season.
   static List<int> reviewableYears(Iterable<GamePlay> plays, DateTime now) => [
     for (final year in yearsWithPlays(plays))
-      if (year >= firstYear &&
-          (year < now.year || (year == now.year && inSeason(now))))
+      if (year >= firstYear && (year < now.year || year == seasonYear(now)))
         year,
   ];
 

@@ -29,7 +29,6 @@ import 'package:how_many_mobile_meeple/components/owned_expansions_strip.dart';
 import 'package:how_many_mobile_meeple/components/rating_badge.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:how_many_mobile_meeple/model/owned_expansions.dart';
-import 'package:how_many_mobile_meeple/model/settings.dart';
 
 class EnhancedListGamesDisplayPage extends NetworkWidget with AppPage {
   @override
@@ -130,20 +129,19 @@ class _GameListBodyState extends State<_GameListBody>
   @override
   Widget build(BuildContext context) {
     final model = widget.model;
-    var allGames = model.sortGameField == SortableGameField.plays
+    // Sorted by plays while play counts are hidden: by rating instead.
+    final byPlays = model.sortGameField == SortableGameField.plays;
+    var allGames = byPlays && model.showPlayCounts
         ? _sortByPlays(model)
         : model.bggCache.games.getGamesBy(
-            field: model.sortGameField,
+            field: byPlays ? SortableGameField.rating : model.sortGameField,
             order: model.sortDirection,
           );
     var games = _showIgnored
         ? allGames
         : allGames.where((g) => !widget.ignoredService.contains(g.id)).toList();
 
-    final sosSetting = model.settings.setting(
-      Settings.filterShelfOfShameOnly.name,
-    );
-    if (sosSetting.enabled && sosSetting.getBool() && model.playsLoaded) {
+    if (model.unplayedOnly) {
       games = games.where((g) => model.isUnplayed(g.id)).toList();
     }
 
@@ -246,7 +244,7 @@ class _GameListBodyState extends State<_GameListBody>
                 icon: Icons.fitness_center,
               ),
             ),
-            if (model.playsLoaded)
+            if (model.showPlayCounts)
               SizedBox(
                 width: 60,
                 child: _sortButton(
@@ -528,7 +526,7 @@ class _GameListBodyState extends State<_GameListBody>
                                 .withAlpha(150),
                           ),
                         ],
-                        if (widget.model.playsLoaded) ...[
+                        if (widget.model.showPlayCounts) ...[
                           const SizedBox(width: 6),
                           Text(
                             widget.model.getPlayCount(game.id) > 0
@@ -573,7 +571,7 @@ class _GameListBodyState extends State<_GameListBody>
                 ),
               ),
             ),
-            if (widget.model.playsLoaded)
+            if (widget.model.showPlayCounts)
               SizedBox(
                 width: 60,
                 child: AppDefaultPadding(

@@ -8,6 +8,7 @@ import 'package:how_many_mobile_meeple/api/http_retry_client.dart';
 import 'package:how_many_mobile_meeple/components/feature_drawer.dart';
 import 'package:how_many_mobile_meeple/model/item.dart';
 import 'package:how_many_mobile_meeple/model/model.dart';
+import 'package:how_many_mobile_meeple/model/play_data.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -31,6 +32,25 @@ Widget _buildTestApp({AppModel? model}) {
     ),
   );
 }
+
+/// A model whose primary player played something last month.
+AppModel _withRecentPlays() => AppModel()
+  ..setPlaysForTest(
+    playsData: {
+      1: PlayData(
+        gameId: 1,
+        gameName: 'Catan',
+        totalPlays: 1,
+        plays: [
+          BggPlay(
+            playId: 1,
+            date: DateTime.now().subtract(const Duration(days: 30)),
+          ),
+        ],
+      ),
+    },
+    collectionGameIds: {1},
+  );
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -94,12 +114,87 @@ void main() {
       expect(find.text('View List'), findsOneWidget);
     });
 
-    testWidgets('displays Shelf of Shame in Discover section', (tester) async {
-      await tester.pumpWidget(_buildTestApp());
+    testWidgets('displays Shelf of Shame when plays are recent', (
+      tester,
+    ) async {
+      await tester.pumpWidget(_buildTestApp(model: _withRecentPlays()));
       await tester.tap(find.text('Open Drawer'));
       await tester.pumpAndSettle();
 
       expect(find.text('Shelf of Shame'), findsOneWidget);
+      expect(find.text('My Collection'), findsNothing);
+      // Still under Discover, above Collection Insights.
+      expect(
+        tester.getTopLeft(find.text('Shelf of Shame')).dy,
+        lessThan(tester.getTopLeft(find.text('Collection Insights')).dy),
+      );
+      await tester.scrollUntilVisible(
+        find.text('Play History'),
+        100,
+        scrollable: find
+            .descendant(
+              of: find.byType(Drawer),
+              matching: find.byType(Scrollable),
+            )
+            .first,
+      );
+      expect(find.text('Play History'), findsOneWidget);
+    });
+
+    testWidgets('offers a plain collection without recent plays', (
+      tester,
+    ) async {
+      await tester.pumpWidget(_buildTestApp());
+      await tester.tap(find.text('Open Drawer'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('My Collection'), findsOneWidget);
+      expect(find.text('Shelf of Shame'), findsNothing);
+      await tester.scrollUntilVisible(
+        find.text('Favourites'),
+        100,
+        scrollable: find
+            .descendant(
+              of: find.byType(Drawer),
+              matching: find.byType(Scrollable),
+            )
+            .first,
+      );
+      expect(find.text('Play History'), findsNothing);
+    });
+
+    testWidgets('lists My Collection under My Games', (tester) async {
+      await tester.pumpWidget(_buildTestApp());
+      await tester.tap(find.text('Open Drawer'));
+      await tester.pumpAndSettle();
+
+      double top(String text) => tester.getTopLeft(find.text(text)).dy;
+      expect(top('My Collection'), greaterThan(top('My Games')));
+      expect(top('My Collection'), lessThan(top('Favourites')));
+      expect(top('Collection Insights'), lessThan(top('My Games')));
+    });
+
+    testWidgets('hides play features when play tracking is off', (
+      tester,
+    ) async {
+      final model = _withRecentPlays();
+      await model.setTrackPlays(false);
+      await tester.pumpWidget(_buildTestApp(model: model));
+      await tester.tap(find.text('Open Drawer'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('My Collection'), findsOneWidget);
+      await tester.scrollUntilVisible(
+        find.text('Favourites'),
+        100,
+        scrollable: find
+            .descendant(
+              of: find.byType(Drawer),
+              matching: find.byType(Scrollable),
+            )
+            .first,
+      );
+      expect(find.text('Play History'), findsNothing);
     });
 
     testWidgets('displays Collection Insights in Discover section', (
@@ -216,7 +311,7 @@ void main() {
     });
 
     testWidgets(
-      'shows collection-specific snackbar when tapping Shelf of Shame without collection',
+      'shows collection-specific snackbar when tapping My Collection without collection',
       (tester) async {
         final model = AppModel();
         await model.addItem(Item('trending', itemType: ItemType.hotList));
@@ -225,7 +320,7 @@ void main() {
         await tester.tap(find.text('Open Drawer'));
         await tester.pumpAndSettle();
 
-        await tester.tap(find.text('Shelf of Shame'));
+        await tester.tap(find.text('My Collection'));
         await tester.pumpAndSettle();
 
         expect(find.text('Add a BGG collection first'), findsOneWidget);

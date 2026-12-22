@@ -98,12 +98,14 @@ class GameImageWithStats extends StatelessWidget with ScreenTools {
                   // Show the plays row when BGG data has loaded or the user has
                   // logged plays locally, so local-only plays are still visible.
                   final hasCollection = model.playsLoaded || playCount > 0;
+                  final showPlays = model.showPlayFeatures;
                   final isOwned = model.isInCollection(game.id);
 
                   final panel = _StatsPanel(
                     game: game,
                     isNarrow: isNarrow,
                     hasCollection: hasCollection,
+                    showPlays: showPlays,
                     isOwned: isOwned,
                     playCount: playCount,
                     hasPlayers: _hasPlayers,
@@ -139,6 +141,9 @@ class _StatsPanel extends StatelessWidget {
   final Game game;
   final bool isNarrow;
   final bool hasCollection;
+
+  /// Whether the play count shows (see AppModel.showPlayFeatures).
+  final bool showPlays;
   final bool isOwned;
   final int playCount;
   final bool hasPlayers;
@@ -151,6 +156,7 @@ class _StatsPanel extends StatelessWidget {
     required this.game,
     required this.isNarrow,
     required this.hasCollection,
+    this.showPlays = true,
     required this.isOwned,
     required this.playCount,
     required this.hasPlayers,
@@ -166,7 +172,7 @@ class _StatsPanel extends StatelessWidget {
     if (hasPlaytime) count++;
     if (hasWeight) count++;
     if (hasCollection) {
-      count++; // plays
+      if (showPlays) count++;
       if (isOwned) count++;
     }
     return count;
@@ -242,14 +248,16 @@ class _StatsPanel extends StatelessWidget {
             SizedBox(height: isNarrow ? 8 : 14),
           ],
           if (hasCollection) ...[
-            _StatChip(
-              icon: Icons.play_arrow,
-              label: playCount > 0
-                  ? '$playCount play${playCount == 1 ? '' : 's'}'
-                  : 'Unplayed',
-              compact: isNarrow,
-            ),
-            SizedBox(height: isNarrow ? 8 : 14),
+            if (showPlays) ...[
+              _StatChip(
+                icon: Icons.play_arrow,
+                label: playCount > 0
+                    ? '$playCount play${playCount == 1 ? '' : 's'}'
+                    : 'Unplayed',
+                compact: isNarrow,
+              ),
+              SizedBox(height: isNarrow ? 8 : 14),
+            ],
             if (isOwned)
               _StatChip(
                 icon: Icons.check_circle_outline,

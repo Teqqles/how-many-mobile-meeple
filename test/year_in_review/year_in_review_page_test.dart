@@ -715,6 +715,44 @@ void main() {
       expect(find.byType(PwaInstallBanner), findsNothing);
     });
 
+    testWidgets('still points to last year early in January', (tester) async {
+      await showHome(tester, [
+        (1, 'Catan', DateTime(2026, 3, 1)),
+      ], DateTime(2027, 1, 10));
+
+      expect(find.text('Your 2026 in board games is ready'), findsOneWidget);
+    });
+
+    testWidgets('leaves the install prompt after the second week of January', (
+      tester,
+    ) async {
+      await showHome(tester, [
+        (1, 'Catan', DateTime(2026, 3, 1)),
+      ], DateTime(2027, 1, 15));
+
+      expect(strip, findsNothing);
+      expect(find.byType(PwaInstallBanner), findsOneWidget);
+    });
+
+    testWidgets('leaves the install prompt when play tracking is off', (
+      tester,
+    ) async {
+      final model = await _modelWith(tester, [
+        (1, 'Catan', DateTime(2026, 3, 1)),
+      ]);
+      await model.setTrackPlays(false);
+      await tester.pumpWidget(
+        ChangeNotifierProvider<AppModel>.value(
+          value: model,
+          child: MaterialApp(
+            home: Scaffold(body: HomeBanner(now: DateTime(2026, 12, 11))),
+          ),
+        ),
+      );
+
+      expect(strip, findsNothing);
+    });
+
     testWidgets('leaves the install prompt the rest of the year', (
       tester,
     ) async {
@@ -739,12 +777,21 @@ void main() {
   });
 
   group('YearInReviewBanner', () {
-    test('is in season through December, every year', () {
+    test('is in season from December to the second week of January', () {
       expect(YearInReview.inSeason(DateTime(2027, 11, 30, 23, 59)), isFalse);
       expect(YearInReview.inSeason(DateTime(2027, 12, 1)), isTrue);
       expect(YearInReview.inSeason(DateTime(2027, 12, 31, 23, 59)), isTrue);
-      expect(YearInReview.inSeason(DateTime(2028, 1, 1)), isFalse);
+      expect(YearInReview.inSeason(DateTime(2028, 1, 1)), isTrue);
+      expect(YearInReview.inSeason(DateTime(2028, 1, 14, 23, 59)), isTrue);
+      expect(YearInReview.inSeason(DateTime(2028, 1, 15)), isFalse);
       expect(YearInReview.inSeason(DateTime(2027, 6, 1)), isFalse);
+    });
+
+    test('reviews last year in January', () {
+      expect(YearInReview.seasonYear(DateTime(2027, 12, 1)), 2027);
+      expect(YearInReview.seasonYear(DateTime(2028, 1, 10)), 2027);
+      expect(YearInReview.seasonYear(DateTime(2028, 1, 15)), isNull);
+      expect(YearInReview.seasonYear(DateTime(2027, 11, 30)), isNull);
     });
 
     Future<void> showBanner(
@@ -769,6 +816,37 @@ void main() {
       );
 
       expect(find.text('Your 2026 in board games'), findsOneWidget);
+    });
+
+    testWidgets('promotes last year early in January', (tester) async {
+      final model = await _modelWith(tester, [
+        (1, 'Catan', DateTime(2026, 3, 1)),
+      ]);
+      await showBanner(
+        tester,
+        model,
+        YearInReviewBanner(seasonal: true, now: DateTime(2027, 1, 10)),
+      );
+
+      expect(find.text('Your 2026 in board games'), findsOneWidget);
+      expect(
+        find.text('Your Year in Review is ready - take a look'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('hides when play tracking is off', (tester) async {
+      final model = await _modelWith(tester, [
+        (1, 'Catan', DateTime(2026, 3, 1)),
+      ]);
+      await model.setTrackPlays(false);
+      await showBanner(
+        tester,
+        model,
+        YearInReviewBanner(now: DateTime(2026, 12, 11)),
+      );
+
+      expect(find.text('Your 2026 in board games'), findsNothing);
     });
 
     testWidgets('hides out of season', (tester) async {

@@ -261,6 +261,16 @@ class HelpContent {
               'The shelf uses your primary player\'s BGG collection. Set the '
               'primary player with the crown icon on Step 1.',
         ),
+        HelpItem(
+          icon: Icons.history_toggle_off,
+          title: 'Not Tracking Plays?',
+          body:
+              'With nothing played in the last 12 months, or Track My Plays '
+              'turned off in Settings, the shelf becomes My Collection, under My '
+              'Games in the menu: your whole collection, without play counts. Play History, play '
+              'insights, Year in Review and Unplayed only stay out of the way '
+              'too, until you log a play or turn tracking back on.',
+        ),
       ],
     ),
     HelpSection(
@@ -308,7 +318,7 @@ class HelpContent {
           body:
               'Your year in board games as a story: your top games, what was '
               'new to you, your busiest month, h-index, time at the table and '
-              'who you played with. It opens each December, and past years stay to look back on. Open it from the banner here or the menu, '
+              'who you played with. It opens each December and stays in the spotlight until mid-January, and past years stay to look back on. Open it from the banner here or the menu, '
               'swipe or tap through, and save any card as an image to share.',
         ),
       ],

@@ -8,7 +8,6 @@ import 'package:how_many_mobile_meeple/components/recommendations_widget.dart';
 import 'package:how_many_mobile_meeple/favourites/game_action_buttons.dart';
 import 'package:how_many_mobile_meeple/favourites/ignored_games_service.dart';
 import 'package:how_many_mobile_meeple/platform/common/game_display_page.dart';
-import 'package:how_many_mobile_meeple/model/settings.dart';
 import 'package:how_many_mobile_meeple/platform/router.dart' as r;
 import 'package:how_many_mobile_meeple/recently_viewed/recently_viewed_game.dart';
 import 'package:how_many_mobile_meeple/recently_viewed/recently_viewed_service.dart';
@@ -47,11 +46,7 @@ class WebRandomGameDisplayPage extends GameDisplayPage {
         ? cachedGames.random
         : cachedGames.lastRandom;
 
-    final sosSetting = model.settings.setting(
-      Settings.filterShelfOfShameOnly.name,
-    );
-    final shelfOnly =
-        sosSetting.enabled && sosSetting.getBool() && model.playsLoaded;
+    final shelfOnly = model.unplayedOnly;
 
     if (shelfOnly && game != null && !model.isUnplayed(game.id)) {
       game = _nextUnplayed(model);

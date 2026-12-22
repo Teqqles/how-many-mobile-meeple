@@ -7,7 +7,8 @@ import 'package:how_many_mobile_meeple/platform/router.dart' as r;
 import 'year_in_review.dart';
 
 /// A way into Year in Review, for the latest reviewable year. With
-/// [seasonal], shown only in December, to promote the year just reviewed.
+/// [seasonal], shown only in season (December to mid-January), to promote
+/// the year just reviewed.
 class YearInReviewBanner extends StatelessWidget {
   final bool seasonal;
 
@@ -27,15 +28,14 @@ class YearInReviewBanner extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final today = now ?? DateTime.now();
-    if (seasonal && !YearInReview.inSeason(today)) {
+    final model = AppModel.of(context);
+    if (!model.showPlayFeatures ||
+        (seasonal && !YearInReview.inSeason(today))) {
       return const SizedBox.shrink();
     }
-    final years = YearInReview.reviewableYears(
-      AppModel.of(context).allPlays,
-      today,
-    );
+    final years = YearInReview.reviewableYears(model.allPlays, today);
     final year = years.firstOrNull;
-    final fresh = year == today.year;
+    final fresh = year == YearInReview.seasonYear(today);
     if (year == null || (seasonal && !fresh)) return const SizedBox.shrink();
 
     final scheme = Theme.of(context).colorScheme;
@@ -94,20 +94,23 @@ class YearInReviewBanner extends StatelessWidget {
   }
 }
 
-/// A slim strip across the top of the home page, in December, when this
-/// year has plays to review: takes the place of the install prompt (see
+/// A slim strip across the top of the home page, in season, when the year
+/// it reviews has plays: takes the place of the install prompt (see
 /// HomeBanner).
 class YearInReviewStrip extends StatelessWidget {
   final int year;
 
   const YearInReviewStrip({super.key, required this.year});
 
-  /// The year to promote [today]: this one, in December, if it has plays.
-  static int? yearToPromote(List<GamePlay> plays, DateTime today) =>
-      YearInReview.inSeason(today) &&
-          YearInReview.reviewableYears(plays, today).contains(today.year)
-      ? today.year
-      : null;
+  /// The year to promote [today]: the season's (see
+  /// [YearInReview.seasonYear]), if it has plays.
+  static int? yearToPromote(List<GamePlay> plays, DateTime today) {
+    final year = YearInReview.seasonYear(today);
+    return year != null &&
+            YearInReview.reviewableYears(plays, today).contains(year)
+        ? year
+        : null;
+  }
 
   @override
   Widget build(BuildContext context) {

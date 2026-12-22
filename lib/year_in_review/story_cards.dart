@@ -260,7 +260,8 @@ class _IntroCard extends StatelessWidget {
                 review.hasPlays
                     ? '${_plural(review.totalPlays, 'play')} · '
                           '${_plural(review.distinctGames, 'game')}'
-                    : '${review.newOnShelf.length} added to your collection',
+                    : '${_plural(review.newOnShelf.length, 'game')} added to '
+                          'your collection of ${review.collection.length}',
                 style: Theme.of(context).textTheme.headlineSmall
                     ?.copyWith(color: storyInk, fontWeight: FontWeight.bold),
               ).reveal(active, delay: 700.ms),
@@ -623,6 +624,7 @@ class _NewOnShelfCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (!review.hasPlays) return _NewOnCollectionCard(review, active);
     final added = review.newOnShelf;
     final played = added.where((game) => game.plays > 0).length;
     return StoryCard(
@@ -641,6 +643,155 @@ class _NewOnShelfCard extends StatelessWidget {
     );
   }
 }
+
+/// "New on your shelf" for a year without plays: the year's additions up
+/// front, picked out, and the rest of the collection behind them.
+class _NewOnCollectionCard extends StatelessWidget {
+  /// Up to this many additions get a large tile and their name; more join
+  /// the wall, ringed.
+  static const _heroCount = 3;
+  static const double _heroTile = 104;
+  static const double _tile = 52;
+  static const double _gap = 8;
+
+  final YearInReview review;
+  final bool active;
+
+  const _NewOnCollectionCard(this.review, this.active);
+
+  @override
+  Widget build(BuildContext context) {
+    final added = review.newOnShelf;
+    final addedIds = {for (final game in added) game.gameId};
+    final heroes = added.length <= _heroCount ? added : const <GameTally>[];
+    final wall = [
+      if (heroes.isEmpty) ...added,
+      ...review.collection.where((game) => !addedIds.contains(game.gameId)),
+    ];
+    return StoryCard(
+      hue: StoryCardKind.newOnShelf.hue,
+      active: active,
+      title: 'New on your shelf',
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          CountUp(
+            value: added.length,
+            active: active,
+            style: storyFigure(context),
+          ),
+          Text(
+            '${added.length == 1 ? 'game' : 'games'} joined a collection of '
+            '${review.collection.length}.',
+            style: storyBody(context),
+          ).reveal(active, delay: 300.ms),
+          const SizedBox(height: 20),
+          if (heroes.isNotEmpty) ...[
+            LayoutBuilder(
+              builder: (context, box) {
+                // Full size where there's room, shrunk to fit on a narrow card.
+                const gap = 12.0;
+                final tile = math.min(
+                  _heroTile,
+                  (box.maxWidth - gap * (heroes.length - 1)) / heroes.length,
+                );
+                return Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    for (final (i, game) in heroes.indexed)
+                      Padding(
+                        padding: EdgeInsets.only(left: i == 0 ? 0 : gap),
+                        child:
+                            SizedBox(
+                              width: tile,
+                              child: Column(
+                                children: [
+                                  _ringed(_Thumb(game, size: tile), radius: 8),
+                                  const SizedBox(height: 6),
+                                  Text(
+                                    game.name,
+                                    maxLines: 2,
+                                    overflow: TextOverflow.ellipsis,
+                                    textAlign: TextAlign.center,
+                                    style: storyBody(context)
+                                        ?.copyWith(fontSize: 13, height: 1.2),
+                                  ),
+                                ],
+                              ),
+                            ).pop(
+                              active,
+                              delay: Duration(milliseconds: 400 + 150 * i),
+                            ),
+                      ),
+                  ],
+                );
+              },
+            ),
+            const SizedBox(height: 20),
+          ],
+          Expanded(
+            child: LayoutBuilder(
+              builder: (context, box) {
+                final columns = ((box.maxWidth + _gap) / (_tile + _gap))
+                    .floor();
+                final rows = ((box.maxHeight + _gap) / (_tile + _gap)).floor();
+                final shown = _shownIn(columns * rows, wall.length);
+                return Wrap(
+                  spacing: _gap,
+                  runSpacing: _gap,
+                  children: [
+                    for (final (i, game) in wall.take(shown).indexed)
+                      Tooltip(
+                        message: game.name,
+                        child:
+                            (addedIds.contains(game.gameId)
+                                    ? _ringed(_Thumb(game, size: _tile))
+                                    : Opacity(
+                                        opacity: 0.4,
+                                        child: _Thumb(game, size: _tile),
+                                      ))
+                                .pop(
+                                  active,
+                                  delay: Duration(
+                                    milliseconds: 700 + 20 * math.min(i, 40),
+                                  ),
+                                ),
+                      ),
+                    if (wall.length > shown)
+                      SizedBox.square(
+                        dimension: _tile,
+                        child: Center(
+                          child: Text(
+                            '+${wall.length - shown}',
+                            style: storyBody(context),
+                          ),
+                        ),
+                      ),
+                  ],
+                );
+              },
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// [thumb] with the gold ring that picks a game out on a card.
+Widget _ringed(Widget thumb, {double radius = 6}) => Stack(
+  children: [
+    thumb,
+    Positioned.fill(
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(radius),
+          border: Border.all(color: Colors.amberAccent, width: 2.5),
+        ),
+      ),
+    ),
+  ],
+);
 
 class _ShelfCard extends StatelessWidget {
   final YearInReview review;

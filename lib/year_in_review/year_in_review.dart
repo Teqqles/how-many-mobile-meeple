@@ -58,6 +58,10 @@ class YearInReview {
   /// last change - the closest BGG gives to when it was added.
   final List<GameTally> newOnShelf;
 
+  /// Everything owned, newest addition first (undated last), with plays in
+  /// the year: the shelf [newOnShelf] joined.
+  final List<GameTally> collection;
+
   /// The largest N where N games each had N or more plays in the year.
   final int hIndex;
 
@@ -89,6 +93,7 @@ class YearInReview {
     required this.newGames,
     required this.shelfFirstPlays,
     required this.newOnShelf,
+    required this.collection,
     required this.player,
     required this.hIndex,
     required this.totalMinutes,
@@ -276,6 +281,22 @@ class YearInReview {
       hIndex++;
     }
 
+    GameTally tally(Game game) => GameTally(
+      gameId: game.id,
+      name: game.name,
+      thumbnail: game.thumbnail,
+      plays: byGame[game.id]?.length ?? 0,
+    );
+    final shelf = ownedGames.toList()
+      ..sort(
+        (a, b) => switch ((a.lastModified, b.lastModified)) {
+          (final x?, final y?) => y.compareTo(x),
+          (null, null) => 0,
+          (null, _) => 1,
+          (_, null) => -1,
+        },
+      );
+
     return YearInReview._(
       year: year,
       totalPlays: inYear.length,
@@ -287,18 +308,10 @@ class YearInReview {
           if (collectionGameIds.contains(game.gameId)) game,
       ],
       newOnShelf: [
-        for (final game
-            in ownedGames
-                .where((game) => game.lastModified?.year == year)
-                .toList()
-              ..sort((a, b) => b.lastModified!.compareTo(a.lastModified!)))
-          GameTally(
-            gameId: game.id,
-            name: game.name,
-            thumbnail: game.thumbnail,
-            plays: byGame[game.id]?.length ?? 0,
-          ),
+        for (final game in shelf)
+          if (game.lastModified?.year == year) tally(game),
       ],
+      collection: [for (final game in shelf) tally(game)],
       hIndex: hIndex,
       totalMinutes: totalMinutes,
       estimatedMinutes: estimatedMinutes,

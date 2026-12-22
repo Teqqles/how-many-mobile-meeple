@@ -4,6 +4,7 @@ library;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:how_many_mobile_meeple/analytics/analytics_consent.dart';
+import 'package:how_many_mobile_meeple/components/disclaimer_text.dart';
 import 'package:how_many_mobile_meeple/components/usage_stats_toggle.dart';
 import 'package:how_many_mobile_meeple/privacy/privacy_page.dart';
 import 'package:provider/provider.dart';
@@ -32,10 +33,13 @@ void main() {
     }
   });
 
-  testWidgets('shows when it was last updated', (tester) async {
+  testWidgets('shows when it was last updated, and the BGG credit', (
+    tester,
+  ) async {
     await pumpPage(tester);
 
     expect(find.textContaining(PrivacyPage.lastUpdated), findsOneWidget);
+    expect(find.byType(BGGAttribution), findsOneWidget);
   });
 
   testWidgets('lets the reader opt out of usage stats on the page', (

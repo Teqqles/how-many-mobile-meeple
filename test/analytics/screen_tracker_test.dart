@@ -63,6 +63,41 @@ void main() {
     expect(analytics.screens, ['/', '/list/:payload', '/help']);
   });
 
+  testWidgets('reports a pushed screen, and the one returned to', (
+    tester,
+  ) async {
+    await pumpApp(tester);
+
+    router.push('/help');
+    await tester.pumpAndSettle();
+    router.pop();
+    await tester.pumpAndSettle();
+
+    expect(analytics.screens, ['/', '/help', '/']);
+  });
+
+  testWidgets('reports a pushed route by pattern, through stacked pushes', (
+    tester,
+  ) async {
+    await pumpApp(tester);
+
+    router.push('/help');
+    await tester.pumpAndSettle();
+    router.push('/list/teqqles?filterNumberOfPlayers=2');
+    await tester.pumpAndSettle();
+
+    expect(analytics.screens, ['/', '/help', '/list/:payload']);
+  });
+
+  testWidgets('reports a screen that replaces another', (tester) async {
+    await pumpApp(tester);
+
+    router.pushReplacement('/list/teqqles');
+    await tester.pumpAndSettle();
+
+    expect(analytics.screens, ['/', '/list/:payload']);
+  });
+
   testWidgets('stops reporting after dispose', (tester) async {
     await pumpApp(tester);
     tracker.dispose();

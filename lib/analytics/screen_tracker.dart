@@ -25,9 +25,19 @@ class ScreenTracker {
   }
 
   void _report() {
-    final pattern = router.routerDelegate.currentConfiguration.fullPath;
+    final pattern = _visiblePattern(router.routerDelegate.currentConfiguration);
     if (pattern.isEmpty || pattern == _lastPattern) return;
     _lastPattern = pattern;
     analytics.screen(pattern);
+  }
+
+  /// The pattern of the screen on top. A match list's own `fullPath` leaves out
+  /// pushed routes, so for those it is read from the pushed match instead.
+  static String _visiblePattern(RouteMatchList configuration) {
+    if (configuration.isEmpty) return '';
+    final top = configuration.matches.last;
+    return top is ImperativeRouteMatch
+        ? top.matches.fullPath
+        : configuration.fullPath;
   }
 }

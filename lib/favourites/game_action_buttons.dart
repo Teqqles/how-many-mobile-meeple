@@ -1,5 +1,7 @@
 // coverage:ignore-file
 import 'package:flutter/material.dart';
+import 'package:how_many_mobile_meeple/analytics/analytics.dart';
+import 'package:how_many_mobile_meeple/analytics/app_events.dart';
 import 'package:how_many_mobile_meeple/components/share_link.dart';
 
 import 'favourite_game.dart';
@@ -95,7 +97,13 @@ class _GameActionButtonsState extends State<GameActionButtons> {
           ),
           _actionButton(
             context,
-            onPressed: () => _favService!.toggle(favGame),
+            onPressed: () {
+              _favService!.toggle(favGame);
+              context.analytics.favouriteToggled(
+                on: !isFav,
+                from: GameSurface.detail,
+              );
+            },
             icon: Icon(isFav ? Icons.favorite : Icons.favorite_border),
             label: isFav ? 'Unfavourite' : 'Favourite',
             compact: compact,
@@ -107,6 +115,10 @@ class _GameActionButtonsState extends State<GameActionButtons> {
             context,
             onPressed: () {
               _ignoreService!.toggle(favGame);
+              context.analytics.ignoreToggled(
+                on: !isIgnored,
+                from: GameSurface.detail,
+              );
               if (!isIgnored && Navigator.of(context).canPop()) {
                 Navigator.of(context).pop();
               }
@@ -165,11 +177,17 @@ class _GameActionButtonsState extends State<GameActionButtons> {
     );
   }
 
-  void _share(BuildContext context, Game game) {
+  Future<void> _share(BuildContext context, Game game) async {
     // Clean-path share link (`https://host/game/Name/174430`) matching the
     // router's game-detail route - no hash fragment.
     final url =
         '${r.Router.originOf(Uri.base)}/game/${game.name.replaceAll(' ', '+')}/${game.id}';
-    shareLink(context, url: url, title: '${game.name} on How Many Meeple');
+    final analytics = context.analytics;
+    final via = await shareLink(
+      context,
+      url: url,
+      title: '${game.name} on How Many Meeple',
+    );
+    analytics.gameShared(via);
   }
 }

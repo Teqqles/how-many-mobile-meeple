@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:how_many_mobile_meeple/analytics/analytics.dart';
+import 'package:how_many_mobile_meeple/analytics/app_events.dart';
 import 'package:how_many_mobile_meeple/model/model.dart';
 import 'package:how_many_mobile_meeple/services/service_locator.dart';
 
@@ -41,6 +43,7 @@ Future<void> logPlayOf(BuildContext context, GameRef game) async {
   );
   if (entry == null) return;
   service.logPlay(entry);
+  if (context.mounted) context.analytics.playLogged();
   if (context.mounted) {
     // Outlives this screen, which may be gone by the time Share is tapped.
     final navigator = Navigator.of(context, rootNavigator: true);

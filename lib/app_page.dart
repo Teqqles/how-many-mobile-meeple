@@ -1,11 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:how_many_mobile_meeple/analytics/analytics.dart';
+import 'package:how_many_mobile_meeple/analytics/app_events.dart';
 import 'package:how_many_mobile_meeple/platform/router.dart' as r;
 import 'package:provider/provider.dart';
 import 'package:how_many_mobile_meeple/components/drawer_bgg_filter.dart';
 import 'package:how_many_mobile_meeple/components/app_switch.dart';
 import 'package:how_many_mobile_meeple/components/app_default_padding.dart';
 import 'package:how_many_mobile_meeple/components/theme_mode_control.dart';
+import 'package:how_many_mobile_meeple/components/usage_stats_toggle.dart';
 import 'package:how_many_mobile_meeple/components/quick_pick_sheet.dart';
 import 'package:how_many_mobile_meeple/favourites/ignored_games_service.dart';
 
@@ -74,6 +77,7 @@ mixin AppPage {
     if (canPostToBgStats) const BgStatsSwitch(index: 4),
     _buildHelpLink(context, index: canPostToBgStats ? 5 : 4),
     _buildIgnoredGamesLink(context, index: canPostToBgStats ? 6 : 5),
+    UsageStatsToggle(index: canPostToBgStats ? 7 : 6),
     ThemeModeControl(model),
   ];
 
@@ -101,6 +105,9 @@ mixin AppPage {
           ),
           AppSwitch(
             onChanged: (bool value) async {
+              context.analytics.modeSwitched(
+                value ? AppMode.advanced : AppMode.guided,
+              );
               setting.value = value;
               setting.enabled = true;
               model.settings.updateSetting(setting);
@@ -283,13 +290,14 @@ mixin AppPage {
           context,
           icon: Icons.bolt,
           tooltip: 'Quick Pick',
-          onPressed: () => QuickPickSheet.show(context),
+          onPressed: () => QuickPickSheet.show(context, from: EntryPoint.fab),
         ),
       ),
       Padding(
         padding: const EdgeInsets.only(left: 8, right: 8),
         child: MaterialButton(
           onPressed: () {
+            context.analytics.randomRolled(EntryPoint.fab);
             var randomPageLocation = r.Router.encodeLocation(
               r.Router.randomRoute,
               AppModel.of(context, listen: false),

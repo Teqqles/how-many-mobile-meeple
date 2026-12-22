@@ -3,6 +3,11 @@
 All notable changes to this project are documented here.
 This file is auto-generated from conventional commits on each release.
 
+## [v3.16.0] - 2026-12-22
+
+### Added
+- pinned game guides with quick reference
+
 ## [v3.15.0] - 2026-12-13
 
 ### Added

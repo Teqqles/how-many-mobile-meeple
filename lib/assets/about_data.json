@@ -1,6 +1,11 @@
 {
-  "version": "3.16.0",
+  "version": "3.16.1",
   "recent_changes": [
+    {
+      "type": "fix",
+      "scope": "",
+      "description": "stop stale web code leaving the drawer spinning"
+    },
     {
       "type": "feat",
       "scope": "",

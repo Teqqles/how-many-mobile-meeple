@@ -2,7 +2,9 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:go_router/go_router.dart';
 import 'package:how_many_mobile_meeple/components/disclaimer_text.dart';
+import 'package:how_many_mobile_meeple/platform/router.dart' as r;
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -53,6 +55,17 @@ class AboutPage extends StatelessWidget {
               _buildLinks(context),
               const SizedBox(height: 24),
               _buildCredits(context),
+              const SizedBox(height: 24),
+              Card(
+                clipBehavior: Clip.antiAlias,
+                child: ListTile(
+                  leading: const Icon(Icons.privacy_tip_outlined),
+                  title: const Text('Privacy'),
+                  subtitle: const Text('What we keep, what we send, and why'),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => context.push(r.Router.privacyRoute),
+                ),
+              ),
             ],
           );
         },

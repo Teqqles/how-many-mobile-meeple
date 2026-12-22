@@ -24,6 +24,12 @@ class StoredPreferences {
     return true;
   }
 
+  /// Whether [name] has ever been saved, i.e. this isn't a first visit.
+  bool hasSetting(String name) => _prefs.containsKey(name);
+
+  Future<bool> saveSetting(Setting setting) =>
+      _prefs.setString(setting.name, json.encode(setting));
+
   Future<Settings> loadSettings(Settings settingsToRetrieve) async {
     Settings settings = settingsToRetrieve.clone();
     for (String settingName in settingsToRetrieve.allSettings.keys) {

@@ -2,6 +2,7 @@
 library;
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:how_many_mobile_meeple/analytics/analytics.dart';
 import 'package:how_many_mobile_meeple/analytics/consent_gated_analytics.dart';
 
 import '../helpers/fake_analytics.dart';
@@ -44,5 +45,24 @@ void main() {
     analytics.track('third');
 
     expect(inner.events.map((e) => e.$1), ['first', 'third']);
+  });
+
+  test('passes variant requests through while enabled', () async {
+    inner.onVariant = (_) async => 'advanced';
+
+    expect(await analytics.variant('home-default-mode'), 'advanced');
+    expect(inner.variantRequests, ['home-default-mode']);
+  });
+
+  test('gives no variant, and asks no one, while disabled', () async {
+    enabled = false;
+    inner.onVariant = (_) async => 'advanced';
+
+    expect(await analytics.variant('home-default-mode'), isNull);
+    expect(inner.variantRequests, isEmpty);
+  });
+
+  test('NoopAnalytics never has a variant', () async {
+    expect(await const NoopAnalytics().variant('home-default-mode'), isNull);
   });
 }

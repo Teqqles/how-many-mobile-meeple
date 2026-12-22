@@ -20,4 +20,10 @@ class ConsentGatedAnalytics implements Analytics {
   void screen(String routePattern) {
     if (isEnabled()) inner.screen(routePattern);
   }
+
+  /// No variant while opted out, so the visitor gets the default experience
+  /// and isn't counted in any experiment.
+  @override
+  Future<String?> variant(String flag) async =>
+      isEnabled() ? inner.variant(flag) : null;
 }

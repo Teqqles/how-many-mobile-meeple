@@ -8,6 +8,15 @@ import 'package:how_many_mobile_meeple/analytics/consent_gated_analytics.dart';
 import 'package:how_many_mobile_meeple/analytics/posthog_analytics.dart';
 
 class _FakeBridge implements PostHogBridge {
+  final List<(String, int)> variantRequests = [];
+  Future<String?> Function(String flag) onVariant = (_) async => null;
+
+  @override
+  Future<String?> variant(String flag, int timeoutMs) {
+    variantRequests.add((flag, timeoutMs));
+    return onVariant(flag);
+  }
+
   final List<String> captured = [];
 
   @override

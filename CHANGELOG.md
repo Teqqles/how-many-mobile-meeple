@@ -3,6 +3,11 @@
 All notable changes to this project are documented here.
 This file is auto-generated from conventional commits on each release.
 
+## [v3.18.0] - 2026-12-22
+
+### Added
+- hide play features for people who don't track plays
+
 ## [v3.17.0] - 2026-12-22
 
 ### Added

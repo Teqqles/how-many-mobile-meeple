@@ -1,6 +1,11 @@
 {
-  "version": "3.18.0",
+  "version": "3.19.0",
   "recent_changes": [
+    {
+      "type": "feat",
+      "scope": "",
+      "description": "make a year without plays a fuller Year in Review"
+    },
     {
       "type": "feat",
       "scope": "",

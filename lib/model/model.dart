@@ -156,11 +156,14 @@ class AppModel extends ChangeNotifier {
   /// Fetches the pool for [request], with the base games that only the
   /// primary player's owned expansions seat at its player count added (see
   /// LoadGames.expansionSeatedGames).
+  /// A source the API has nothing of yet doesn't hold up the rest: the pool
+  /// comes back incomplete, for the caller to come back for it.
   Future<Games> fetchPool(GameRequest request) =>
       LoadGames.fetchGamesWithExpansionSeats(
         request,
         _ownedExpansionsByBase,
-        _collectionBaseGames,
+        ownedBaseGames: _collectionBaseGames,
+        waitForPending: false,
       );
 
   @visibleForTesting
@@ -604,7 +607,7 @@ class AppModel extends ChangeNotifier {
         request,
         cache.games,
         _ownedExpansionsByBase,
-        _collectionBaseGames,
+        ownedBaseGames: _collectionBaseGames,
       );
       if (extras.isEmpty || _disposed) return;
       if (!identical(cache, _bggCache) || request != buildRequest()) return;

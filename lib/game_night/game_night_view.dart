@@ -251,10 +251,51 @@ class _GameNightViewState extends State<GameNightView> {
   void didUpdateWidget(GameNightView oldWidget) {
     super.didUpdateWidget(oldWidget);
     // A fresh fetch (e.g. after a source change) hands us a new pool list.
-    if (!identical(oldWidget.pool, widget.pool)) _regenerate();
+    // One that only adds games - more of a source still loading - keeps the
+    // lineup shown and just fills its empty slots.
+    if (identical(oldWidget.pool, widget.pool)) return;
+    if (_onlyAdds(oldWidget.pool, widget.pool)) {
+      _fillGaps();
+    } else {
+      _regenerate();
+    }
   }
 
-  void _regenerate() {
+  static bool _onlyAdds(List<Game> before, List<Game> after) {
+    final ids = {for (final g in after) g.id};
+    return before.every((g) => ids.contains(g.id));
+  }
+
+  /// Plans again with every filled slot held, so only empty ones change.
+  /// Expansion suggestions are redrawn only for slots whose game changed.
+  void _fillGaps() {
+    final before = _lineup;
+    final held = {
+      for (final slot in GameNightSlot.values)
+        if (before.slot(slot) case final game?) slot: game,
+    };
+    final after = _plan({...held, ..._pinned});
+    final changed = GameNightSlot.values
+        .where((slot) => after.slot(slot)?.id != before.slot(slot)?.id)
+        .toList();
+    if (changed.isEmpty) return;
+    setState(() {
+      _lineup = after;
+      _expansions = {
+        ..._expansions,
+        for (final slot in changed)
+          if (_expandableSlots.contains(slot))
+            slot: widget.planner.pickExpansions(
+              after.slot(slot),
+              widget.expansions,
+            ),
+      };
+      _showAllExpansions.removeAll(changed);
+      _syncSlotSources();
+    });
+  }
+
+  GameNightLineup _plan(Map<GameNightSlot, Game> pinned) {
     // A freshly restored share keeps the sender's empty slots empty; once the
     // recipient edits it, those slots fill like any other.
     final lockedEmpty = _fromSharedLineup
@@ -262,17 +303,21 @@ class _GameNightViewState extends State<GameNightView> {
               .where((slot) => !_pinned.containsKey(slot))
               .toSet()
         : const <GameNightSlot>{};
+    return widget.planner.plan(
+      pool: _effectivePool,
+      durationMinutes: _durationMinutes,
+      pinned: pinned,
+      slotMechanics: Map.of(_slotMechanics),
+      includeOutro: _includeOutro,
+      favouriteIds: _favouriteIds,
+      playCounts: _playCounts,
+      lockedEmpty: lockedEmpty,
+    );
+  }
+
+  void _regenerate() {
     setState(() {
-      _lineup = widget.planner.plan(
-        pool: _effectivePool,
-        durationMinutes: _durationMinutes,
-        pinned: Map.of(_pinned),
-        slotMechanics: Map.of(_slotMechanics),
-        includeOutro: _includeOutro,
-        favouriteIds: _favouriteIds,
-        playCounts: _playCounts,
-        lockedEmpty: lockedEmpty,
-      );
+      _lineup = _plan(Map.of(_pinned));
       _expansions = {
         for (final slot in _expandableSlots)
           slot: widget.planner.pickExpansions(

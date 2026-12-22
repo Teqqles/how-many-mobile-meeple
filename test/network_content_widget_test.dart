@@ -200,6 +200,153 @@ void main() {
           findsNothing,
         );
       });
+
+      testWidgets('comes back for more within seconds at first', (
+        tester,
+      ) async {
+        answers = [
+          serve([1], progress: '1/2'),
+          serve([1, 2]),
+        ];
+        final model = AppModel()
+          ..hasLoadedPersistedData = true
+          ..items.itemList.add(Item('alice', itemType: ItemType.collection));
+
+        await tester.pumpWidget(_buildTestWidget(model));
+        await tester.pump();
+        await tester.pump();
+        expect(find.text('1 games'), findsOneWidget);
+
+        await tester.pump(PartialLoads.firstTopUp);
+        await tester.pump();
+        await tester.pump();
+
+        expect(find.text('2 games'), findsOneWidget);
+        expect(answers, isEmpty);
+      });
+
+      testWidgets('keeps loading through more empty parts', (tester) async {
+        answers = [
+          serve([], progress: '0/2'),
+          serve([], progress: '0/2'),
+          serve([1, 2]),
+        ];
+        final model = AppModel()
+          ..hasLoadedPersistedData = true
+          ..items.itemList.add(Item('alice', itemType: ItemType.collection));
+
+        await tester.pumpWidget(_buildTestWidget(model));
+        await tester.pump();
+        await tester.pump();
+        await tester.pump(PartialLoads.firstTopUp);
+        await tester.pump();
+        await tester.pump();
+
+        expect(find.text(NetworkWidget.findingGames), findsOneWidget);
+        expect(find.text('Game content loaded'), findsNothing);
+
+        await tester.pump(PartialLoads.firstTopUp);
+        await tester.pump();
+        await tester.pump();
+
+        expect(find.text('2 games'), findsOneWidget);
+        expect(answers, isEmpty);
+      });
+
+      testWidgets('shows a ready source without waiting on a slow one', (
+        tester,
+      ) async {
+        var bobReady = false;
+        HttpRetryClient.setTestClient(
+          SyncMockClient((request) {
+            if (request.url.path.endsWith('/bob')) {
+              return bobReady ? serve([2]) : http.Response('processing', 202);
+            }
+            return serve([1]);
+          }),
+        );
+        final model = AppModel()
+          ..hasLoadedPersistedData = true
+          ..items.itemList.addAll([
+            Item('alice', itemType: ItemType.collection),
+            Item('bob', itemType: ItemType.collection),
+          ]);
+
+        await tester.pumpWidget(_buildTestWidget(model));
+        await tester.pump();
+        await tester.pump();
+
+        expect(find.text('1 games'), findsOneWidget);
+        expect(
+          find.text('Still loading from BoardGameGeek: more games on the way'),
+          findsOneWidget,
+        );
+
+        bobReady = true;
+        await tester.pump(PartialLoads.firstTopUp);
+        await tester.pump();
+        await tester.pump();
+
+        expect(find.text('2 games'), findsOneWidget);
+        expect(find.textContaining('Still loading'), findsNothing);
+      });
+
+      testWidgets('gives up on a source that never starts loading', (
+        tester,
+      ) async {
+        HttpRetryClient.setTestClient(
+          SyncMockClient((_) => http.Response('processing', 202)),
+        );
+        final model = AppModel()
+          ..hasLoadedPersistedData = true
+          ..items.itemList.add(Item('alice', itemType: ItemType.collection));
+
+        await tester.pumpWidget(_buildTestWidget(model));
+        await tester.pump();
+        await tester.pump();
+        expect(find.text(NetworkWidget.findingGames), findsOneWidget);
+
+        final cycles =
+            PartialLoads.giveUpAfter.inSeconds ~/
+                PartialLoads.firstTopUp.inSeconds +
+            2;
+        for (var i = 0; i < cycles; i++) {
+          await tester.pump(PartialLoads.firstTopUp);
+          await tester.pump();
+          await tester.pump();
+        }
+
+        expect(find.text(NetworkWidget.errorForItems(model)), findsOneWidget);
+      });
+
+      testWidgets('shows how far loading has got while nothing can show', (
+        tester,
+      ) async {
+        answers = [
+          serve([], progress: '120/8172'),
+          serve([1, 2]),
+        ];
+        final model = AppModel()
+          ..hasLoadedPersistedData = true
+          ..items.itemList.add(Item('alice', itemType: ItemType.collection));
+
+        await tester.pumpWidget(_buildTestWidget(model));
+        await tester.pump();
+        await tester.pump();
+
+        expect(
+          find.text(
+            'Still loading from BoardGameGeek: 120 of 8,172 games so far',
+          ),
+          findsOneWidget,
+        );
+
+        await tester.pump(PartialLoads.firstTopUp);
+        await tester.pump();
+        await tester.pump();
+
+        expect(find.text('2 games'), findsOneWidget);
+      });
     });
 
     group('static constants', () {

@@ -196,6 +196,36 @@ void main() {
     expect(find.text('Epic'), findsNothing);
   });
 
+  testWidgets('keeps the lineup when more of the same pool arrives', (
+    tester,
+  ) async {
+    final model = AppModel();
+    await tester.pumpWidget(_wrap(model, pool: [_game(3, 'Mid', 60, 2.5)]));
+    expect(find.text('Mid'), findsOneWidget);
+    expect(find.text('Quick'), findsNothing);
+
+    // The rest of the collection loads: Mid stays put, the empty slots fill.
+    await tester.pumpWidget(_wrap(model));
+    await tester.pump();
+
+    expect(find.text('Mid'), findsOneWidget);
+    expect(find.text('Quick'), findsOneWidget);
+  });
+
+  testWidgets('leaves a full lineup alone when more arrives', (tester) async {
+    final model = AppModel();
+    await tester.pumpWidget(_wrap(model));
+    expect(find.text('Epic'), findsOneWidget);
+
+    await tester.pumpWidget(
+      _wrap(model, pool: [_game(9, 'Titan', 140, 3.0), ..._pool()]),
+    );
+    await tester.pump();
+
+    expect(find.text('Epic'), findsOneWidget);
+    expect(find.text('Titan'), findsNothing);
+  });
+
   testWidgets('tapping a slot opens its game detail', (tester) async {
     final router = _routedGameNight(AppModel());
     await tester.pumpWidget(MaterialApp.router(routerConfig: router));

@@ -16,26 +16,39 @@ import 'model/game_sources.dart';
 import 'model/games.dart';
 
 class LoadGames {
-  static Future<Games> fetchGames(GameRequest request) async =>
-      (await fetchGamesWithSources(request)).games;
+  static Future<Games> fetchGames(
+    GameRequest request, {
+    bool waitForPending = true,
+  }) async => (await fetchGamesWithSources(
+    request,
+    waitForPending: waitForPending,
+  )).games;
 
   /// Fetches the pool plus a [GameSources] map of each game's origin, built
   /// here because the merged pool keys games by name and loses it. Sources keep
   /// request order so [GameSources] can apply its ranking.
+  ///
+  /// Without [waitForPending], a source the API has nothing of yet adds
+  /// nothing and leaves the pool incomplete, so the sources that are ready
+  /// show at once: only for callers that come back for the rest.
   static Future<({Games games, GameSources sources})> fetchGamesWithSources(
-    GameRequest request,
-  ) async {
+    GameRequest request, {
+    bool waitForPending = true,
+  }) async {
     Games games = Games(gamesByName: Map<String, Game>());
 
     final items = request.items.itemList;
     final responses = await Future.wait(
-      items.map((item) => _fetchItem(item, request.headers)),
+      items.map((item) => _fetchItem(item, request.headers, waitForPending)),
     );
 
     final loaded = <({Item item, List<Game> games})>[];
     for (var i = 0; i < items.length; i++) {
-      final loadedGames = Games.fromJson(jsonDecode(responses[i].body))
-        ..complete = !PartialLoads.isPartial(responses[i]);
+      final response = responses[i];
+      final loadedGames = PartialLoads.isPending(response)
+          ? Games(complete: false)
+          : (Games.fromJson(jsonDecode(response.body))
+              ..complete = !PartialLoads.isPartial(response));
       games.addGames(loadedGames);
       loaded.add((item: items[i], games: loadedGames.games));
     }
@@ -45,17 +58,20 @@ class LoadGames {
 
   /// Fetches the pool for [request], plus the games only expansions seat
   /// (see [expansionSeatedGames]).
+  /// [waitForPending] is as for [fetchGamesWithSources].
   static Future<Games> fetchGamesWithExpansionSeats(
     GameRequest request,
-    Map<int, List<Game>> ownedExpansionsByBase, [
+    Map<int, List<Game>> ownedExpansionsByBase, {
     Map<int, Game> ownedBaseGames = const {},
-  ]) async {
-    final games = await fetchGames(request);
+    bool waitForPending = true,
+  }) async {
+    final games = await fetchGames(request, waitForPending: waitForPending);
     final extras = await expansionSeatedGames(
       request,
       games,
       ownedExpansionsByBase,
-      ownedBaseGames,
+      ownedBaseGames: ownedBaseGames,
+      waitForPending: waitForPending,
     );
     return extras.isEmpty ? games : games.addGames(Games(gamesByName: extras));
   }
@@ -74,9 +90,10 @@ class LoadGames {
   static Future<Map<String, Game>> expansionSeatedGames(
     GameRequest request,
     Games games,
-    Map<int, List<Game>> ownedExpansionsByBase, [
+    Map<int, List<Game>> ownedExpansionsByBase, {
     Map<int, Game> ownedBaseGames = const {},
-  ]) async {
+    bool waitForPending = true,
+  }) async {
     final count = int.tryParse(
       request.headers[Settings.filterNumberOfPlayers.header!] ?? '',
     );
@@ -102,6 +119,7 @@ class LoadGames {
       ..remove(Settings.filterUsingUserRecommendations.header);
     final everyCount = await fetchGames(
       GameRequest(items: request.items, headers: unfiltered),
+      waitForPending: waitForPending,
     );
     return {
       for (final game in everyCount.games)
@@ -114,6 +132,7 @@ class LoadGames {
   static Future<http.Response> _fetchItem(
     Item item,
     Map<String, String> headers,
+    bool waitForPending,
   ) async {
     final url = item.itemType == ItemType.hotList
         ? Uri.parse("${AppCommon.boardGameGeekProxyUrl}/hot")
@@ -127,9 +146,12 @@ class LoadGames {
       url,
       headers: headers,
       acceptPartial: true,
+      waitForPending: waitForPending,
     );
 
-    if (response.statusCode == 200) return response;
+    if (response.statusCode == 200 || PartialLoads.isPending(response)) {
+      return response;
+    }
 
     final source = item.itemType == ItemType.hotList
         ? 'trending games'

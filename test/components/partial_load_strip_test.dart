@@ -51,4 +51,40 @@ void main() {
 
     expect(find.byType(LinearProgressIndicator), findsNothing);
   });
+
+  testWidgets('spinner progress shows only while something is loading', (
+    tester,
+  ) async {
+    final loads = PartialLoads();
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(body: PartialLoadProgress(loads: loads)),
+      ),
+    );
+    expect(find.byType(LinearProgressIndicator), findsNothing);
+
+    loads.record(
+      '/collection/a',
+      http.Response(
+        '[]',
+        200,
+        headers: {'bgg-complete': 'false', 'bgg-progress': '1/4'},
+      ),
+    );
+    await tester.pump();
+
+    expect(
+      find.text('Still loading from BoardGameGeek: 1 of 4 games so far'),
+      findsOneWidget,
+    );
+    final bar = tester.widget<LinearProgressIndicator>(
+      find.byType(LinearProgressIndicator),
+    );
+    expect(bar.value, 0.25);
+
+    loads.record('/collection/a', http.Response('[]', 200));
+    await tester.pump();
+
+    expect(find.byType(LinearProgressIndicator), findsNothing);
+  });
 }

@@ -6,7 +6,8 @@ import 'package:http/http.dart' as http;
 typedef LoadProgress = ({int loaded, int? total});
 
 /// Sources the API served only part of while it gathers the rest from BGG
-/// (marked by `Bgg-Complete: false`), for the "more on the way" strip.
+/// (marked by `Bgg-Complete: false`), or none of yet (a 202 its caller
+/// didn't wait on), for the "more on the way" strip.
 ///
 /// Partial results are opt-in per request (see [acceptHeader]): only callers
 /// that come back for the rest should take them.
@@ -16,26 +17,37 @@ class PartialLoads extends ChangeNotifier {
   static const acceptHeader = 'Bgg-Accept-Partial';
   static const defaultRetryAfter = Duration(seconds: 30);
 
+  /// The first top-up's wait, doubling for each after (see [topUpDelay]).
+  static const firstTopUp = Duration(seconds: 5);
+
+  /// How long a page keeps coming back for a source before giving up, as
+  /// HttpRetryClient does waiting on one: the biggest take over ten minutes.
+  static const giveUpAfter = Duration(minutes: 20);
+
   /// An entry nobody has come back for (its page closed, the player
   /// switched) stops counting after this.
   static const forgetAfter = Duration(minutes: 2);
 
   final DateTime Function() _now;
-  final Map<String, ({LoadProgress progress, Duration retryAfter, DateTime at})>
-  _loading = {};
+  final Map<String, _Loading> _loading = {};
 
   PartialLoads({DateTime Function()? now}) : _now = now ?? DateTime.now;
 
   static bool isPartial(http.Response response) =>
       response.headers['bgg-complete'] == 'false';
 
-  /// Notes [response] for [key]: partial ones are tracked, anything else ends
-  /// the tracking.
+  /// The API has nothing of the source yet and is gathering it (a 202).
+  static bool isPending(http.Response response) => response.statusCode == 202;
+
+  /// Notes [response] for [key]: partial and pending ones are tracked,
+  /// anything else ends the tracking.
   void record(String key, http.Response response) {
-    if (isPartial(response)) {
+    final pending = isPending(response);
+    if (pending || isPartial(response)) {
       _loading[key] = (
         progress: _progressOf(response),
         retryAfter: _retryAfterOf(response),
+        pending: pending,
         at: _now(),
       );
       notifyListeners();
@@ -62,8 +74,19 @@ class PartialLoads extends ChangeNotifier {
       .map((e) => e.retryAfter)
       .fold(defaultRetryAfter, (soonest, d) => d < soonest ? d : soonest);
 
-  Iterable<({LoadProgress progress, Duration retryAfter, DateTime at})>
-  get _live {
+  /// How long to wait before top-up [attempt] (0 for the first): soon at
+  /// first, while the page has least and the API is caching fastest, then
+  /// doubling up to [retryAfter], so a big source isn't fetched again and
+  /// again in full. With nothing to show yet ([empty]), or a source the API
+  /// has nothing of yet, it stays soon: its first part is worth catching.
+  Duration topUpDelay(int attempt, {bool empty = false}) {
+    final ceiling = retryAfter;
+    final soon = empty || _live.any((e) => e.pending);
+    final wait = soon ? firstTopUp : firstTopUp * (1 << attempt.clamp(0, 8));
+    return wait < ceiling ? wait : ceiling;
+  }
+
+  Iterable<_Loading> get _live {
     final cutoff = _now().subtract(forgetAfter);
     return _loading.values.where((e) => e.at.isAfter(cutoff));
   }
@@ -86,3 +109,10 @@ class PartialLoads extends ChangeNotifier {
   @visibleForTesting
   void reset() => _loading.clear();
 }
+
+typedef _Loading = ({
+  LoadProgress progress,
+  Duration retryAfter,
+  bool pending,
+  DateTime at,
+});

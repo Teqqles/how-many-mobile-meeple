@@ -3,6 +3,7 @@ library;
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
+import 'package:how_many_mobile_meeple/api/bgg_load_progress.dart';
 import 'package:how_many_mobile_meeple/api/http_retry_client.dart';
 import 'package:how_many_mobile_meeple/api/partial_loads.dart';
 
@@ -47,6 +48,35 @@ void main() {
 
       expect(sent[PartialLoads.acceptHeader], 'true');
       expect(partials.progress, (loaded: 2, total: 5));
+    });
+
+    test('can answer at once while a source is still pending', () async {
+      final delays = <Duration>[];
+      HttpRetryClient.setDelayFunction((d) async => delays.add(d));
+      final waits = BggLoadProgress();
+      HttpRetryClient.progress = waits;
+      addTearDown(() => HttpRetryClient.progress = BggLoadProgress.instance);
+      var calls = 0;
+      HttpRetryClient.setTestClient(
+        SyncMockClient((_) {
+          calls++;
+          return http.Response('processing', 202);
+        }),
+      );
+
+      final response = await HttpRetryClient.getWithRetry(
+        Uri.parse('http://test.com/collection/a'),
+        acceptPartial: true,
+        waitForPending: false,
+      );
+
+      expect(response.statusCode, 202);
+      expect(calls, 1);
+      expect(delays, isEmpty);
+      // The caller comes back for it: still loading, with nothing yet.
+      expect(partials.progress, (loaded: 0, total: null));
+      await Future<void>.delayed(Duration.zero);
+      expect(waits.wait, isNotNull);
     });
 
     test('neither asks for nor notes them unless accepted', () async {
@@ -264,6 +294,36 @@ void main() {
 
       // 2, 4, 8, 16, 30, 30
       expect(delays.last, const Duration(seconds: 30));
+    });
+
+    test('asks every few seconds when taking partial results', () async {
+      final delays = <Duration>[];
+      HttpRetryClient.setDelayFunction((d) async => delays.add(d));
+
+      int callCount = 0;
+      HttpRetryClient.setTestClient(
+        SyncMockClient((_) {
+          callCount++;
+          if (callCount < 6) {
+            return http.Response('processing', 202);
+          }
+          return http.Response('[]', 200);
+        }),
+      );
+
+      await HttpRetryClient.getWithRetry(
+        Uri.parse('http://test.com/collection/a'),
+        acceptPartial: true,
+      );
+
+      // The first part can be served any moment: don't sleep through it.
+      expect(delays, const [
+        Duration(seconds: 2),
+        Duration(seconds: 4),
+        Duration(seconds: 5),
+        Duration(seconds: 5),
+        Duration(seconds: 5),
+      ]);
     });
   });
 

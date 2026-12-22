@@ -1,7 +1,7 @@
 import 'package:how_many_mobile_meeple/api/partial_loads.dart';
 import 'package:how_many_mobile_meeple/components/bgg_loading_notice.dart';
 import 'package:how_many_mobile_meeple/components/partial_load_strip.dart';
-import 'package:how_many_mobile_meeple/util/retry_scheduler.dart';
+import 'package:how_many_mobile_meeple/api/top_up_loop.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_spinkit/flutter_spinkit.dart';
 import 'package:go_router/go_router.dart';
@@ -107,6 +107,7 @@ abstract class NetworkWidget extends StatelessWidget with ScreenTools {
             ),
             Text(findingGames, style: TextStyle(fontWeight: FontWeight.bold)),
             Text(speedDisclaimer, style: TextStyle(fontSize: 12)),
+            const PartialLoadProgress(),
             const BggLoadingNotice(),
             const SizedBox(height: 16),
             const LoadingFunFacts(),
@@ -228,11 +229,15 @@ class _GameFetcherState extends State<_GameFetcher> {
   Future<(Games, GameRequest)>? _future;
   bool _fetching = false;
   GameRequest? _inflightRequest;
-  final _topUp = RetryScheduler();
+  final _topUps = TopUpLoop();
+
+  /// Came back for the rest until [PartialLoads.giveUpAfter] without a game
+  /// to show.
+  bool _gaveUp = false;
 
   @override
   void dispose() {
-    _topUp.cancel();
+    _topUps.cancel();
     super.dispose();
   }
 
@@ -257,13 +262,18 @@ class _GameFetcherState extends State<_GameFetcher> {
     }
   }
 
-  void _startFetch() {
+  /// Fetches the pool; a [topUp] carries on the current request's
+  /// [TopUpLoop] rather than starting it over.
+  void _startFetch({bool topUp = false}) {
     final request = widget.model.buildRequest();
+    if (!topUp) {
+      _topUps.restart();
+      _gaveUp = false;
+    }
     _fetching = true;
     _inflightRequest = request;
-    _topUp.cancel();
     _future = widget.model.fetchPool(request).then((games) {
-      _topUpWhilePartial(games, request);
+      _comeBackWhilePartial(games, request);
       return (games, request);
     });
     _future!.then(
@@ -276,21 +286,36 @@ class _GameFetcherState extends State<_GameFetcher> {
     );
   }
 
-  /// Comes back for the rest of a partial [games] while [request] stands.
-  /// A failed attempt tries again: the part already shown stays.
-  void _topUpWhilePartial(Games games, GameRequest request) {
-    if (games.complete) return;
-    _topUp.schedule(PartialLoads.instance.retryAfter, () async {
-      if (!mounted || widget.model.buildRequest() != request) return;
-      try {
-        final more = await widget.model.fetchPool(request);
-        if (!mounted) return;
-        widget.model.mergeIntoCache(more, request);
-        _topUpWhilePartial(more, request);
-      } catch (_) {
-        if (mounted) _topUpWhilePartial(games, request);
-      }
-    });
+  /// Comes back for the rest of a partial [games] while [request] stands
+  /// (see [TopUpLoop]). A failed attempt tries again: the part already shown
+  /// stays.
+  void _comeBackWhilePartial(Games games, GameRequest request) {
+    _topUps.after(
+      complete: games.complete,
+      empty: games.games.isEmpty,
+      // Whatever shows stays; with nothing, say the source can't be loaded.
+      onGiveUp: () {
+        if (mounted && widget.model.bggCache.isStale()) {
+          setState(() => _gaveUp = true);
+        }
+      },
+      topUp: () async {
+        if (!mounted || widget.model.buildRequest() != request) return;
+        // Nothing shown yet, so nothing to merge into: fetch afresh instead.
+        if (widget.model.bggCache.isStale()) {
+          setState(() => _startFetch(topUp: true));
+          return;
+        }
+        try {
+          final more = await widget.model.fetchPool(request);
+          if (!mounted) return;
+          widget.model.mergeIntoCache(more, request);
+          _comeBackWhilePartial(more, request);
+        } catch (_) {
+          if (mounted) _comeBackWhilePartial(games, request);
+        }
+      },
+    );
   }
 
   /// The page, under the strip while more games are on the way. One shape
@@ -306,6 +331,12 @@ class _GameFetcherState extends State<_GameFetcher> {
   Widget build(BuildContext context) {
     if (!widget.model.bggCache.isStale()) {
       return _display(context);
+    }
+    if (_gaveUp) {
+      return widget.pageErrors(
+        context,
+        NetworkWidget.errorForItems(widget.model),
+      );
     }
     return FutureBuilder<(Games, GameRequest)>(
       future: _future,

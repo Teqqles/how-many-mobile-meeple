@@ -72,3 +72,44 @@ class PartialLoadStrip extends StatelessWidget {
     );
   }
 }
+
+/// How far a partly loaded source has got, for the loading spinner while
+/// none of it can be shown yet (nothing cached, or none past the filters).
+/// Takes no room when nothing is loading.
+class PartialLoadProgress extends StatelessWidget {
+  final PartialLoads? loads;
+
+  const PartialLoadProgress({super.key, this.loads});
+
+  @override
+  Widget build(BuildContext context) {
+    final source = loads ?? PartialLoads.instance;
+    return ListenableBuilder(
+      listenable: source,
+      builder: (context, _) {
+        final progress = source.progress;
+        if (progress == null) return const SizedBox.shrink();
+        final total = progress.total;
+        return Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                PartialLoadStrip.messageFor(progress),
+                textAlign: TextAlign.center,
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+              const SizedBox(height: 8),
+              LinearProgressIndicator(
+                value: total != null && total > 0
+                    ? progress.loaded / total
+                    : null,
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+}

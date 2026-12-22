@@ -127,7 +127,7 @@ void main() {
           {
             2: [_extension(20, 2, 5, 6)],
           },
-          {2: base(2, 'Catan', 2, 4)},
+          ownedBaseGames: {2: base(2, 'Catan', 2, 4)},
         );
 
         expect(
@@ -144,7 +144,7 @@ void main() {
           {
             2: [_extension(20, 2, 5, 6)],
           },
-          {2: base(2, 'Catan', 2, 6)},
+          ownedBaseGames: {2: base(2, 'Catan', 2, 6)},
         );
 
         expect(requests, hasLength(1));

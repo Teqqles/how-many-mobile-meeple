@@ -11,6 +11,7 @@ import 'package:how_many_mobile_meeple/api/http_retry_client.dart';
 import 'package:how_many_mobile_meeple/api/plays_service.dart';
 import 'package:how_many_mobile_meeple/model/item.dart';
 import 'package:how_many_mobile_meeple/model/model.dart';
+import 'package:how_many_mobile_meeple/play_log/play_log_service.dart';
 import 'package:how_many_mobile_meeple/shelf_of_shame/shelf_of_shame_page.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -25,12 +26,24 @@ Widget _buildTestApp(AppModel model, {Widget page = const ShelfOfShamePage()}) {
   );
 }
 
+/// A play dated last month, so play features show (see showPlayFeatures).
+final _playedLastMonth = [
+  {
+    'play_id': 1,
+    'date': DateTime.now()
+        .subtract(const Duration(days: 30))
+        .toIso8601String()
+        .substring(0, 10),
+  },
+];
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   setUp(() {
     SharedPreferences.setMockInitialValues({});
     PlaysService.clearCache();
+    PlayLogService.resetForTesting();
     HttpRetryClient.setDelayFunction((_) async {});
   });
 
@@ -38,6 +51,7 @@ void main() {
     HttpRetryClient.resetTestClient();
     HttpRetryClient.resetDelayFunction();
     PlaysService.clearCache();
+    PlayLogService.resetForTesting();
   });
 
   group('ShelfOfShamePage', () {
@@ -91,7 +105,12 @@ void main() {
         mockApiClient(
           collection: [_gameJson(1, 'Wingspan'), _gameJson(2, 'Catan')],
           plays: [
-            {'game_id': 1, 'game_name': 'Wingspan', 'total_plays': 5},
+            {
+              'game_id': 1,
+              'game_name': 'Wingspan',
+              'total_plays': 5,
+              'plays': _playedLastMonth,
+            },
           ],
         ),
       );
@@ -164,7 +183,12 @@ void main() {
               return http.Response(
                 jsonEncode({
                   'plays': [
-                    {'game_id': 1, 'game_name': 'Wingspan', 'total_plays': 5},
+                    {
+                      'game_id': 1,
+                      'game_name': 'Wingspan',
+                      'total_plays': 5,
+                      'plays': _playedLastMonth,
+                    },
                     {'game_id': 2, 'game_name': 'Catan', 'total_plays': 3},
                   ],
                   'meta': {'complete': true},
@@ -216,7 +240,12 @@ void main() {
             _gameJson(3, 'Azul'),
           ],
           plays: [
-            {'game_id': 1, 'game_name': 'Wingspan', 'total_plays': 5},
+            {
+              'game_id': 1,
+              'game_name': 'Wingspan',
+              'total_plays': 5,
+              'plays': _playedLastMonth,
+            },
             {'game_id': 2, 'game_name': 'Catan', 'total_plays': 0},
           ],
         ),
@@ -284,7 +313,12 @@ void main() {
             _gameJson(3, 'Azul'),
           ],
           plays: [
-            {'game_id': 1, 'game_name': 'Wingspan', 'total_plays': 5},
+            {
+              'game_id': 1,
+              'game_name': 'Wingspan',
+              'total_plays': 5,
+              'plays': _playedLastMonth,
+            },
             {'game_id': 2, 'game_name': 'Catan', 'total_plays': 0},
             {'game_id': 3, 'game_name': 'Azul', 'total_plays': 0},
           ],
@@ -307,7 +341,12 @@ void main() {
         mockApiClient(
           collection: [_gameJson(1, 'Wingspan'), _gameJson(2, 'Catan')],
           plays: [
-            {'game_id': 1, 'game_name': 'Wingspan', 'total_plays': 5},
+            {
+              'game_id': 1,
+              'game_name': 'Wingspan',
+              'total_plays': 5,
+              'plays': _playedLastMonth,
+            },
             {'game_id': 2, 'game_name': 'Catan', 'total_plays': 3},
           ],
         ),
@@ -327,7 +366,12 @@ void main() {
         mockApiClient(
           collection: [_gameJson(1, 'Wingspan')],
           plays: [
-            {'game_id': 1, 'game_name': 'Wingspan', 'total_plays': 0},
+            {
+              'game_id': 1,
+              'game_name': 'Wingspan',
+              'total_plays': 0,
+              'plays': _playedLastMonth,
+            },
           ],
         ),
       );
@@ -343,14 +387,60 @@ void main() {
     });
 
     testWidgets('shows app bar with correct title', (tester) async {
-      HttpRetryClient.setTestClient(mockApiClient());
+      HttpRetryClient.setTestClient(
+        mockApiClient(
+          collection: [_gameJson(1, 'Wingspan')],
+          plays: [
+            {
+              'game_id': 1,
+              'game_name': 'Wingspan',
+              'total_plays': 1,
+              'plays': _playedLastMonth,
+            },
+          ],
+        ),
+      );
 
       final model = AppModel();
+      await model.addItem(Item('testuser'));
 
       await tester.pumpWidget(_buildTestApp(model));
       await tester.pumpAndSettle();
 
       expect(find.text('Shelf of Shame'), findsOneWidget);
+    });
+
+    testWidgets('lists the whole collection without recent plays', (
+      tester,
+    ) async {
+      HttpRetryClient.setTestClient(
+        mockApiClient(
+          collection: [_gameJson(1, 'Wingspan'), _gameJson(2, 'Catan')],
+          plays: [
+            {
+              'game_id': 1,
+              'game_name': 'Wingspan',
+              'total_plays': 1,
+              'plays': [
+                {'play_id': 1, 'date': '2019-03-01'},
+              ],
+            },
+          ],
+        ),
+      );
+
+      final model = AppModel();
+      await model.addItem(Item('testuser'));
+
+      await tester.pumpWidget(_buildTestApp(model));
+      await tester.pumpAndSettle();
+
+      expect(find.text('My Collection'), findsOneWidget);
+      expect(find.text('Shelf of Shame'), findsNothing);
+      expect(find.text('Wingspan'), findsOneWidget);
+      expect(find.text('Catan'), findsOneWidget);
+      expect(find.textContaining('2 games'), findsOneWidget);
+      expect(find.textContaining('unplayed'), findsNothing);
     });
 
     testWidgets('games with no play data are shown as unplayed', (
@@ -364,7 +454,12 @@ void main() {
             _gameJson(3, 'Azul'),
           ],
           plays: [
-            {'game_id': 1, 'game_name': 'Wingspan', 'total_plays': 3},
+            {
+              'game_id': 1,
+              'game_name': 'Wingspan',
+              'total_plays': 3,
+              'plays': _playedLastMonth,
+            },
           ],
         ),
       );

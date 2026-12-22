@@ -9,6 +9,7 @@ import 'package:how_many_mobile_meeple/components/app_switch.dart';
 import 'package:how_many_mobile_meeple/components/app_default_padding.dart';
 import 'package:how_many_mobile_meeple/components/theme_mode_control.dart';
 import 'package:how_many_mobile_meeple/components/usage_stats_toggle.dart';
+import 'package:how_many_mobile_meeple/components/track_plays_toggle.dart';
 import 'package:how_many_mobile_meeple/components/quick_pick_sheet.dart';
 import 'package:how_many_mobile_meeple/favourites/ignored_games_service.dart';
 
@@ -74,10 +75,11 @@ mixin AppPage {
       index: 2,
     ),
     _buildAdvancedModeToggle(model, context, index: 3),
-    if (canPostToBgStats) const BgStatsSwitch(index: 4),
-    _buildHelpLink(context, index: canPostToBgStats ? 5 : 4),
-    _buildIgnoredGamesLink(context, index: canPostToBgStats ? 6 : 5),
-    UsageStatsToggle(index: canPostToBgStats ? 7 : 6),
+    const TrackPlaysToggle(index: 4),
+    if (canPostToBgStats) const BgStatsSwitch(index: 5),
+    _buildHelpLink(context, index: canPostToBgStats ? 6 : 5),
+    _buildIgnoredGamesLink(context, index: canPostToBgStats ? 7 : 6),
+    UsageStatsToggle(index: canPostToBgStats ? 8 : 7),
     ThemeModeControl(model),
   ];
 

@@ -4,6 +4,21 @@ import 'package:how_many_mobile_meeple/api/http_retry_client.dart';
 import 'package:how_many_mobile_meeple/app_common.dart';
 import 'package:how_many_mobile_meeple/model/play_data.dart';
 
+/// Plays that couldn't be loaded: [statusCode] is the API's answer.
+class PlaysLoadException implements Exception {
+  final String username;
+  final int statusCode;
+
+  PlaysLoadException(this.username, this.statusCode);
+
+  /// Whether asking again later might work: the API or something in front
+  /// of it failed (5xx), rather than the request being wrong.
+  bool get isTransient => statusCode >= 500;
+
+  @override
+  String toString() => 'Failed to load plays for $username ($statusCode)';
+}
+
 class PlaysResult {
   final Map<int, PlayData> plays;
   final bool complete;
@@ -85,9 +100,7 @@ class PlaysService {
         return PlaysResult(plays: {}, complete: true);
       }
 
-      throw Exception(
-        'Failed to load plays for $username (${response.statusCode})',
-      );
+      throw PlaysLoadException(username, response.statusCode);
     } finally {
       _inFlight.remove(username);
     }

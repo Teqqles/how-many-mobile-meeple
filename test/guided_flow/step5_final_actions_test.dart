@@ -58,7 +58,8 @@ void main() {
       expect(find.text('Quick Pick'), findsOneWidget);
       expect(find.text('Random Game'), findsOneWidget);
       expect(find.text('View List'), findsOneWidget);
-      expect(find.text('Shelf of Shame'), findsOneWidget);
+      // No recent plays: the collection button is a plain one.
+      expect(find.text('My Collection'), findsOneWidget);
       expect(find.text('Review My Settings'), findsOneWidget);
       expect(find.text('Save These Settings'), findsOneWidget);
     });

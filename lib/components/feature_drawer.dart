@@ -7,6 +7,7 @@ import 'package:how_many_mobile_meeple/analytics/app_events.dart';
 import 'package:how_many_mobile_meeple/components/quick_pick_sheet.dart';
 import 'package:how_many_mobile_meeple/model/item.dart';
 import 'package:how_many_mobile_meeple/model/model.dart';
+import 'package:how_many_mobile_meeple/model/play_features.dart';
 import 'package:how_many_mobile_meeple/platform/router.dart' as r;
 import 'package:how_many_mobile_meeple/play_log/log_play.dart';
 import 'package:how_many_mobile_meeple/recently_viewed/recently_viewed_game.dart';
@@ -24,6 +25,21 @@ class FeatureDrawer extends StatelessWidget {
         final hasSources = model.items.itemList.isNotEmpty;
         final hasCollection = model.items.itemList.any(
           (item) => item.itemType == ItemType.collection,
+        );
+        // The primary player's collection: Shelf of Shame or My Collection.
+        Widget collectionItem() => _buildItem(
+          context,
+          icon: Icons.shelves,
+          label: PlayFeatures.shelfTitle(model.showPlayFeatures),
+          enabled: hasCollection,
+          disabledMessage: 'Add a BGG collection first',
+          onTap: () {
+            Navigator.of(context).pop();
+            final username = model.primaryPlayer ?? '';
+            context.push(
+              '${r.Router.shelfOfShameRoute}/${Uri.encodeComponent(username)}',
+            );
+          },
         );
 
         return Drawer(
@@ -87,20 +103,9 @@ class FeatureDrawer extends StatelessWidget {
                 ),
                 const Divider(),
                 _buildSectionTitle(context, 'Discover'),
-                _buildItem(
-                  context,
-                  icon: Icons.shelves,
-                  label: 'Shelf of Shame',
-                  enabled: hasCollection,
-                  disabledMessage: 'Add a BGG collection first',
-                  onTap: () {
-                    Navigator.of(context).pop();
-                    final username = model.primaryPlayer ?? '';
-                    context.push(
-                      '${r.Router.shelfOfShameRoute}/${Uri.encodeComponent(username)}',
-                    );
-                  },
-                ),
+                // With play features it's a shelf to discover; without, the
+                // plain collection sits with the user's own games below.
+                if (model.showPlayFeatures) collectionItem(),
                 _buildItem(
                   context,
                   icon: Icons.insights,
@@ -115,6 +120,7 @@ class FeatureDrawer extends StatelessWidget {
                 if (YearInReview.reviewableYears(
                   model.allPlays,
                   DateTime.now(),
+                  ownedGames: model.ownedGames,
                 ).isNotEmpty)
                   _buildItem(
                     context,
@@ -131,6 +137,7 @@ class FeatureDrawer extends StatelessWidget {
                   ),
                 const Divider(),
                 _buildSectionTitle(context, 'My Games'),
+                if (!model.showPlayFeatures) collectionItem(),
                 _buildItem(
                   context,
                   icon: Icons.favorite,
@@ -140,15 +147,16 @@ class FeatureDrawer extends StatelessWidget {
                     context.push(r.Router.favouritesRoute);
                   },
                 ),
-                _buildItem(
-                  context,
-                  icon: Icons.history,
-                  label: 'Play History',
-                  onTap: () {
-                    Navigator.of(context).pop();
-                    context.push(r.Router.playLogRoute);
-                  },
-                ),
+                if (model.showPlayFeatures)
+                  _buildItem(
+                    context,
+                    icon: Icons.history,
+                    label: 'Play History',
+                    onTap: () {
+                      Navigator.of(context).pop();
+                      context.push(r.Router.playLogRoute);
+                    },
+                  ),
                 _buildItem(
                   context,
                   icon: Icons.visibility_off,

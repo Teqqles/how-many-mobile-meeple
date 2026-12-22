@@ -35,10 +35,14 @@ enum StoryCardKind {
   Color get hue => HSLColor.fromAHSL(1, _hueDegrees, 0.6, 0.5).toColor();
 }
 
-/// The cards [review] has enough data for, in story order. Empty without
-/// plays.
+/// The cards [review] has enough data for, in story order. Without plays,
+/// a collection that grew still opens on its new shelf; empty without either.
 List<StoryCardKind> storyCardsFor(YearInReview review) {
-  if (!review.hasPlays) return const [];
+  if (!review.hasPlays) {
+    return review.newOnShelf.isEmpty
+        ? const []
+        : const [StoryCardKind.intro, StoryCardKind.newOnShelf];
+  }
   return [
     StoryCardKind.intro,
     StoryCardKind.months,
@@ -201,9 +205,11 @@ class _IntroCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Without plays, the year's additions to the collection fill the story.
+    final pictured = review.hasPlays ? review.games : review.newOnShelf;
     final collage = [
-      for (var i = 0; i < 24 && review.games.isNotEmpty; i++)
-        review.games[i % review.games.length],
+      for (var i = 0; i < 24 && pictured.isNotEmpty; i++)
+        pictured[i % pictured.length],
     ];
     return StoryCard(
       hue: StoryCardKind.intro.hue,
@@ -251,8 +257,10 @@ class _IntroCard extends StatelessWidget {
               ).reveal(active, delay: 400.ms),
               const SizedBox(height: 32),
               Text(
-                '${_plural(review.totalPlays, 'play')} · '
-                '${_plural(review.distinctGames, 'game')}',
+                review.hasPlays
+                    ? '${_plural(review.totalPlays, 'play')} · '
+                          '${_plural(review.distinctGames, 'game')}'
+                    : '${review.newOnShelf.length} added to your collection',
                 style: Theme.of(context).textTheme.headlineSmall
                     ?.copyWith(color: storyInk, fontWeight: FontWeight.bold),
               ).reveal(active, delay: 700.ms),

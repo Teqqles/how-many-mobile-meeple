@@ -22,6 +22,7 @@ import 'package:how_many_mobile_meeple/model/games.dart';
 import 'package:how_many_mobile_meeple/model/item.dart';
 import 'package:how_many_mobile_meeple/model/model.dart';
 import 'package:how_many_mobile_meeple/model/play_data.dart';
+import 'package:how_many_mobile_meeple/model/play_features.dart';
 import 'package:how_many_mobile_meeple/model/settings.dart';
 import 'package:how_many_mobile_meeple/network_content_widget.dart';
 import 'package:how_many_mobile_meeple/platform/router.dart' as r;
@@ -159,11 +160,19 @@ class _ShelfOfShamePageState extends State<ShelfOfShamePage>
     return model.isUnplayed(gameId);
   }
 
+  /// The own collection, listed whole, without play features (see
+  /// AppModel.showPlayFeatures). Someone else's shelf is always one.
+  bool _isPlainCollection(AppModel model) =>
+      !_isViewingOtherPlayer(model) && !model.showPlayFeatures;
+
   @override
   Widget build(BuildContext context) {
+    final model = AppModel.of(context);
     return Scaffold(
       appBar: HowManyMeepleAppBar(
-        'Shelf of Shame',
+        _isViewingOtherPlayer(model)
+            ? PlayFeatures.shelfTitle(true)
+            : PlayFeatures.shelfTitle(model.showPlayFeatures),
         context: context,
         helpSection: 'shelf-of-shame',
       ),
@@ -181,7 +190,12 @@ class _ShelfOfShamePageState extends State<ShelfOfShamePage>
           if (_targetUsername == null) {
             return _buildNoPrimaryPlayer(context);
           }
-          if (_loading) {
+          // Whether this is a shelf or a plain collection waits on the plays.
+          final awaitingPlays =
+              !_isViewingOtherPlayer(model) &&
+              model.trackPlays &&
+              !model.playsLoaded;
+          if (_loading || awaitingPlays) {
             return _buildLoadingScreen(context);
           }
           if (_error != null) {
@@ -298,6 +312,15 @@ class _ShelfOfShamePageState extends State<ShelfOfShamePage>
 
   Widget _buildBody(BuildContext context, AppModel model) {
     final allGames = _fullCollection!;
+    if (_isPlainCollection(model)) {
+      return _buildGameList(
+        context,
+        model,
+        allGames.getGamesByName(SortOrder.Asc),
+        '${_targetUsername ?? ''}\'s collection • '
+        '${allGames.gamesByName.length} games',
+      );
+    }
     final unplayedGames =
         allGames.gamesByName.values
             .where((game) => _isUnplayed(model, game.id))
@@ -335,17 +358,31 @@ class _ShelfOfShamePageState extends State<ShelfOfShamePage>
       );
     }
 
+    return _buildGameList(
+      context,
+      model,
+      unplayedGames,
+      _bannerLabel(model, unplayedGames.length),
+    );
+  }
+
+  Widget _buildGameList(
+    BuildContext context,
+    AppModel model,
+    List<Game> games,
+    String bannerLabel,
+  ) {
     return Column(
       children: [
-        _buildCollectionBanner(context, model, unplayedGames.length),
+        _buildCollectionBanner(context, model, bannerLabel),
         Expanded(
           child: ListView.builder(
-            itemCount: unplayedGames.length,
+            itemCount: games.length,
             itemBuilder: (context, index) {
               return _buildGameTileWithExpansions(
                 context,
                 model,
-                unplayedGames[index],
+                games[index],
                 index,
               );
             },
@@ -353,6 +390,13 @@ class _ShelfOfShamePageState extends State<ShelfOfShamePage>
         ),
       ],
     );
+  }
+
+  String _bannerLabel(AppModel model, int unplayed) {
+    final displayName = _targetUsername ?? model.primaryPlayer ?? '';
+    return _isViewingOtherPlayer(model)
+        ? 'Viewing $displayName\'s shelf • $unplayed unplayed'
+        : '$displayName\'s collection • $unplayed unplayed';
   }
 
   /// True when viewing a permalinked shelf for someone other than the primary
@@ -363,10 +407,9 @@ class _ShelfOfShamePageState extends State<ShelfOfShamePage>
   Widget _buildCollectionBanner(
     BuildContext context,
     AppModel model,
-    int count,
+    String label,
   ) {
     final scheme = Theme.of(context).colorScheme;
-    final displayName = _targetUsername ?? model.primaryPlayer ?? '';
     final viewingOther = _isViewingOtherPlayer(model);
 
     final background =
@@ -375,9 +418,6 @@ class _ShelfOfShamePageState extends State<ShelfOfShamePage>
     final foreground = viewingOther
         ? scheme.onTertiaryContainer
         : scheme.onPrimaryContainer;
-    final label = viewingOther
-        ? 'Viewing $displayName\'s shelf • $count unplayed'
-        : '$displayName\'s collection • $count unplayed';
 
     return Container(
       width: double.infinity,

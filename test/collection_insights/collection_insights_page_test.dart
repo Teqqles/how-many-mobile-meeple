@@ -226,7 +226,17 @@ void main() {
         collectionGameIds: {1, 2},
         collectionBaseGames: [base(1, 'Gloomhaven'), base(2, 'Azul')],
         playsData: {
-          1: PlayData(gameId: 1, gameName: 'Gloomhaven', totalPlays: 5),
+          1: PlayData(
+            gameId: 1,
+            gameName: 'Gloomhaven',
+            totalPlays: 5,
+            plays: [
+              BggPlay(
+                playId: 1,
+                date: DateTime.now().subtract(const Duration(days: 30)),
+              ),
+            ],
+          ),
         },
         ownedExpansions: [expansion(10, 1), expansion(11, 1), expansion(20, 2)],
       );
@@ -247,6 +257,44 @@ void main() {
       expect(inSection('Expanded, Unplayed'), findsOneWidget);
       expect(inSection('Gloomhaven'), findsOneWidget);
       expect(inSection('Azul'), findsOneWidget);
+    });
+
+    testWidgets('leaves out play counts without recent plays', (tester) async {
+      final model = AppModel();
+      model.setCollectionAnalyticsForTest(
+        CollectionAnalytics.fromJson(_fullBody()),
+      );
+      model.setPlaysForTest(
+        collectionGameIds: {1, 2},
+        collectionBaseGames: [base(1, 'Gloomhaven'), base(2, 'Azul')],
+        playsData: {
+          1: PlayData(
+            gameId: 1,
+            gameName: 'Gloomhaven',
+            totalPlays: 5,
+            plays: [BggPlay(playId: 1, date: DateTime(2019, 3, 1))],
+          ),
+        },
+        ownedExpansions: [expansion(10, 1), expansion(20, 2)],
+      );
+
+      await tester.pumpWidget(_buildTestWidget(model));
+      final section = find.byKey(const ValueKey('insights-expansions'));
+      await tester.scrollUntilVisible(
+        section,
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+
+      expect(
+        find.descendant(of: section, matching: find.text('Expanded, Unplayed')),
+        findsNothing,
+      );
+      expect(find.text('Play Activity'), findsNothing);
+      expect(
+        find.byKey(const ValueKey('insights-play-calendar')),
+        findsNothing,
+      );
     });
 
     testWidgets('is absent without owned expansions', (tester) async {

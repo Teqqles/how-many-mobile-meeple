@@ -11,6 +11,7 @@ import '../helpers/sync_mock_client.dart';
 import 'package:how_many_mobile_meeple/guided_flow/step4_game_style.dart';
 import 'package:how_many_mobile_meeple/model/collection_analytics.dart';
 import 'package:how_many_mobile_meeple/model/model.dart';
+import 'package:how_many_mobile_meeple/model/play_data.dart';
 import 'package:how_many_mobile_meeple/model/settings.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -130,11 +131,35 @@ void main() {
     });
 
     testWidgets('displays unplayed only toggle', (WidgetTester tester) async {
-      final model = AppModel();
+      final model = AppModel()
+        ..setPlaysForTest(
+          playsData: {
+            1: PlayData(
+              gameId: 1,
+              gameName: 'Catan',
+              totalPlays: 1,
+              plays: [
+                BggPlay(
+                  playId: 1,
+                  date: DateTime.now().subtract(const Duration(days: 30)),
+                ),
+              ],
+            ),
+          },
+          collectionGameIds: {1},
+        );
 
       await tester.pumpWidget(_buildTestWidget(model));
 
       expect(find.text('Unplayed only'), findsOneWidget);
+    });
+
+    testWidgets('leaves out the unplayed only toggle without recent plays', (
+      WidgetTester tester,
+    ) async {
+      await tester.pumpWidget(_buildTestWidget(AppModel()));
+
+      expect(find.text('Unplayed only'), findsNothing);
     });
 
     testWidgets('shows complexity distribution counts when analytics present', (

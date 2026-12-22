@@ -5,6 +5,7 @@ import 'package:how_many_mobile_meeple/analytics/analytics.dart';
 import 'package:how_many_mobile_meeple/analytics/app_events.dart';
 import 'package:how_many_mobile_meeple/components/quick_pick_sheet.dart';
 import 'package:how_many_mobile_meeple/model/model.dart';
+import 'package:how_many_mobile_meeple/model/play_features.dart';
 import 'package:how_many_mobile_meeple/platform/router.dart' as r;
 import 'package:how_many_mobile_meeple/save_dialog.dart';
 
@@ -140,9 +141,9 @@ class Step5FinalActions extends StatelessWidget {
                     );
                   },
                   icon: const Icon(Icons.shelves, size: 24),
-                  label: const Text(
-                    'Shelf of Shame',
-                    style: TextStyle(fontSize: 16),
+                  label: Text(
+                    PlayFeatures.shelfTitle(model.showPlayFeatures),
+                    style: const TextStyle(fontSize: 16),
                   ),
                   style: OutlinedButton.styleFrom(
                     padding: const EdgeInsets.symmetric(

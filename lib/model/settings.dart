@@ -70,6 +70,10 @@ class Settings {
     enabled: false,
   );
 
+  /// Whether the user tracks their plays: off, nothing play-based shows and
+  /// no plays are fetched.
+  static Setting trackPlays = Setting("trackPlays", value: true, enabled: true);
+
   static Setting preferAdvancedMode = Setting(
     "preferAdvancedMode",
     value: false,
@@ -142,6 +146,7 @@ class Settings {
       Settings.filterMinRating.name: Settings.filterMinRating.clone(),
       Settings.filterShelfOfShameOnly.name: Settings.filterShelfOfShameOnly
           .clone(),
+      Settings.trackPlays.name: Settings.trackPlays.clone(),
       Settings.preferAdvancedMode.name: Settings.preferAdvancedMode.clone(),
       Settings.themeMode.name: Settings.themeMode.clone(),
       Settings.gameNightMode.name: Settings.gameNightMode.clone(),

@@ -165,7 +165,8 @@ class _QuickPickSheetState extends State<QuickPickSheet> {
             ),
             const SizedBox(height: 16),
             _buildMechanicsRow(),
-            _buildShelfOfShameToggle(context),
+            if (AppModel.of(context).showPlayFeatures)
+              _buildShelfOfShameToggle(context),
             const SizedBox(height: 28),
             Consumer<AppModel>(
               builder: (context, model, child) {
@@ -376,12 +377,15 @@ class _QuickPickSheetState extends State<QuickPickSheet> {
       model.settings.updateSetting(complexitySetting);
     }
 
-    final sosSetting = model.settings.setting(
-      Settings.filterShelfOfShameOnly.name,
-    );
-    sosSetting.value = _shelfOfShameOnly;
-    sosSetting.enabled = _shelfOfShameOnly;
-    model.settings.updateSetting(sosSetting);
+    // Hidden without play features: the filter is left as it was.
+    if (model.showPlayFeatures) {
+      final sosSetting = model.settings.setting(
+        Settings.filterShelfOfShameOnly.name,
+      );
+      sosSetting.value = _shelfOfShameOnly;
+      sosSetting.enabled = _shelfOfShameOnly;
+      model.settings.updateSetting(sosSetting);
+    }
 
     final mechanicsSetting = model.settings.setting(
       Settings.filterMechanics.name,

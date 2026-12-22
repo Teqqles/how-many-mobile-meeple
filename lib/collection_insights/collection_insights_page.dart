@@ -79,7 +79,8 @@ class _CollectionInsightsPageState extends State<CollectionInsightsPage>
   Widget _buildDashboard(AppModel model, CollectionAnalytics analytics) {
     final sections = <Widget>[];
 
-    final stats = (model.playsLoaded && model.collectionGameIds.isNotEmpty)
+    // Play metrics only with play features (see AppModel.showPlayFeatures).
+    final stats = (model.showPlayCounts && model.collectionGameIds.isNotEmpty)
         ? PlayInsights.from(
             collectionGameIds: model.collectionGameIds,
             playsData: model.playsData,
@@ -258,7 +259,7 @@ class _CollectionInsightsPageState extends State<CollectionInsightsPage>
     final byBase = model.ownedExpansionsByBase;
     if (model.ownedExpansionIds.isEmpty) return;
     final mostExpanded = mostExpandedGames(byBase, model.collectionGameNames);
-    final unplayedExpanded = model.playsLoaded
+    final unplayedExpanded = model.showPlayCounts
         ? byBase.keys
               .where((id) => model.isInCollection(id) && model.isUnplayed(id))
               .length

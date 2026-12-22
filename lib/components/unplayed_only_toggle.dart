@@ -15,6 +15,8 @@ class UnplayedOnlyToggle extends StatelessWidget {
   Widget build(BuildContext context) {
     return Consumer<AppModel>(
       builder: (context, model, child) {
+        // Nothing to filter by without play features (see showPlayFeatures).
+        if (!model.showPlayFeatures) return const SizedBox.shrink();
         final hasPrimaryPlayer = model.primaryPlayer != null;
         final setting = model.settings.setting(
           Settings.filterShelfOfShameOnly.name,

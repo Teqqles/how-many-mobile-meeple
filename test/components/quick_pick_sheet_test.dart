@@ -12,6 +12,7 @@ import 'package:how_many_mobile_meeple/components/quick_pick_sheet.dart';
 import 'package:how_many_mobile_meeple/model/collection_analytics.dart';
 import 'package:how_many_mobile_meeple/model/item.dart';
 import 'package:how_many_mobile_meeple/model/model.dart';
+import 'package:how_many_mobile_meeple/model/play_data.dart';
 import 'package:how_many_mobile_meeple/model/settings.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -53,6 +54,24 @@ Widget _buildTestApp({
     ),
   );
 }
+
+/// Gives [model]'s primary player a play last month, so play features show.
+void _playedRecently(AppModel model) => model.setPlaysForTest(
+  playsData: {
+    1: PlayData(
+      gameId: 1,
+      gameName: 'Catan',
+      totalPlays: 1,
+      plays: [
+        BggPlay(
+          playId: 1,
+          date: DateTime.now().subtract(const Duration(days: 30)),
+        ),
+      ],
+    ),
+  },
+  collectionGameIds: {1},
+);
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -397,9 +416,22 @@ void main() {
       expect(setting.enabled, isTrue);
     });
 
+    testWidgets('hides the Unplayed toggle without recent plays', (
+      tester,
+    ) async {
+      final model = AppModel();
+      await model.addItem(Item('testuser'));
+      await tester.pumpWidget(_buildTestApp(model: model));
+      await tester.tap(find.text('Open'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Unplayed only'), findsNothing);
+    });
+
     testWidgets('displays Unplayed only toggle', (tester) async {
       final model = AppModel();
       await model.addItem(Item('testuser'));
+      _playedRecently(model);
       await tester.pumpWidget(_buildTestApp(model: model));
       await tester.tap(find.text('Open'));
       await tester.pumpAndSettle();
@@ -413,6 +445,7 @@ void main() {
     ) async {
       final model = AppModel();
       await model.addItem(Item('trending', itemType: ItemType.hotList));
+      _playedRecently(model);
       await tester.pumpWidget(_buildTestApp(model: model));
       await tester.tap(find.text('Open'));
       await tester.pumpAndSettle();
@@ -425,6 +458,7 @@ void main() {
     testWidgets('Unplayed toggle applies on Go', (tester) async {
       final model = AppModel();
       await model.addItem(Item('testuser'));
+      _playedRecently(model);
       await tester.pumpWidget(_buildTestApp(model: model));
       await tester.tap(find.text('Open'));
       await tester.pumpAndSettle();
@@ -444,6 +478,7 @@ void main() {
     testWidgets('restores Unplayed toggle from model', (tester) async {
       final model = AppModel();
       await model.addItem(Item('testuser'));
+      _playedRecently(model);
       final setting = model.settings.setting(
         Settings.filterShelfOfShameOnly.name,
       );

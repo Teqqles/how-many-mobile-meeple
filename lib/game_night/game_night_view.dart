@@ -133,7 +133,7 @@ class _GameNightViewState extends State<GameNightView> {
           )
           .toList();
     }
-    if (_playFilter == _PlayFilter.all || !widget.model.playsLoaded) {
+    if (_playFilter == _PlayFilter.all || !widget.model.showPlayCounts) {
       return pool;
     }
     final wantPlayed = _playFilter == _PlayFilter.played;
@@ -496,7 +496,7 @@ class _GameNightViewState extends State<GameNightView> {
           _buildDurationPicker(context),
           const SizedBox(height: 16),
           _buildPlayerCountPicker(context),
-          if (widget.model.playsLoaded) ...[
+          if (widget.model.showPlayCounts) ...[
             const SizedBox(height: 16),
             _buildPlayFilter(context),
           ],
@@ -1060,7 +1060,7 @@ class _GameNightViewState extends State<GameNightView> {
           Icons.fitness_center,
           _weightLabel(game.averageWeight),
         ),
-        if (widget.model.playsLoaded)
+        if (widget.model.showPlayCounts)
           _detail(context, Icons.history, _playsLabel(game)),
       ],
     );

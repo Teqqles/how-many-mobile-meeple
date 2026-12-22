@@ -12,6 +12,7 @@ import 'package:how_many_mobile_meeple/api/plays_service.dart';
 import 'package:how_many_mobile_meeple/model/collection_snapshot.dart';
 import 'package:how_many_mobile_meeple/components/bgg_loading_notice.dart';
 import 'package:how_many_mobile_meeple/year_in_review/curtains.dart';
+import 'package:how_many_mobile_meeple/model/game.dart';
 import 'package:how_many_mobile_meeple/model/game_play.dart';
 import 'package:how_many_mobile_meeple/model/model.dart';
 import 'package:how_many_mobile_meeple/platform/router.dart' as r;
@@ -230,7 +231,10 @@ class _YearInReviewPageState extends State<YearInReviewPage> {
     List<GamePlay> plays,
   ) {
     final now = widget.now ?? DateTime.now();
-    final years = YearInReview.reviewableYears(plays, now);
+    final owned = guest != null
+        ? _guestCollection?.owned ?? const <Game>[]
+        : model.ownedGames;
+    final years = YearInReview.reviewableYears(plays, now, ownedGames: owned);
     // A year that isn't reviewable (too early, or still under way) opens on
     // the latest one that is.
     final year = years.contains(_year) ? _year : years.firstOrNull;

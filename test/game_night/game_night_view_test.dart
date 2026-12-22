@@ -51,6 +51,19 @@ List<Game> _pool() => [
   _game(4, 'Alt', 100, 1.5),
 ];
 
+/// [plays] plays of a game, the latest last month, so play features show.
+PlayData _recentlyPlayed(int id, String name, int plays) => PlayData(
+  gameId: id,
+  gameName: name,
+  totalPlays: plays,
+  plays: [
+    BggPlay(
+      playId: id,
+      date: DateTime.now().subtract(const Duration(days: 30)),
+    ),
+  ],
+);
+
 AppModel _modelWithDuration(int minutes) {
   final model = AppModel();
   final duration = model.settings.setting(
@@ -169,7 +182,7 @@ void main() {
   testWidgets('shows play counts once plays are loaded', (tester) async {
     final model = AppModel()
       ..setPlaysForTest(
-        playsData: {2: PlayData(gameId: 2, gameName: 'Epic', totalPlays: 3)},
+        playsData: {2: _recentlyPlayed(2, 'Epic', 3)},
         collectionGameIds: {2},
       );
 
@@ -417,10 +430,27 @@ void main() {
     expect(find.text('Play history'), findsNothing);
 
     final model = AppModel()
-      ..setPlaysForTest(playsData: {}, collectionGameIds: {});
+      ..setPlaysForTest(
+        playsData: {9: _recentlyPlayed(9, 'Elsewhere', 1)},
+        collectionGameIds: {},
+      );
     await tester.pumpWidget(_wrap(model));
 
     expect(find.text('Play history'), findsOneWidget);
+  });
+
+  testWidgets('leaves out the play-history filter without recent plays', (
+    tester,
+  ) async {
+    final model = AppModel()
+      ..setPlaysForTest(
+        playsData: {2: PlayData(gameId: 2, gameName: 'Epic', totalPlays: 3)},
+        collectionGameIds: {2},
+      );
+    await tester.pumpWidget(_wrap(model));
+
+    expect(find.text('Play history'), findsNothing);
+    expect(find.text('Played 3×'), findsNothing);
   });
 
   testWidgets('filtering to played narrows the lineup to played games', (
@@ -428,7 +458,7 @@ void main() {
   ) async {
     final model = AppModel()
       ..setPlaysForTest(
-        playsData: {2: PlayData(gameId: 2, gameName: 'Epic', totalPlays: 3)},
+        playsData: {2: _recentlyPlayed(2, 'Epic', 3)},
         collectionGameIds: {2},
       );
     await tester.pumpWidget(_wrap(model));

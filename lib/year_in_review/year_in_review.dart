@@ -154,10 +154,20 @@ class YearInReview {
       if (hIndex > 0 && game.plays == hIndex) game,
   ];
 
-  /// Year in Review season: December, when the year's own review opens.
-  static bool inSeason(DateTime now) => now.month == _seasonMonth;
+  /// Year in Review season: December, when the year's own review opens,
+  /// until the second week of January is out.
+  static bool inSeason(DateTime now) => seasonYear(now) != null;
+
+  /// The year the season under way at [now] reviews: this one in December,
+  /// last year in early January. Null out of season.
+  static int? seasonYear(DateTime now) => switch (now.month) {
+    _seasonMonth => now.year,
+    DateTime.january when now.day <= _seasonLastJanuaryDay => now.year - 1,
+    _ => null,
+  };
 
   static const _seasonMonth = DateTime.december;
+  static const _seasonLastJanuaryDay = 14;
 
   /// The month the season opens, for copy: "December".
   static String get seasonName => PlayDateFormat.monthName(_seasonMonth);
@@ -165,14 +175,26 @@ class YearInReview {
   /// The first year with a Year in Review; earlier years are never shown.
   static const firstYear = 2026;
 
-  /// Years whose review can be seen at [now], newest first: past years from
-  /// [firstYear] on, and this year once it's in season.
-  static List<int> reviewableYears(Iterable<GamePlay> plays, DateTime now) => [
-    for (final year in yearsWithPlays(plays))
-      if (year >= firstYear &&
-          (year < now.year || (year == now.year && inSeason(now))))
-        year,
-  ];
+  /// Years whose review can be seen at [now], newest first: those with
+  /// plays or with games added to [ownedGames], past years from [firstYear]
+  /// on, and this year once it's in season. A collection that grew has a
+  /// story to tell even without plays.
+  static List<int> reviewableYears(
+    Iterable<GamePlay> plays,
+    DateTime now, {
+    Iterable<Game> ownedGames = const [],
+  }) {
+    final years = {
+      ...yearsWithPlays(plays),
+      for (final game in ownedGames)
+        if (game.lastModified case final added?) added.year,
+    };
+    return [
+      for (final year in years)
+        if (year >= firstYear && (year < now.year || year == seasonYear(now)))
+          year,
+    ]..sort((a, b) => b.compareTo(a));
+  }
 
   /// Years with dated plays, newest first.
   static List<int> yearsWithPlays(Iterable<GamePlay> plays) =>

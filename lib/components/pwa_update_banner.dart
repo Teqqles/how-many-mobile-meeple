@@ -1,9 +1,8 @@
 import 'dart:async';
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:how_many_mobile_meeple/platform/deferred_load.dart';
 import 'package:how_many_mobile_meeple/pwa/pwa_update_service.dart';
-import 'package:universal_html/js.dart' as js;
 
 class PwaUpdateBanner extends StatefulWidget {
   const PwaUpdateBanner({super.key});
@@ -30,13 +29,7 @@ class _PwaUpdateBannerState extends State<PwaUpdateBanner> {
     super.dispose();
   }
 
-  void _reload() {
-    if (kIsWeb) {
-      try {
-        js.context.callMethod('eval', ['window.location.reload()']);
-      } catch (_) {}
-    }
-  }
+  void _reload() => reloadPage();
 
   @override
   Widget build(BuildContext context) {

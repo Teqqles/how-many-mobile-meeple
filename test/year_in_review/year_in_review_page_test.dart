@@ -62,6 +62,18 @@ Future<AppModel> _modelWith(
   return model;
 }
 
+/// A model whose collection gained [added] games, with play tracking off.
+Future<AppModel> _collectionOnly(WidgetTester tester, List<Game> added) async {
+  final model = await _modelWith(tester, []);
+  await model.setTrackPlays(false);
+  model.setPlaysForTest(
+    playsData: {},
+    collectionGameIds: {for (final game in added) game.id},
+    collectionBaseGames: added,
+  );
+  return model;
+}
+
 Future<void> _show(
   WidgetTester tester,
   AppModel model, {
@@ -139,8 +151,17 @@ void main() {
       ownedGames: ownedGames,
     );
 
-    test('shows nothing without plays', () {
+    test('shows nothing without plays or additions', () {
       expect(storyCardsFor(review([])), isEmpty);
+    });
+
+    test('a year of additions alone gets the intro and the new shelf', () {
+      expect(
+        storyCardsFor(
+          review([], ownedGames: [_owned(1, DateTime(2026, 4, 1))]),
+        ),
+        [StoryCardKind.intro, StoryCardKind.newOnShelf],
+      );
     });
 
     test('a single play gets the intro, months and outro', () {
@@ -652,6 +673,24 @@ void main() {
       );
     });
 
+    testWidgets('tells the story of a collection without plays', (
+      tester,
+    ) async {
+      final model = await _collectionOnly(tester, [
+        _owned(1, DateTime(2027, 3, 1)),
+        _owned(2, DateTime(2027, 5, 1)),
+      ]);
+      await _show(tester, model);
+
+      expect(find.text('2027'), findsWidgets);
+      expect(find.text('2 added to your collection'), findsOneWidget);
+      expect(find.textContaining('play'), findsNothing);
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+      await _settle(tester);
+      expect(find.text('New on your shelf'), findsOneWidget);
+    });
+
     testWidgets('says so when there are no plays', (tester) async {
       final model = await _modelWith(tester, []);
       await _show(tester, model);
@@ -676,6 +715,20 @@ void main() {
       expect(YearInReview.reviewableYears(plays, DateTime(2027, 11, 30)), [
         2026,
       ]);
+    });
+
+    test('holds years the collection grew in, without plays', () {
+      expect(
+        YearInReview.reviewableYears(
+          const [],
+          DateTime(2027, 12, 1),
+          ownedGames: [
+            _owned(1, DateTime(2026, 5, 1)),
+            _owned(2, DateTime(2027, 2, 1)),
+          ],
+        ),
+        [2027, 2026],
+      );
     });
 
     test('never holds a year before 2026', () {
@@ -734,13 +787,12 @@ void main() {
       expect(find.byType(PwaInstallBanner), findsOneWidget);
     });
 
-    testWidgets('leaves the install prompt when play tracking is off', (
+    testWidgets('points to a year the collection grew in, plays or not', (
       tester,
     ) async {
-      final model = await _modelWith(tester, [
-        (1, 'Catan', DateTime(2026, 3, 1)),
+      final model = await _collectionOnly(tester, [
+        _owned(1, DateTime(2026, 3, 1)),
       ]);
-      await model.setTrackPlays(false);
       await tester.pumpWidget(
         ChangeNotifierProvider<AppModel>.value(
           value: model,
@@ -750,7 +802,7 @@ void main() {
         ),
       );
 
-      expect(strip, findsNothing);
+      expect(strip, findsOneWidget);
     });
 
     testWidgets('leaves the install prompt the rest of the year', (
@@ -835,18 +887,32 @@ void main() {
       );
     });
 
-    testWidgets('hides when play tracking is off', (tester) async {
-      final model = await _modelWith(tester, [
-        (1, 'Catan', DateTime(2026, 3, 1)),
+    testWidgets('shows for a collection that grew, with tracking off', (
+      tester,
+    ) async {
+      final model = await _collectionOnly(tester, [
+        _owned(1, DateTime(2026, 3, 1)),
       ]);
-      await model.setTrackPlays(false);
       await showBanner(
         tester,
         model,
         YearInReviewBanner(now: DateTime(2026, 12, 11)),
       );
 
-      expect(find.text('Your 2026 in board games'), findsNothing);
+      expect(find.text('Your 2026 in board games'), findsOneWidget);
+    });
+
+    testWidgets('hides with tracking off and nothing added', (tester) async {
+      final model = await _collectionOnly(tester, [
+        _owned(1, DateTime(2025, 3, 1)),
+      ]);
+      await showBanner(
+        tester,
+        model,
+        YearInReviewBanner(now: DateTime(2026, 12, 11)),
+      );
+
+      expect(find.byKey(const ValueKey('year-in-review-banner')), findsNothing);
     });
 
     testWidgets('hides out of season', (tester) async {

@@ -1,7 +1,8 @@
 import 'game_play.dart';
 
 /// Whether the play-based parts of the app - Shelf of Shame, Play History,
-/// play insights, Year in Review, "Unplayed only" - have anything to offer.
+/// play insights, "Unplayed only" - have anything to offer. Year in Review
+/// stands apart: a collection that grew has a story without plays.
 class PlayFeatures {
   /// The collection page's name: Shelf of Shame with play features, a plain
   /// collection without (see AppModel.showPlayFeatures).

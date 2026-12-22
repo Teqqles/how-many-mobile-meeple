@@ -7,6 +7,7 @@ import 'package:http/http.dart' as http;
 import 'package:how_many_mobile_meeple/api/http_retry_client.dart';
 import 'package:how_many_mobile_meeple/components/feature_drawer.dart';
 import 'package:how_many_mobile_meeple/model/item.dart';
+import 'package:how_many_mobile_meeple/model/game.dart';
 import 'package:how_many_mobile_meeple/model/model.dart';
 import 'package:how_many_mobile_meeple/model/play_data.dart';
 import 'package:provider/provider.dart';
@@ -172,6 +173,35 @@ void main() {
       expect(top('My Collection'), greaterThan(top('My Games')));
       expect(top('My Collection'), lessThan(top('Favourites')));
       expect(top('Collection Insights'), lessThan(top('My Games')));
+    });
+
+    testWidgets('keeps Year in Review for a collection that grew', (
+      tester,
+    ) async {
+      final model = AppModel();
+      await model.setTrackPlays(false);
+      model.setPlaysForTest(
+        playsData: {},
+        collectionGameIds: {1},
+        collectionBaseGames: [
+          Game(
+            id: 1,
+            name: 'Catan',
+            maxPlayers: 4,
+            minPlayers: 3,
+            maxPlaytime: 90,
+            imageUrl: '',
+            averageRating: 7,
+            averageWeight: 2,
+            lastModified: DateTime(2026, 3, 1),
+          ),
+        ],
+      );
+      await tester.pumpWidget(_buildTestApp(model: model));
+      await tester.tap(find.text('Open Drawer'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Year in Review'), findsOneWidget);
     });
 
     testWidgets('hides play features when play tracking is off', (

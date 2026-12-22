@@ -5,12 +5,12 @@ import 'app_default_padding.dart';
 import 'app_switch.dart';
 
 /// Settings-drawer row for "Track My Plays". Off, the play-based parts of the
-/// app (Shelf of Shame, Play History, play insights, Year in Review) go and
+/// app (Shelf of Shame, Play History, play insights, play counts) go and
 /// no plays are fetched. Takes effect at once.
 class TrackPlaysToggle extends StatelessWidget {
   static const String label = 'Track My Plays';
   static const String hint =
-      'Off hides Shelf of Shame, play history and Year in Review';
+      'Off hides Shelf of Shame, play history and play counts';
 
   final int index;
 

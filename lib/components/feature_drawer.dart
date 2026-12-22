@@ -117,11 +117,11 @@ class FeatureDrawer extends StatelessWidget {
                     context.push(r.Router.insightsRoute);
                   },
                 ),
-                if (model.showPlayFeatures &&
-                    YearInReview.reviewableYears(
-                      model.allPlays,
-                      DateTime.now(),
-                    ).isNotEmpty)
+                if (YearInReview.reviewableYears(
+                  model.allPlays,
+                  DateTime.now(),
+                  ownedGames: model.ownedGames,
+                ).isNotEmpty)
                   _buildItem(
                     context,
                     icon: Icons.auto_awesome,

@@ -175,13 +175,26 @@ class YearInReview {
   /// The first year with a Year in Review; earlier years are never shown.
   static const firstYear = 2026;
 
-  /// Years whose review can be seen at [now], newest first: past years from
-  /// [firstYear] on, and this year once it's in season.
-  static List<int> reviewableYears(Iterable<GamePlay> plays, DateTime now) => [
-    for (final year in yearsWithPlays(plays))
-      if (year >= firstYear && (year < now.year || year == seasonYear(now)))
-        year,
-  ];
+  /// Years whose review can be seen at [now], newest first: those with
+  /// plays or with games added to [ownedGames], past years from [firstYear]
+  /// on, and this year once it's in season. A collection that grew has a
+  /// story to tell even without plays.
+  static List<int> reviewableYears(
+    Iterable<GamePlay> plays,
+    DateTime now, {
+    Iterable<Game> ownedGames = const [],
+  }) {
+    final years = {
+      ...yearsWithPlays(plays),
+      for (final game in ownedGames)
+        if (game.lastModified case final added?) added.year,
+    };
+    return [
+      for (final year in years)
+        if (year >= firstYear && (year < now.year || year == seasonYear(now)))
+          year,
+    ]..sort((a, b) => b.compareTo(a));
+  }
 
   /// Years with dated plays, newest first.
   static List<int> yearsWithPlays(Iterable<GamePlay> plays) =>

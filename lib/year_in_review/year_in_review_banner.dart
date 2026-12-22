@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:how_many_mobile_meeple/model/game.dart';
 import 'package:how_many_mobile_meeple/model/game_play.dart';
 import 'package:how_many_mobile_meeple/model/model.dart';
 import 'package:how_many_mobile_meeple/platform/router.dart' as r;
@@ -29,11 +30,14 @@ class YearInReviewBanner extends StatelessWidget {
   Widget build(BuildContext context) {
     final today = now ?? DateTime.now();
     final model = AppModel.of(context);
-    if (!model.showPlayFeatures ||
-        (seasonal && !YearInReview.inSeason(today))) {
+    if (seasonal && !YearInReview.inSeason(today)) {
       return const SizedBox.shrink();
     }
-    final years = YearInReview.reviewableYears(model.allPlays, today);
+    final years = YearInReview.reviewableYears(
+      model.allPlays,
+      today,
+      ownedGames: model.ownedGames,
+    );
     final year = years.firstOrNull;
     final fresh = year == YearInReview.seasonYear(today);
     if (year == null || (seasonal && !fresh)) return const SizedBox.shrink();
@@ -103,11 +107,19 @@ class YearInReviewStrip extends StatelessWidget {
   const YearInReviewStrip({super.key, required this.year});
 
   /// The year to promote [today]: the season's (see
-  /// [YearInReview.seasonYear]), if it has plays.
-  static int? yearToPromote(List<GamePlay> plays, DateTime today) {
+  /// [YearInReview.seasonYear]), if it has plays or collection additions.
+  static int? yearToPromote(
+    List<GamePlay> plays,
+    DateTime today, {
+    Iterable<Game> ownedGames = const [],
+  }) {
     final year = YearInReview.seasonYear(today);
     return year != null &&
-            YearInReview.reviewableYears(plays, today).contains(year)
+            YearInReview.reviewableYears(
+              plays,
+              today,
+              ownedGames: ownedGames,
+            ).contains(year)
         ? year
         : null;
   }

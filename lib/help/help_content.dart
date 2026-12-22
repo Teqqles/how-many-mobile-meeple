@@ -268,8 +268,9 @@ class HelpContent {
               'With nothing played in the last 12 months, or Track My Plays '
               'turned off in Settings, the shelf becomes My Collection, under My '
               'Games in the menu: your whole collection, without play counts. Play History, play '
-              'insights, Year in Review and Unplayed only stay out of the way '
-              'too, until you log a play or turn tracking back on.',
+              'insights and Unplayed only stay out of the way too, until you '
+              'log a play or turn tracking back on. Year in Review stays, '
+              'with the games that joined your collection.',
         ),
       ],
     ),

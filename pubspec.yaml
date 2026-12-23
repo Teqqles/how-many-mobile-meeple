@@ -1,6 +1,6 @@
 name: how_many_mobile_meeple
 description:  A flutter/dart project for picking board games
-version: 3.19.0+66
+version: 3.20.0+67
 
 environment:
   sdk: '>=3.13.0 <4.0.0'

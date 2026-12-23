@@ -1,6 +1,11 @@
 {
-  "version": "3.19.0",
+  "version": "3.20.0",
   "recent_changes": [
+    {
+      "type": "feat",
+      "scope": "",
+      "description": "pick a game from a board game cafe's library"
+    },
     {
       "type": "feat",
       "scope": "",

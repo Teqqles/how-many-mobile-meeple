@@ -3,6 +3,11 @@
 All notable changes to this project are documented here.
 This file is auto-generated from conventional commits on each release.
 
+## [v3.19.0] - 2026-12-22
+
+### Added
+- make a year without plays a fuller Year in Review
+
 ## [v3.18.0] - 2026-12-22
 
 ### Added

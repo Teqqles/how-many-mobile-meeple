@@ -37,6 +37,7 @@ void main() {
       '/year-in-review/teqqles/2026',
       '/cafe',
       '/cafe/dice-and-dough-leeds',
+      '/cafe/dice-and-dough-leeds/game/174430',
       '/game/174430',
       '/game/Wingspan/174430',
     ]) {

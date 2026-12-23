@@ -23,6 +23,7 @@ const List<Map<String, Object>> cafeRecords = [
     'town': 'Leeds',
     'lat': 53.7997,
     'lng': -1.5492,
+    'website': 'https://cafe.example/',
     'sources': [
       {'type': 'geeklist', 'id': '111'},
       {'type': 'geeklist', 'id': '222'},

@@ -131,6 +131,11 @@ class PrivacyPage extends StatelessWidget {
           '(gstatic.com), so Google receives a standard web request from your '
           'browser when the app starts.',
     ]),
+    PrivacySection('Cafes', [
+      "Map on a cafe's page opens Google Maps, and Website opens the cafe's "
+          'own site. Each sees an ordinary visit from your browser, and only '
+          'when you tap it.',
+    ]),
     PrivacySection('Questions', [
       'To ask about any of this, or to have data about you removed from our '
           'server, open an issue on GitHub at '

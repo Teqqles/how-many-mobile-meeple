@@ -28,6 +28,13 @@ void main() {
     expect(request.headers['Bgg-Field-Whitelist'], contains('thumbnail'));
   });
 
+  test('asks for everything when nothing is given', () {
+    final headers = cafeRequest(_cafe).headers.keys;
+
+    expect(headers, isNot(contains('Bgg-Filter-Player-Count')));
+    expect(headers, isNot(contains('Bgg-Filter-Max-Duration')));
+  });
+
   test('any length sends no time, and nothing else is filtered', () {
     final headers = cafeRequest(_cafe, players: 2).headers.keys;
 

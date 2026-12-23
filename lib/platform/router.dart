@@ -291,6 +291,15 @@ class Router {
           ),
         ),
       ),
+      // A game opened at a cafe: the same page without what is the user's own.
+      GoRoute(
+        path: '$cafeRoute/:id/game/:gameId',
+        pageBuilder: (_, state) => _gameDetailPage(
+          state,
+          state.pathParameters['gameId'],
+          atCafe: true,
+        ),
+      ),
       GoRoute(
         path: helpRoute,
         pageBuilder: (_, state) => _helpPage(state, null),
@@ -395,7 +404,11 @@ class Router {
         ),
       );
 
-  static Page<dynamic> _gameDetailPage(GoRouterState state, String? idStr) {
+  static Page<dynamic> _gameDetailPage(
+    GoRouterState state,
+    String? idStr, {
+    bool atCafe = false,
+  }) {
     final gameId = int.tryParse(idStr ?? '');
     if (gameId == null) {
       return page(state, Pages.platformPages().homePage());
@@ -404,7 +417,7 @@ class Router {
       state,
       _deferred(
         game_detail.loadLibrary,
-        () => game_detail.GameDetailPage(gameId: gameId),
+        () => game_detail.GameDetailPage(gameId: gameId, atCafe: atCafe),
       ),
     );
   }
@@ -475,6 +488,9 @@ class Router {
   }
 
   static String cafePath(String id) => '$cafeRoute/$id';
+
+  static String cafeGamePath(String cafeId, int gameId) =>
+      '${cafePath(cafeId)}/game/$gameId';
 
   /// A full shareable URL for a cafe's page.
   static String cafeLink(String id) => '${originOf(Uri.base)}${cafePath(id)}';

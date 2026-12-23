@@ -12,6 +12,9 @@ class Cafe {
   final double lat;
   final double lng;
 
+  /// The cafe's own site, where it has one.
+  final Uri? website;
+
   /// The collections and geeklists that together list the cafe's games. BGG
   /// limits a geeklist's size, so a big library is often split over several.
   final List<Item> sources;
@@ -22,7 +25,14 @@ class Cafe {
     required this.town,
     required this.lat,
     required this.lng,
+    this.website,
     required this.sources,
+  });
+
+  /// The cafe on a map, by name so its opening hours and directions show.
+  Uri get mapLink => Uri.https('www.google.com', '/maps/search/', {
+    'api': '1',
+    'query': '$name, $town',
   });
 }
 
@@ -67,10 +77,22 @@ Cafe _parseCafe(Object? record) {
       town: town,
       lat: lat.toDouble(),
       lng: lng.toDouble(),
+      website: _parseWebsite((record as Map)['website'], id),
       sources: [for (final source in sources) _parseSource(source, id)],
     );
   }
   throw FormatException('Not a valid cafe: $record');
+}
+
+Uri? _parseWebsite(Object? website, String cafeId) {
+  if (website == null) return null;
+  final link = website is String ? Uri.tryParse(website) : null;
+  if (link != null &&
+      (link.isScheme('https') || link.isScheme('http')) &&
+      link.host.isNotEmpty) {
+    return link;
+  }
+  throw FormatException('Not a valid website for $cafeId: $website');
 }
 
 Item _parseSource(Object? source, String cafeId) => switch (source) {

@@ -36,6 +36,17 @@ void main() {
     ]);
   });
 
+  test('reads the website, where there is one', () {
+    final cafes = parseCafes(
+      _list([
+        _record({'website': 'https://dice.example/'}),
+        _record({'id': 'other'}),
+      ]),
+    );
+    expect(cafes.first.website, Uri.parse('https://dice.example/'));
+    expect(cafes.last.website, isNull);
+  });
+
   test('a username of digits stays a collection', () {
     final cafe = parseCafes(
       _list([
@@ -66,6 +77,8 @@ void main() {
     ('no longitude', {'lng': null}),
     ('a latitude off the map', {'lat': 153.8}),
     ('no name', {'name': ''}),
+    ('a website without its scheme', {'website': 'www.dice.example'}),
+    ('a website that would run a script', {'website': 'javascript:alert(1)'}),
     ('no sources', {'sources': <Object>[]}),
     ('an id that is not a slug', {'id': 'Dice & Dough'}),
     (

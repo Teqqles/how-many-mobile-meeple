@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:how_many_mobile_meeple/components/app_default_padding.dart';
+import 'package:how_many_mobile_meeple/components/disclaimer_text.dart';
 import 'package:how_many_mobile_meeple/components/feature_drawer.dart';
 import 'package:how_many_mobile_meeple/components/plays_loading_indicator.dart';
 import 'package:how_many_mobile_meeple/components/expansion_parents_section.dart';
@@ -21,7 +22,12 @@ import 'package:how_many_mobile_meeple/services/service_locator.dart';
 class GameDetailPage extends StatefulWidget {
   final int gameId;
 
-  const GameDetailPage({super.key, required this.gameId});
+  /// Opened from a cafe's library: leaves out what is about the user's own
+  /// games (logging a play, favourites, play counts, their lists) and other
+  /// games, which the cafe may not have.
+  final bool atCafe;
+
+  const GameDetailPage({super.key, required this.gameId, this.atCafe = false});
 
   @override
   State<GameDetailPage> createState() => _GameDetailPageState();
@@ -64,8 +70,12 @@ class _GameDetailPageState extends State<GameDetailPage>
       ),
       drawer: const FeatureDrawer(),
       endDrawer: pageDrawer(context),
-      persistentFooterButtons: [iconButtonGroup(context)],
-      bottomNavigationBar: const PlaysLoadingIndicator(),
+      persistentFooterButtons: widget.atCafe
+          ? null
+          : [iconButtonGroup(context)],
+      bottomNavigationBar: widget.atCafe
+          ? const AppFooter()
+          : const PlaysLoadingIndicator(),
       body: FutureBuilder<Game>(
         future: _future,
         builder: (context, snapshot) {
@@ -106,16 +116,23 @@ class _GameDetailPageState extends State<GameDetailPage>
                     textAlign: TextAlign.center,
                   ),
                 ),
-                AppDefaultPadding(child: GameImageWithStats(game: game)),
-                GameActionButtons(game: game),
-                // An expansion links back to the games it expands and lists its
-                // siblings; a base game lists its own expansions. Similar games
-                // follow either way.
-                if (game.isExpansion && game.expands.isNotEmpty)
-                  ExpansionParentsSection(expansion: game)
-                else if (!game.isExpansion)
-                  GameExpansionsSection(baseGame: game),
-                RecommendationsWidget(sourceGame: game, model: model),
+                AppDefaultPadding(
+                  child: GameImageWithStats(
+                    game: game,
+                    showOwn: !widget.atCafe,
+                  ),
+                ),
+                if (!widget.atCafe) ...[
+                  GameActionButtons(game: game),
+                  // An expansion links back to the games it expands and lists its
+                  // siblings; a base game lists its own expansions. Similar games
+                  // follow either way.
+                  if (game.isExpansion && game.expands.isNotEmpty)
+                    ExpansionParentsSection(expansion: game)
+                  else if (!game.isExpansion)
+                    GameExpansionsSection(baseGame: game),
+                  RecommendationsWidget(sourceGame: game, model: model),
+                ],
               ],
             ),
           ),

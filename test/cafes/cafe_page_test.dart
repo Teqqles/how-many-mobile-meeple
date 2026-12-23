@@ -15,6 +15,7 @@ import 'package:how_many_mobile_meeple/api/partial_loads.dart';
 import 'package:how_many_mobile_meeple/cafes/cafe_page.dart';
 import 'package:how_many_mobile_meeple/cafes/last_cafe.dart';
 import 'package:how_many_mobile_meeple/components/partial_load_strip.dart';
+import 'package:how_many_mobile_meeple/components/qr_code_image.dart';
 import 'package:how_many_mobile_meeple/model/item.dart';
 import 'package:how_many_mobile_meeple/model/items.dart';
 import 'package:how_many_mobile_meeple/model/model.dart';
@@ -31,14 +32,15 @@ Map<String, Object> _game(int id, String name, double rating) => {
   'name': name,
   'minplayers': 2,
   'maxplayers': 4,
-  'maxplaytime': 45,
-  'stats': {'average': rating},
+  'maxplaytime': id * 30,
+  'stats': {'average': rating, 'averageweight': 4 - id},
 };
 
 void main() {
   late FakeAnalytics analytics;
   late AppModel model;
   late List<http.BaseRequest> requests;
+  late List<Uri> opened;
 
   /// What each of the cafe's geeklists answers.
   late http.Response Function(String listId) answer;
@@ -48,6 +50,7 @@ void main() {
     PartialLoads.instance.reset();
     analytics = FakeAnalytics();
     requests = [];
+    opened = [];
     answer = (listId) => http.Response(
       jsonEncode(
         listId == '111'
@@ -87,6 +90,7 @@ void main() {
             openedVia: via,
             directory: cafeDirectory(),
             random: Random(1),
+            openLink: opened.add,
           ),
         ),
         GoRoute(
@@ -94,9 +98,9 @@ void main() {
           builder: (_, _) => const Scaffold(body: Text('Picker')),
         ),
         GoRoute(
-          path: '/game/:name/:id',
+          path: '/cafe/:id/game/:gameId',
           builder: (_, state) =>
-              Scaffold(body: Text('Game ${state.pathParameters['id']}')),
+              Scaffold(body: Text('Game ${state.pathParameters['gameId']}')),
         ),
       ],
     );
@@ -154,6 +158,81 @@ void main() {
     await tester.tap(find.text('Brass'));
     await tester.pumpAndSettle();
     expect(find.text('Game 3'), findsOneWidget);
+  });
+
+  testWidgets('asks for every game until told how many are playing', (
+    tester,
+  ) async {
+    await open(tester);
+    const playerCount = 'Bgg-Filter-Player-Count';
+    expect(requests.last.headers.keys, isNot(contains(playerCount)));
+    await tester.tap(find.text('Show games'));
+    await tester.pumpAndSettle();
+    expect(find.text('Any number of players · Any length'), findsOneWidget);
+  });
+
+  testWidgets('shows each figure, and sorts by any of them', (tester) async {
+    await open(tester);
+    await tester.tap(find.text('Show games'));
+    await tester.pumpAndSettle();
+    expect(find.text('2-4'), findsNWidgets(3));
+    expect(find.text('90m'), findsOneWidget);
+    expect(find.text('3.0'), findsOneWidget);
+
+    List<String> order() =>
+        ['Azul', 'Brass', 'Catan']
+          ..sort((a, b) => top(tester, a).compareTo(top(tester, b)));
+    Future<void> sort(String by) async {
+      await tester.tap(find.byTooltip('Sort by $by'));
+      await tester.pump();
+    }
+
+    await sort('time');
+    expect(order(), ['Azul', 'Catan', 'Brass']);
+    await sort('time');
+    expect(order(), ['Brass', 'Catan', 'Azul']);
+    await sort('difficulty');
+    expect(order(), ['Brass', 'Catan', 'Azul']);
+    await sort('name');
+    expect(order(), ['Azul', 'Brass', 'Catan']);
+    final sorted = analytics.events.where((e) => e.$1 == 'sort_changed');
+    expect(sorted.first.$2, {'field': 'maxPlaytime', 'direction': 'asc'});
+  });
+
+  testWidgets('fits a small phone', (tester) async {
+    tester.view.physicalSize = const Size(320, 640);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await open(tester);
+    await tester.tap(find.text('Quick Pick'));
+    await tester.pumpAndSettle();
+    await tester.drag(find.text('How about…'), const Offset(0, -400));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Show all games'));
+    await tester.pumpAndSettle();
+    expect(find.text('Brass'), findsOneWidget);
+  });
+
+  testWidgets('links to the map and the website', (tester) async {
+    await open(tester);
+    await tester.tap(find.text('Map'));
+    await tester.tap(find.text('Website'));
+    expect(opened.first.host, 'www.google.com');
+    expect(opened.first.queryParameters['query'], 'Café Leeds, Leeds');
+    expect(opened.last, Uri.parse('https://cafe.example/'));
+
+    await tester.pumpWidget(const SizedBox());
+    await open(tester, id: 'york-cafe');
+    expect(find.text('Map'), findsOneWidget);
+    expect(find.text('Website'), findsNothing);
+  });
+
+  testWidgets("shows a QR code for the cafe's page", (tester) async {
+    await open(tester);
+    await tester.tap(find.text('QR code'));
+    await tester.pumpAndSettle();
+    expect(find.byType(QrCodeImage), findsOneWidget);
+    expect(find.text('Save image'), findsOneWidget);
   });
 
   testWidgets('unchanged answers use the games already loaded', (tester) async {

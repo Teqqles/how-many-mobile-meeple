@@ -20,9 +20,13 @@ import '../model/game.dart';
 import '../model/model.dart';
 import '../model/owned_expansions.dart';
 import '../platform/router.dart' as r;
+import '../play_log/link_opener.dart';
 import 'cafe.dart';
 import 'cafe_directory.dart';
+import 'cafe_game_list.dart';
+import 'cafe_game_sort.dart';
 import 'cafe_library.dart';
+import 'cafe_qr_dialog.dart';
 import 'cafe_request.dart';
 import 'last_cafe.dart';
 
@@ -37,6 +41,7 @@ class CafePage extends StatefulWidget {
   final CafeEntry openedVia;
   final CafeDirectory? directory;
   final Random? random;
+  final LinkOpener openLink;
 
   const CafePage({
     super.key,
@@ -44,6 +49,7 @@ class CafePage extends StatefulWidget {
     this.openedVia = CafeEntry.link,
     this.directory,
     this.random,
+    this.openLink = openOutsideApp,
   });
 
   @override
@@ -53,18 +59,20 @@ class CafePage extends StatefulWidget {
 class _CafePageState extends State<CafePage> with AppPage {
   static const int _mostPlayers = 8;
   static const Map<String, int?> _times = {
+    'Any': null,
     'Under 30 min': 30,
     'Up to an hour': 60,
     'Up to 2 hours': 120,
-    'Any': null,
   };
 
   final CafeLibrary _library = CafeLibrary();
   late final Random _random = widget.random ?? Random();
   late Future<Cafe?> _cafe = _open();
 
-  int _players = 4;
+  /// How many are playing and for how long; null for any.
+  int? _players;
   int? _maxMinutes;
+  CafeGameSort _sort = CafeGameSort.bestRated;
   _View _view = _View.questions;
   Game? _picked;
 
@@ -207,15 +215,31 @@ class _CafePageState extends State<CafePage> with AppPage {
     ),
   );
 
-  Widget _buildQuestions(BuildContext context, Cafe cafe) => ListView(
+  /// The questions scroll; the buttons stay in reach under them.
+  Widget _buildQuestions(BuildContext context, Cafe cafe) => Column(
+    children: [
+      Expanded(child: _buildAnswerChoices(context, cafe)),
+      Padding(
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: _buildActions(context, cafe),
+        ),
+      ),
+    ],
+  );
+
+  Widget _buildAnswerChoices(BuildContext context, Cafe cafe) => ListView(
     padding: const EdgeInsets.all(16),
     children: [
+      _buildLinks(context, cafe),
+      const SizedBox(height: 24),
       _question(context, Icons.people, AppCommon.labelPlayers),
       Wrap(
         spacing: 8,
         runSpacing: 8,
         children: [
-          for (var count = 1; count <= _mostPlayers; count++)
+          for (final count in [null, for (var n = 1; n <= _mostPlayers; n++) n])
             AppChoiceChip(
               label: _playersLabel(count),
               selected: _players == count,
@@ -237,25 +261,56 @@ class _CafePageState extends State<CafePage> with AppPage {
             ),
         ],
       ),
-      const SizedBox(height: 32),
-      FilledButton.icon(
-        onPressed: () => _show(cafe, _View.list),
-        style: FilledButton.styleFrom(padding: const EdgeInsets.all(16)),
-        icon: const Icon(Icons.format_list_numbered),
-        label: const Text('Show games'),
-      ),
-      const SizedBox(height: 12),
+    ],
+  );
+
+  List<Widget> _buildActions(BuildContext context, Cafe cafe) => [
+    FilledButton.icon(
+      onPressed: () => _show(cafe, _View.list),
+      style: FilledButton.styleFrom(padding: const EdgeInsets.all(16)),
+      icon: const Icon(Icons.format_list_numbered),
+      label: const Text('Show games'),
+    ),
+    const SizedBox(height: 12),
+    OutlinedButton.icon(
+      onPressed: () => _show(cafe, _View.pick),
+      style: _plainButton(context, padding: const EdgeInsets.all(16)),
+      icon: const Icon(Icons.bolt),
+      label: const Text('Quick Pick'),
+    ),
+  ];
+
+  Widget _buildLinks(BuildContext context, Cafe cafe) => Wrap(
+    spacing: 8,
+    runSpacing: 8,
+    children: [
       OutlinedButton.icon(
-        onPressed: () => _show(cafe, _View.pick),
-        style: _plainButton(context, padding: const EdgeInsets.all(16)),
-        icon: const Icon(Icons.bolt),
-        label: const Text('Quick Pick'),
+        style: _plainButton(context),
+        onPressed: () => widget.openLink(cafe.mapLink),
+        icon: const Icon(Icons.map_outlined),
+        label: const Text('Map'),
+      ),
+      if (cafe.website case final website?)
+        OutlinedButton.icon(
+          style: _plainButton(context),
+          onPressed: () => widget.openLink(website),
+          icon: const Icon(Icons.open_in_new),
+          label: const Text('Website'),
+        ),
+      OutlinedButton.icon(
+        style: _plainButton(context),
+        onPressed: () => CafeQrDialog.show(context, cafe),
+        icon: const Icon(Icons.qr_code),
+        label: const Text('QR code'),
       ),
     ],
   );
 
-  static String _playersLabel(int count) =>
-      count == _mostPlayers ? '$count+' : '$count';
+  static String _playersLabel(int? count) => switch (count) {
+    null => 'Any',
+    _mostPlayers => '$count+',
+    _ => '$count',
+  };
 
   Widget _question(BuildContext context, IconData icon, String text) => Padding(
     padding: const EdgeInsets.only(bottom: 12),
@@ -263,7 +318,9 @@ class _CafePageState extends State<CafePage> with AppPage {
       children: [
         Icon(icon, color: Theme.of(context).colorScheme.secondary),
         const SizedBox(width: 8),
-        Text(text, style: Theme.of(context).textTheme.titleMedium),
+        Expanded(
+          child: Text(text, style: Theme.of(context).textTheme.titleMedium),
+        ),
       ],
     ),
   );
@@ -286,9 +343,11 @@ class _CafePageState extends State<CafePage> with AppPage {
     final time = _times.entries
         .firstWhere((entry) => entry.value == _maxMinutes)
         .key;
-    final players = _players == 1
-        ? '1 player'
-        : '${_playersLabel(_players)} players';
+    final players = switch (_players) {
+      null => 'Any number of players',
+      1 => '1 player',
+      final count => '${_playersLabel(count)} players',
+    };
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16),
       child: Row(
@@ -334,13 +393,21 @@ class _CafePageState extends State<CafePage> with AppPage {
     if (_view == _View.pick) {
       return _buildPick(context, cafe, found.games);
     }
-    final games = found.getGamesBy();
-    return ListView.separated(
-      itemCount: games.length,
-      separatorBuilder: (_, _) => const Divider(height: 1),
-      itemBuilder: (context, index) => _GameTile(games[index]),
+    return CafeGameList(
+      games: found.games,
+      sort: _sort,
+      onSort: _sortBy,
+      onOpen: (game) => _openGame(cafe, game),
     );
   }
+
+  void _sortBy(CafeGameField field) {
+    setState(() => _sort = _sort.picking(field));
+    context.analytics.sortChanged(field.name, ascending: _sort.ascending);
+  }
+
+  void _openGame(Cafe cafe, Game game) =>
+      context.push(r.Router.cafeGamePath(cafe.id, game.id));
 
   /// One game at random. It stays put while more of the library arrives.
   Widget _buildPick(BuildContext context, Cafe cafe, List<Game> games) {
@@ -356,7 +423,7 @@ class _CafePageState extends State<CafePage> with AppPage {
         const SizedBox(height: 16),
         Center(child: GameThumbnail(thumbnail: picked.thumbnail, size: 160)),
         const SizedBox(height: 16),
-        Card(child: _GameTile(picked, showThumbnail: false)),
+        Card(child: _PickedGame(picked, onTap: () => _openGame(cafe, picked))),
         const SizedBox(height: 16),
         if (games.length > 1)
           FilledButton.icon(
@@ -382,24 +449,25 @@ class _CafePageState extends State<CafePage> with AppPage {
   }
 }
 
-/// A game in the cafe's library, opening its own page.
-class _GameTile extends StatelessWidget {
+/// The Quick Pick, with its figures.
+class _PickedGame extends StatelessWidget {
   final Game game;
-  final bool showThumbnail;
+  final VoidCallback onTap;
 
-  const _GameTile(this.game, {this.showThumbnail = true});
+  const _PickedGame(this.game, {required this.onTap});
 
   @override
   Widget build(BuildContext context) => ListTile(
-    leading: showThumbnail ? GameThumbnail(thumbnail: game.thumbnail) : null,
     title: Text(game.name),
     subtitle: Text(
       [
-        playerRangeLabel(game.playerRange),
-        if (game.maxPlaytime > 0) AppCommon.minutesToTime(game.maxPlaytime),
+        if (game.maxPlayers > 0) playerRangeLabel(game.playerRange),
+        if (game.maxPlaytime > 0) '${game.maxPlaytime} min',
+        if (game.averageWeight > 0)
+          '${game.averageWeight.toStringAsFixed(1)} / 5 difficulty',
       ].join(' · '),
     ),
     trailing: MiniRatingBadge(rating: game.averageRating),
-    onTap: () => context.push(r.Router.gameDetailPath(game)),
+    onTap: onTap,
   );
 }

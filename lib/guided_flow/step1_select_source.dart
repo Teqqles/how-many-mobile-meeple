@@ -1,21 +1,27 @@
 import 'package:flutter/material.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
+import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:how_many_mobile_meeple/analytics/analytics.dart';
 import 'package:how_many_mobile_meeple/analytics/app_events.dart';
-import 'package:how_many_mobile_meeple/cafes/at_a_cafe_card.dart';
+import 'package:how_many_mobile_meeple/cafes/back_to_cafe.dart';
 import 'package:how_many_mobile_meeple/model/model.dart';
 import 'package:how_many_mobile_meeple/model/item.dart';
 import 'package:how_many_mobile_meeple/app_common.dart';
+import 'package:how_many_mobile_meeple/platform/router.dart' as r;
 import 'package:how_many_mobile_meeple/components/step_header_card.dart';
 import 'package:how_many_mobile_meeple/components/info_message_box.dart';
 import 'package:how_many_mobile_meeple/api/prefetch_service.dart';
 
 /// Step 1: Select Source of Games
-/// Tabbed UI: Trending (hot list) vs My Collection (BGG username/geeklist)
+/// Tabbed UI: Trending (hot list), a BGG collection or geeklist, or a board
+/// game cafe, which has pages of its own rather than being a source
 class Step1SelectSource extends StatefulWidget {
-  const Step1SelectSource({super.key});
+  /// Whether to have the cafe tab.
+  final bool offerCafes;
+
+  const Step1SelectSource({super.key, this.offerCafes = true});
 
   @override
   State<Step1SelectSource> createState() => _Step1SelectSourceState();
@@ -23,9 +29,13 @@ class Step1SelectSource extends StatefulWidget {
 
 class _Step1SelectSourceState extends State<Step1SelectSource> {
   static const _tabKey = 'step1_selected_tab';
+  static const _cafeTab = 3;
+  static const _stackTabsBelow = 440;
 
   final TextEditingController _controller = TextEditingController();
   int _tabIndex = 0;
+
+  bool get _onCafeTab => _tabIndex == _cafeTab;
 
   @override
   void initState() {
@@ -36,6 +46,7 @@ class _Step1SelectSourceState extends State<Step1SelectSource> {
   Future<void> _loadSavedTab() async {
     final prefs = await SharedPreferences.getInstance();
     final saved = prefs.getInt(_tabKey);
+    if (saved == _cafeTab && !widget.offerCafes) return;
     if (saved != null && mounted) {
       setState(() => _tabIndex = saved);
     }
@@ -76,7 +87,9 @@ class _Step1SelectSourceState extends State<Step1SelectSource> {
               const SizedBox(height: 20),
               _buildTabSelector(context),
               const SizedBox(height: 20),
-              if (_tabIndex == 0)
+              if (_onCafeTab)
+                _buildCafeContent(context)
+              else if (_tabIndex == 0)
                 _buildTrendingContent(context, model)
               else if (_tabIndex == 1)
                 _buildInputContent(
@@ -92,10 +105,10 @@ class _Step1SelectSourceState extends State<Step1SelectSource> {
                   ItemType.geekList,
                   'Geeklist',
                 ),
-              const SizedBox(height: 16),
-              const AtACafeCard(),
-              // Show added sources (shared across both tabs)
-              if (model.items.itemList.isNotEmpty) ...[
+              if (widget.offerCafes && !_onCafeTab)
+                const BackToCafe(padding: EdgeInsets.only(top: 16)),
+              // Show added sources (shared across the tabs that add them)
+              if (!_onCafeTab && model.items.itemList.isNotEmpty) ...[
                 const SizedBox(height: 24),
                 const Divider(),
                 const SizedBox(height: 16),
@@ -109,8 +122,10 @@ class _Step1SelectSourceState extends State<Step1SelectSource> {
                   (item) => _buildSourceChip(context, model, item),
                 ),
               ],
-              // Status message
-              if (model.items.itemList.isEmpty) ...[
+              // Status message. A cafe brings its own games, so needs no source.
+              if (_onCafeTab)
+                const SizedBox.shrink()
+              else if (model.items.itemList.isEmpty) ...[
                 const SizedBox(height: 24),
                 const InfoMessageBox.warning(
                   message: 'Please add at least one source to find games',
@@ -128,36 +143,59 @@ class _Step1SelectSourceState extends State<Step1SelectSource> {
     );
   }
 
-  Widget _buildTabSelector(BuildContext context) {
+  Widget _buildTabSelector(BuildContext context) => LayoutBuilder(
+    builder: (context, constraints) {
+      // Four tabs are too tight for icons beside their names on a phone.
+      final stacked =
+          widget.offerCafes && constraints.maxWidth < _stackTabsBelow;
+      return SizedBox(
+        width: stacked ? double.infinity : null,
+        child: _buildTabs(stacked: stacked),
+      );
+    },
+  );
+
+  ButtonSegment<int> _tab(
+    int value,
+    String name,
+    IconData icon, {
+    required bool stacked,
+  }) {
+    final label = Text(
+      name,
+      overflow: TextOverflow.ellipsis,
+      maxLines: 1,
+      style: stacked ? const TextStyle(fontSize: 12) : null,
+    );
+    return ButtonSegment(
+      value: value,
+      icon: stacked ? null : Icon(icon, size: 16),
+      label: stacked
+          ? Padding(
+              padding: const EdgeInsets.symmetric(vertical: 6),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [Icon(icon, size: 18), label],
+              ),
+            )
+          : label,
+    );
+  }
+
+  Widget _buildTabs({required bool stacked}) {
     return SegmentedButton<int>(
       showSelectedIcon: false,
-      style: ButtonStyle(
+      style: const ButtonStyle(
         visualDensity: VisualDensity.compact,
         tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-        padding: WidgetStatePropertyAll(
-          const EdgeInsets.symmetric(horizontal: 2),
-        ),
+        padding: WidgetStatePropertyAll(EdgeInsets.symmetric(horizontal: 2)),
       ),
       segments: [
-        const ButtonSegment(
-          value: 0,
-          label: Text('Trending', overflow: TextOverflow.ellipsis, maxLines: 1),
-          icon: Icon(Icons.local_fire_department, size: 16),
-        ),
-        const ButtonSegment(
-          value: 1,
-          label: Text(
-            'Collection',
-            overflow: TextOverflow.ellipsis,
-            maxLines: 1,
-          ),
-          icon: Icon(Icons.person, size: 16),
-        ),
-        const ButtonSegment(
-          value: 2,
-          label: Text('Geeklist', overflow: TextOverflow.ellipsis, maxLines: 1),
-          icon: Icon(Icons.list, size: 16),
-        ),
+        _tab(0, 'Trending', Icons.local_fire_department, stacked: stacked),
+        _tab(1, 'Collection', Icons.person, stacked: stacked),
+        _tab(2, 'Geeklist', Icons.list, stacked: stacked),
+        if (widget.offerCafes)
+          _tab(_cafeTab, 'BG Cafe', Icons.local_cafe, stacked: stacked),
       ],
       selected: {_tabIndex},
       onSelectionChanged: (Set<int> selection) {
@@ -169,6 +207,28 @@ class _Step1SelectSourceState extends State<Step1SelectSource> {
       },
     );
   }
+
+  Widget _buildCafeContent(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Text(
+        "At a board game cafe? Pick a game from the cafe's own shelves.",
+        style: Theme.of(context).textTheme.bodyMedium
+            ?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
+      ),
+      const SizedBox(height: 16),
+      const BackToCafe(padding: EdgeInsets.only(bottom: 16)),
+      SizedBox(
+        width: double.infinity,
+        child: FilledButton.tonalIcon(
+          onPressed: () => context.push(r.Router.cafeRoute),
+          icon: const Icon(Icons.local_cafe),
+          label: const Text('Find a Cafe'),
+          style: FilledButton.styleFrom(padding: const EdgeInsets.all(16)),
+        ),
+      ),
+    ],
+  );
 
   Widget _buildTrendingContent(BuildContext context, AppModel model) {
     final hasHot = _hasHotList(model);

@@ -26,7 +26,7 @@ class Places {
     String? closest;
     var closestDistance = double.infinity;
     for (final MapEntry(key: name, value: spot) in (await _load()).entries) {
-      final distance = _metresBetween(position, spot);
+      final distance = metresBetween(position, spot);
       if (distance <= radius && distance < closestDistance) {
         closest = name;
         closestDistance = distance;
@@ -62,8 +62,9 @@ class Places {
     };
   }
 
-  /// Great-circle distance (haversine).
-  static double _metresBetween(Position a, (double, double) b) {
+  /// Great-circle distance (haversine) from [a] to [b], a latitude and
+  /// longitude.
+  static double metresBetween(Position a, (double, double) b) {
     double radians(double degrees) => degrees * pi / 180;
     final (latitude, longitude) = b;
     final dLat = radians(latitude - a.latitude);

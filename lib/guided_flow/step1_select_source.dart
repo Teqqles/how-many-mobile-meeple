@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:how_many_mobile_meeple/analytics/analytics.dart';
 import 'package:how_many_mobile_meeple/analytics/app_events.dart';
+import 'package:how_many_mobile_meeple/cafes/at_a_cafe_card.dart';
 import 'package:how_many_mobile_meeple/model/model.dart';
 import 'package:how_many_mobile_meeple/model/item.dart';
 import 'package:how_many_mobile_meeple/app_common.dart';
@@ -91,6 +92,8 @@ class _Step1SelectSourceState extends State<Step1SelectSource> {
                   ItemType.geekList,
                   'Geeklist',
                 ),
+              const SizedBox(height: 16),
+              const AtACafeCard(),
               // Show added sources (shared across both tabs)
               if (model.items.itemList.isNotEmpty) ...[
                 const SizedBox(height: 24),

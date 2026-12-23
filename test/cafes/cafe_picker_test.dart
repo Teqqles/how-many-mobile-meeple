@@ -21,6 +21,7 @@ import '../helpers/sync_mock_client.dart';
 import 'cafe_fixtures.dart';
 
 const Position _inYork = (latitude: 53.9601, longitude: -1.0933, accuracy: 20);
+const Position _inLeeds = (latitude: 53.7997, longitude: -1.5492, accuracy: 20);
 
 void main() {
   late FakeAnalytics analytics;
@@ -91,6 +92,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(yorkFirst(tester), isFalse);
     expect(find.text('Use my location'), findsNothing);
+    expect(find.byTooltip('Use my location'), findsNothing);
 
     await tester.tap(find.text('York Dice'));
     await tester.pumpAndSettle();
@@ -132,6 +134,41 @@ void main() {
     expect(find.text('0.4 km'), findsOneWidget);
     expect(analytics.events.single.$1, 'cafe_location_used');
     expect(analytics.events.single.$2, isEmpty);
+  });
+
+  testWidgets('can be asked again from the search box as you move', (
+    tester,
+  ) async {
+    final found = [
+      Completer<Position>(),
+      Completer<Position>()..complete(_inYork),
+    ];
+    var asked = 0;
+    await open(tester, locator: () => found[asked++].future);
+    await tester.pumpAndSettle();
+    final button = find.descendant(
+      of: find.byType(TextField),
+      matching: find.byTooltip('Use my location'),
+    );
+
+    await tester.tap(button);
+    await tester.pump();
+    await tester.tap(button);
+    await tester.pump();
+    expect(asked, 1, reason: 'one search for the user at a time');
+
+    found.first.complete(_inLeeds);
+    await tester.pumpAndSettle();
+    expect(yorkFirst(tester), isFalse);
+    expect(find.text('Use my location'), findsNothing);
+
+    await tester.tap(button);
+    await tester.pumpAndSettle();
+    expect(yorkFirst(tester), isTrue);
+    expect(analytics.events.map((event) => event.$1), [
+      'cafe_location_used',
+      'cafe_location_used',
+    ]);
   });
 
   testWidgets('puts the nearest first untouched when already allowed', (

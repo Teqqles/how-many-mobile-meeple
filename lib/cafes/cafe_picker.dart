@@ -84,6 +84,11 @@ class _CafePickerState extends State<CafePicker> {
     if (mounted) await _locate();
   }
 
+  void _useMyLocation() {
+    context.analytics.cafeLocationUsed();
+    _locate();
+  }
+
   Future<void> _locate() async {
     final locator = _locator;
     if (locator == null || _locating) return;
@@ -186,10 +191,22 @@ class _CafePickerState extends State<CafePicker> {
         child: TextField(
           controller: _search,
           onChanged: (_) => setState(() {}),
-          decoration: const InputDecoration(
+          decoration: InputDecoration(
             labelText: 'Cafe or town',
-            prefixIcon: Icon(Icons.search),
-            border: OutlineInputBorder(),
+            prefixIcon: const Icon(Icons.search),
+            border: const OutlineInputBorder(),
+            suffixIcon: _locator == null
+                ? null
+                : IconButton(
+                    tooltip: 'Use my location',
+                    onPressed: _locating ? null : _useMyLocation,
+                    icon: _locating
+                        ? const SizedBox.square(
+                            dimension: 18,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : const Icon(Icons.my_location),
+                  ),
           ),
         ),
       ),
@@ -199,12 +216,7 @@ class _CafePickerState extends State<CafePicker> {
           child: SizedBox(
             width: double.infinity,
             child: FilledButton.tonalIcon(
-              onPressed: _locating
-                  ? null
-                  : () {
-                      context.analytics.cafeLocationUsed();
-                      _locate();
-                    },
+              onPressed: _locating ? null : _useMyLocation,
               icon: const Icon(Icons.my_location),
               label: Text(_locating ? 'Finding you…' : 'Use my location'),
             ),

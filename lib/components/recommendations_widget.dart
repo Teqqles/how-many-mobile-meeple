@@ -15,11 +15,21 @@ import 'package:how_many_mobile_meeple/services/service_locator.dart';
 class RecommendationsWidget extends StatefulWidget {
   final Game sourceGame;
   final AppModel model;
+  final String title;
+
+  /// Finds the games to show; null for any that suit the user's filters.
+  final Future<List<Recommendation>> Function()? find;
+
+  /// Where a game opens; null for its ordinary page.
+  final String Function(Recommendation)? pathTo;
 
   const RecommendationsWidget({
     super.key,
     required this.sourceGame,
     required this.model,
+    this.title = 'These Games Are Similar',
+    this.find,
+    this.pathTo,
   });
 
   @override
@@ -36,6 +46,7 @@ class _RecommendationsWidgetState extends State<RecommendationsWidget> {
   }
 
   Future<List<Recommendation>> _fetchRecommendations() {
+    if (widget.find case final find?) return find();
     final headers = Map.fromEntries(
       widget.model.settings.enabledSettings.entries
           .where((e) => e.value.header != null)
@@ -47,6 +58,9 @@ class _RecommendationsWidgetState extends State<RecommendationsWidget> {
       headers: headers,
     );
   }
+
+  static String _gamePath(Recommendation game) =>
+      '${r.Router.gameDetailRoute}/${game.name.replaceAll(' ', '+')}/${game.gameId}';
 
   @override
   Widget build(BuildContext context) {
@@ -68,8 +82,11 @@ class _RecommendationsWidgetState extends State<RecommendationsWidget> {
               Padding(
                 padding: const EdgeInsets.only(bottom: 8),
                 child: Text(
-                  'These Games Are Similar',
-                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+                  widget.title,
+                  style: const TextStyle(
+                    fontWeight: FontWeight.bold,
+                    fontSize: 16,
+                  ),
                 ),
               ),
               SizedBox(
@@ -84,7 +101,12 @@ class _RecommendationsWidgetState extends State<RecommendationsWidget> {
                       mainAxisSize: MainAxisSize.min,
                       spacing: 12,
                       children: recommendations
-                          .map((r) => _RecommendationTile(recommendation: r))
+                          .map(
+                            (game) => _RecommendationTile(
+                              recommendation: game,
+                              path: (widget.pathTo ?? _gamePath)(game),
+                            ),
+                          )
                           .toList(),
                     );
                     if (needsScroll) {
@@ -124,8 +146,9 @@ class _RecommendationTile extends StatelessWidget {
   static final Codec<String, String> _base64 = utf8.fuse(base64Url);
 
   final Recommendation recommendation;
+  final String path;
 
-  const _RecommendationTile({required this.recommendation});
+  const _RecommendationTile({required this.recommendation, required this.path});
 
   String _proxyUrl(String url) {
     if (!kIsWeb) return url;
@@ -137,9 +160,7 @@ class _RecommendationTile extends StatelessWidget {
     return MouseRegion(
       cursor: SystemMouseCursors.click,
       child: GestureDetector(
-        onTap: () => context.push(
-          '${r.Router.gameDetailRoute}/${recommendation.name.replaceAll(' ', '+')}/${recommendation.gameId}',
-        ),
+        onTap: () => context.push(path),
         child: SizedBox(
           width: 100,
           child: Column(

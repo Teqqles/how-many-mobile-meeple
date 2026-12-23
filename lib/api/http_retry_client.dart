@@ -44,6 +44,9 @@ class HttpRetryClient {
     _delayFn = (d) => Future.delayed(d);
   }
 
+  /// What [progress] and [partials] know the source at [url] by.
+  static String loadingKey(Uri url) => url.path.toLowerCase();
+
   /// With [acceptPartial], a source the API is still gathering comes back
   /// as soon as part of it is cached (see [PartialLoads.isPartial]), rather
   /// than after the wait: only for callers that come back for the rest.
@@ -69,7 +72,7 @@ class HttpRetryClient {
       ...?headers,
     };
 
-    final key = url.path.toLowerCase();
+    final key = loadingKey(url);
     http.Response? last;
     try {
       while (true) {

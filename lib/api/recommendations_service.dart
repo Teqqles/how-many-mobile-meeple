@@ -34,7 +34,7 @@ class RecommendationsService {
     int limit = 10,
     List<int> excludeIds = const [],
   }) {
-    final key = (gameIds.toList()..sort()).join(',');
+    final key = '${(gameIds.toList()..sort()).join(',')}|$limit';
     final cached = _cache[key];
     if (cached != null && !cached.isStale) {
       return Future.value(cached.recommendations);

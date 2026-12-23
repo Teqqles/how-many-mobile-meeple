@@ -1100,7 +1100,10 @@ class AppModel extends ChangeNotifier {
     }
   }
 
-  Future<void> loadStoredData() async {
+  /// Loads what the user has saved, then their games and plays. Without
+  /// [fetchGames], for a page that shows none of those, they wait for a page
+  /// that calls [ensureLoaded].
+  Future<void> loadStoredData({bool fetchGames = true}) async {
     if (_extractor.containsModel()) {
       // A shared/deep link encodes the model in the URL fragment. Apply it here
       // so the parameters survive a hard refresh onto any page, not just the
@@ -1125,6 +1128,7 @@ class AppModel extends ChangeNotifier {
     }
 
     notifyListeners();
+    if (!fetchGames) return;
 
     if (_primaryPlayer != null) {
       loadPlays();

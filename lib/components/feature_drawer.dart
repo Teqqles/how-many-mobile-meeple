@@ -117,6 +117,15 @@ class FeatureDrawer extends StatelessWidget {
                     context.push(r.Router.insightsRoute);
                   },
                 ),
+                _buildItem(
+                  context,
+                  icon: Icons.local_cafe,
+                  label: 'BG Cafe',
+                  onTap: () {
+                    Navigator.of(context).pop();
+                    context.go(r.Router.cafeRoute);
+                  },
+                ),
                 if (YearInReview.reviewableYears(
                   model.allPlays,
                   DateTime.now(),

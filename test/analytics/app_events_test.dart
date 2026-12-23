@@ -28,7 +28,7 @@ void main() {
 
   test('every mode has a distinct snake_case wire name', () {
     final names = AppMode.values.map((m) => m.wireName).toSet();
-    expect(names, {'guided', 'advanced', 'one_game', 'game_night'});
+    expect(names, {'guided', 'advanced', 'one_game', 'game_night', 'cafes'});
   });
 
   test('guidedStepViewed sends the step name', () {
@@ -132,5 +132,25 @@ void main() {
   test('playLogged sends no properties', () {
     analytics.playLogged();
     expect(only(), ['play_logged', <String, Object>{}]);
+  });
+
+  test('cafe events never say which cafe', () {
+    analytics.cafeOpened(CafeEntry.remembered);
+    analytics.cafeLocationUsed();
+    expect(sent(), [
+      [
+        'cafe_opened',
+        {'via': 'remembered'},
+      ],
+      ['cafe_location_used', <String, Object>{}],
+    ]);
+  });
+
+  test('a cafe opened with no known entry came by a link', () {
+    for (final entry in CafeEntry.values) {
+      expect(CafeEntry.fromWireName(entry.wireName), entry);
+    }
+    expect(CafeEntry.fromWireName(null), CafeEntry.link);
+    expect(CafeEntry.fromWireName('other'), CafeEntry.link);
   });
 }

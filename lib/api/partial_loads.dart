@@ -57,8 +57,16 @@ class PartialLoads extends ChangeNotifier {
   }
 
   /// Summed over every source still loading; null when none is.
-  LoadProgress? get progress {
-    final live = _live.toList();
+  LoadProgress? get progress => _summed(_live);
+
+  /// [progress] of the sources with these [keys] alone.
+  LoadProgress? progressOf(Set<String> keys) => _summed([
+    for (final MapEntry(:key, :value) in _loading.entries)
+      if (keys.contains(key) && _isLive(value)) value,
+  ]);
+
+  static LoadProgress? _summed(Iterable<_Loading> loading) {
+    final live = loading.toList();
     if (live.isEmpty) return null;
     final totals = live.map((e) => e.progress.total);
     return (
@@ -86,10 +94,10 @@ class PartialLoads extends ChangeNotifier {
     return wait < ceiling ? wait : ceiling;
   }
 
-  Iterable<_Loading> get _live {
-    final cutoff = _now().subtract(forgetAfter);
-    return _loading.values.where((e) => e.at.isAfter(cutoff));
-  }
+  Iterable<_Loading> get _live => _loading.values.where(_isLive);
+
+  bool _isLive(_Loading loading) =>
+      loading.at.isAfter(_now().subtract(forgetAfter));
 
   static LoadProgress _progressOf(http.Response response) {
     final parts = response.headers['bgg-progress']?.split('/');

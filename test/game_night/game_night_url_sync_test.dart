@@ -8,6 +8,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:how_many_mobile_meeple/api/http_retry_client.dart';
 import 'package:how_many_mobile_meeple/api/plays_service.dart';
+import 'package:how_many_mobile_meeple/cafes/cafe_directory.dart';
+import 'package:how_many_mobile_meeple/cafes/last_cafe.dart';
 import 'package:how_many_mobile_meeple/favourites/favourites_service.dart';
 import 'package:how_many_mobile_meeple/favourites/ignored_games_service.dart';
 import 'package:how_many_mobile_meeple/guided_flow_homepage.dart';
@@ -17,6 +19,7 @@ import 'package:http/http.dart' as http;
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../cafes/cafe_fixtures.dart';
 import '../helpers/sync_mock_client.dart';
 
 // The mode toggle keeps the URL in step with the view, and a bare route's path
@@ -69,6 +72,7 @@ void main() {
       routes: [
         GoRoute(path: r.Router.homeRoute, pageBuilder: (_, _) => home),
         GoRoute(path: r.Router.gameNightRoute, pageBuilder: (_, _) => home),
+        GoRoute(path: r.Router.cafeRoute, pageBuilder: (_, _) => home),
       ],
     );
     await tester.pumpWidget(
@@ -94,6 +98,37 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(locationOf(router), r.Router.gameNightRoute);
+  });
+
+  testWidgets('BG Cafe shows the cafes at /cafe, with the way back', (
+    tester,
+  ) async {
+    CafeDirectory.instance = cafeDirectory();
+    addTearDown(() => CafeDirectory.instance = CafeDirectory());
+    await LastCafe.remember('leeds-cafe');
+    final router = await pumpRoutedHome(tester);
+    await tester.tap(find.text('BG Cafe'));
+    await tester.pumpAndSettle();
+    expect(locationOf(router), r.Router.cafeRoute);
+    expect(find.text('Back to Café Leeds'), findsOneWidget);
+    expect(find.text('Cafe or town'), findsOneWidget);
+
+    await tester.tap(find.text('One Game'));
+    await tester.pumpAndSettle();
+    expect(locationOf(router), r.Router.homeRoute);
+    expect(find.text('Cafe or town'), findsNothing);
+  });
+
+  testWidgets('a cafe link opens on the cafes, on a small phone', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(320, 640);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    CafeDirectory.instance = cafeDirectory();
+    addTearDown(() => CafeDirectory.instance = CafeDirectory());
+    await pumpRoutedHome(tester, initialLocation: r.Router.cafeRoute);
+    expect(find.text('Cafe or town'), findsOneWidget);
   });
 
   testWidgets('switching back to One Game rewrites the URL to /', (

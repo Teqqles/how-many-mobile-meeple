@@ -4,10 +4,12 @@ library;
 import 'package:flutter/material.dart';
 import 'package:flutter_inject/flutter_inject.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:how_many_mobile_meeple/cafes/cafe_directory.dart';
 import 'package:how_many_mobile_meeple/components/game_expansion_card.dart';
 import 'package:how_many_mobile_meeple/model/game.dart';
 import 'package:how_many_mobile_meeple/model/game_guides.dart';
 import 'package:how_many_mobile_meeple/model/model.dart';
+import 'package:how_many_mobile_meeple/model/play_data.dart';
 import 'package:how_many_mobile_meeple/model/recommendation.dart';
 import 'package:how_many_mobile_meeple/platform/common/game_detail_page.dart';
 import 'package:how_many_mobile_meeple/services/service_locator.dart';
@@ -18,6 +20,8 @@ import 'package:how_many_mobile_meeple/recently_viewed/recently_viewed_service.d
 import 'package:network_image_mock/network_image_mock.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+import '../../cafes/cafe_fixtures.dart';
 
 final _testGame = Game.fromJson(const {
   'id': 42,
@@ -116,6 +120,7 @@ Widget _buildTestApp(
   GuidesFetcher? guides,
   GameServices? services,
   int gameId = 42,
+  String? cafeId,
 }) {
   return ChangeNotifierProvider<AppModel>.value(
     value: model,
@@ -131,7 +136,9 @@ Widget _buildTestApp(
         Dependency<GuidesFetcher>((_) => guides ?? _FakeGuidesFetcher()),
         if (services != null) Dependency<GameServices>((_) => services),
       ],
-      builder: (_) => MaterialApp(home: GameDetailPage(gameId: gameId)),
+      builder: (_) => MaterialApp(
+        home: GameDetailPage(gameId: gameId, cafeId: cafeId),
+      ),
     ),
   );
 }
@@ -178,6 +185,56 @@ void main() {
       });
 
       expect(find.text('Game Details'), findsOneWidget);
+    });
+
+    setUp(() => CafeDirectory.instance = cafeDirectory());
+
+    testWidgets("at a cafe, leaves out what is the user's own", (tester) async {
+      model.setPlaysForTest(
+        playsData: {
+          42: PlayData(
+            gameId: 42,
+            gameName: 'Wingspan',
+            totalPlays: 3,
+            plays: [BggPlay(playId: 1, date: DateTime.now())],
+          ),
+        },
+        collectionGameIds: {42},
+      );
+      Future<void> open({required bool atCafe}) async {
+        await tester.pumpWidget(const SizedBox());
+        await tester.pumpWidget(
+          _buildTestApp(
+            model,
+            fetcher: _FakeGameDetailFetcher(game: _testGame),
+            services: _FakeGameServices(favs, ignored, playLog),
+            cafeId: atCafe ? 'york-cafe' : null,
+          ),
+        );
+        await tester.pumpAndSettle();
+      }
+
+      final own = [
+        find.text('Played it'),
+        find.text('Favourite'),
+        find.text('Ignore'),
+        find.text('3 plays'),
+        find.text('Owned'),
+        find.byTooltip('View List'),
+      ];
+      await open(atCafe: false);
+      for (final finder in own) {
+        expect(finder, findsOneWidget);
+      }
+      SharedPreferences.setMockInitialValues({});
+      RecentlyViewedService.resetForTesting();
+      await open(atCafe: true);
+      expect((await RecentlyViewedService.instance()).games, isEmpty);
+      for (final finder in own) {
+        expect(finder, findsNothing);
+      }
+      expect(find.text('1-5p'), findsOneWidget);
+      expect(find.text('70 min'), findsOneWidget);
     });
 
     testWidgets('shows loading indicator when fetch is pending', (

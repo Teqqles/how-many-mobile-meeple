@@ -1,3 +1,6 @@
+import 'dart:typed_data';
+import 'dart:ui' as ui;
+
 import 'package:flutter/material.dart';
 import 'package:qr/qr.dart';
 
@@ -10,18 +13,39 @@ class QrCodeImage extends StatelessWidget {
   QrCodeImage._(this._code, this.semanticsLabel);
 
   /// Null when [data] is more than a QR code can hold.
-  static QrCodeImage? tryFrom(String data, {required String semanticsLabel}) {
+  ///
+  /// The lowest error correction keeps the squares as large as can be. The rest
+  /// is for damaged print, which a screen has no need of.
+  static QrCodeImage? tryFrom(
+    String data, {
+    required String semanticsLabel,
+    QrErrorCorrectLevel errorCorrectLevel = QrErrorCorrectLevel.low,
+  }) {
     try {
-      // The lowest error correction keeps the squares as large as can be. The
-      // rest is for damaged print, which a screen has no need of.
       final code = QrCode(
         payload: QrPayload.fromString(data),
-        errorCorrectLevel: QrErrorCorrectLevel.low,
+        errorCorrectLevel: errorCorrectLevel,
       );
       return QrCodeImage._(QrImage(code), semanticsLabel);
     } on InputTooLongException {
       return null;
     }
+  }
+
+  /// The code as a PNG big enough to print. Each square is a whole number of
+  /// pixels, so its edges stay sharp.
+  Future<Uint8List> toPng() async {
+    const pixelsPerSquare = 32;
+    final width =
+        (_code.moduleCount + 2 * _QrPainter._margin) * pixelsPerSquare;
+    final recorder = ui.PictureRecorder();
+    _QrPainter(_code).paint(Canvas(recorder), Size.square(width.toDouble()));
+    final picture = recorder.endRecording();
+    final image = await picture.toImage(width, width);
+    picture.dispose();
+    final png = await image.toByteData(format: ui.ImageByteFormat.png);
+    image.dispose();
+    return png!.buffer.asUint8List();
   }
 
   @override

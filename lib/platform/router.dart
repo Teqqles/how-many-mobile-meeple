@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:how_many_mobile_meeple/analytics/app_events.dart';
 import 'package:how_many_mobile_meeple/platform/deferred_load.dart';
 import 'package:how_many_mobile_meeple/favourites/favourites_service.dart';
 import 'package:how_many_mobile_meeple/favourites/ignored_games_service.dart';
@@ -12,6 +13,7 @@ import 'package:how_many_mobile_meeple/platform/pages.dart';
 import 'package:how_many_mobile_meeple/platform/web/url_fragment_encoder.dart';
 
 import 'package:how_many_mobile_meeple/about_page.dart' deferred as about;
+import 'package:how_many_mobile_meeple/cafes/cafe_page.dart' deferred as cafe;
 import 'package:how_many_mobile_meeple/collection_insights/collection_insights_page.dart'
     deferred as collection_insights;
 import 'package:how_many_mobile_meeple/favourites/game_list_page.dart'
@@ -52,6 +54,10 @@ class Router {
   static const String yearInReviewRoute = '/year-in-review';
   static const String privacyRoute = '/privacy';
 
+  /// The home page with its cafes showing; `/cafe/<id>` is one cafe's own
+  /// page, which printed QR codes point at.
+  static const String cafeRoute = '/cafe';
+
   /// Path prefix for a shared Game Night link, e.g. `/gameNight/teqqles`. The
   /// prefix - not a query flag - is what puts the recipient in Game Night mode.
   static const String gameNightRoute = '/gameNight';
@@ -75,6 +81,7 @@ class Router {
     shelfOfShameRoute,
     insightsRoute,
     yearInReviewRoute,
+    cafeRoute,
   ];
 
   /// Whether [location] is one of [pageRoutes], bare or with parameters.
@@ -260,6 +267,32 @@ class Router {
         ),
       ),
       GoRoute(
+        path: cafeRoute,
+        pageBuilder: (_, state) => _homePage(pages.homePage()),
+      ),
+      GoRoute(
+        path: '$cafeRoute/:id',
+        pageBuilder: (_, state) => page(
+          state,
+          _deferred(
+            cafe.loadLibrary,
+            () => cafe.CafePage(
+              cafeId: state.pathParameters['id']!,
+              openedVia: CafeEntry.fromWireName(state.extra),
+            ),
+          ),
+        ),
+      ),
+      // A game opened at a cafe: the same page without what is the user's own.
+      GoRoute(
+        path: '$cafeRoute/:id/game/:gameId',
+        pageBuilder: (_, state) => _gameDetailPage(
+          state,
+          state.pathParameters['gameId'],
+          cafeId: state.pathParameters['id'],
+        ),
+      ),
+      GoRoute(
         path: helpRoute,
         pageBuilder: (_, state) => _helpPage(state, null),
       ),
@@ -318,8 +351,9 @@ class Router {
     child: child,
   );
 
-  /// A fixed key shared by the bare `/` and `/gameNight` routes so toggling the
-  /// mode rewrites the URL without remounting, keeping guided-flow step state.
+  /// A fixed key shared by the bare `/`, `/gameNight` and `/cafe` routes so
+  /// toggling the mode rewrites the URL without remounting, keeping guided-flow
+  /// step state.
   /// (The `/gameNight/<collection>` deep link still keys by location via [_page]
   /// so re-visiting a shared link remounts and re-reads its lineup.)
   static Page<dynamic> _homePage(Widget child) =>
@@ -363,7 +397,11 @@ class Router {
         ),
       );
 
-  static Page<dynamic> _gameDetailPage(GoRouterState state, String? idStr) {
+  static Page<dynamic> _gameDetailPage(
+    GoRouterState state,
+    String? idStr, {
+    String? cafeId,
+  }) {
     final gameId = int.tryParse(idStr ?? '');
     if (gameId == null) {
       return page(state, Pages.platformPages().homePage());
@@ -372,7 +410,7 @@ class Router {
       state,
       _deferred(
         game_detail.loadLibrary,
-        () => game_detail.GameDetailPage(gameId: gameId),
+        () => game_detail.GameDetailPage(gameId: gameId, cafeId: cafeId),
       ),
     );
   }
@@ -441,6 +479,14 @@ class Router {
     );
     return '${originOf(Uri.base)}$location';
   }
+
+  static String cafePath(String id) => '$cafeRoute/$id';
+
+  static String cafeGamePath(String cafeId, int gameId) =>
+      '${cafePath(cafeId)}/game/$gameId';
+
+  /// A full shareable URL for a cafe's page.
+  static String cafeLink(String id) => '${originOf(Uri.base)}${cafePath(id)}';
 
   /// A link that opens a shared play, given as `sharedPlayData` writes it. In
   /// the query, as the site's host refuses a path as long as a play can be.

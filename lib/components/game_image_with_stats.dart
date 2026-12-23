@@ -12,7 +12,10 @@ import 'package:how_many_mobile_meeple/screen_tools.dart';
 class GameImageWithStats extends StatelessWidget with ScreenTools {
   final Game game;
 
-  GameImageWithStats({super.key, required this.game});
+  /// Whether to show the user's own plays of the game, and if they own it.
+  final bool showOwn;
+
+  GameImageWithStats({super.key, required this.game, this.showOwn = true});
 
   bool get _hasImage => game.imageUrl.isNotEmpty;
   bool get _hasRating => game.averageRating > 0;
@@ -97,7 +100,8 @@ class GameImageWithStats extends StatelessWidget with ScreenTools {
                   final playCount = model.getPlayCount(game.id);
                   // Show the plays row when BGG data has loaded or the user has
                   // logged plays locally, so local-only plays are still visible.
-                  final hasCollection = model.playsLoaded || playCount > 0;
+                  final hasCollection =
+                      showOwn && (model.playsLoaded || playCount > 0);
                   final showPlays = model.showPlayFeatures;
                   final isOwned = model.isInCollection(game.id);
 

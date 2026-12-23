@@ -83,6 +83,14 @@ void main() {
       expect(find.text('Discover'), findsOneWidget);
     });
 
+    testWidgets('offers cafes without any sources', (tester) async {
+      await tester.pumpWidget(_buildTestApp());
+      await tester.tap(find.text('Open Drawer'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('BG Cafe'), findsOneWidget);
+    });
+
     testWidgets('displays My Games section header', (tester) async {
       await tester.pumpWidget(_buildTestApp());
       await tester.tap(find.text('Open Drawer'));

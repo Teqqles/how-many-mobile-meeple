@@ -35,6 +35,9 @@ void main() {
       '/year-in-review',
       '/year-in-review/teqqles',
       '/year-in-review/teqqles/2026',
+      '/cafe',
+      '/cafe/dice-and-dough-leeds',
+      '/cafe/dice-and-dough-leeds/game/174430',
       '/game/174430',
       '/game/Wingspan/174430',
     ]) {
@@ -59,6 +62,15 @@ void main() {
       final params = match('/year-in-review/teqqles/2026').pathParameters;
       expect(params['user'], 'teqqles');
       expect(params['year'], '2026');
+    });
+
+    test('a cafe link is a page, not a collection', () {
+      expect(r.Router.isPageRoute('/cafe'), isTrue);
+      expect(
+        r.Router.isPageRoute(r.Router.cafePath('dice-and-dough-leeds')),
+        isTrue,
+      );
+      expect(r.Router.isPageRoute('/cafelover'), isFalse);
     });
 
     test('builds year in review paths', () {

@@ -23,6 +23,12 @@ upload_web:
 	aws s3 cp ./build/web/js s3://www.howmanymeeple.com/js --recursive --cache-control "public, max-age=31536000, immutable" --profile howmanymeeple
 	aws s3 cp ./build/web s3://www.howmanymeeple.com --recursive --exclude "js/*" --exclude "config.local.json" --exclude "config.local.json.bak" --cache-control "no-cache" --profile howmanymeeple
 
+# Publishes web/cafes.json without a release. The test refuses a bad list.
+upload_cafes:
+	flutter test test/cafes/cafe_list_file_test.dart
+	aws s3 cp ./web/cafes.json s3://www.howmanymeeple.com/cafes.json --content-type "application/json" --cache-control "no-cache" --profile howmanymeeple
+	aws cloudfront create-invalidation --distribution-id E9QY0RG8DLIV5 --paths "/cafes.json" --profile howmanymeeple
+
 generate_about_data:
 	@python scripts/generate_about_data.py
 

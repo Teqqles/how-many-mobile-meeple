@@ -5,7 +5,8 @@ enum AppMode {
   guided('guided'),
   advanced('advanced'),
   oneGame('one_game'),
-  gameNight('game_night');
+  gameNight('game_night'),
+  cafes('cafes');
 
   final String wireName;
   const AppMode(this.wireName);
@@ -55,6 +56,23 @@ enum ShareVia {
 
   final String wireName;
   const ShareVia(this.wireName);
+}
+
+/// How a cafe's page was reached.
+enum CafeEntry {
+  /// A link, or a QR code at the cafe.
+  link('link'),
+  picker('picker'),
+
+  /// The home page's way back to the last cafe opened.
+  remembered('remembered');
+
+  final String wireName;
+  const CafeEntry(this.wireName);
+
+  /// The entry [wireName] names; anything else came by a [link].
+  static CafeEntry fromWireName(Object? wireName) =>
+      values.where((entry) => entry.wireName == wireName).firstOrNull ?? link;
 }
 
 /// Where a game's favourite and ignore buttons were pressed.
@@ -108,4 +126,10 @@ extension AppEvents on Analytics {
       track('ignore_toggled', {'on': on, 'from': from.name});
 
   void playLogged() => track('play_logged');
+
+  /// Never which cafe: that is roughly where the person is.
+  void cafeOpened(CafeEntry via) => track('cafe_opened', {'via': via.wireName});
+
+  /// The person asked for the cafes nearest them.
+  void cafeLocationUsed() => track('cafe_location_used');
 }

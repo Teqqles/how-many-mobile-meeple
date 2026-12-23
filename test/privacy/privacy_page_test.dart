@@ -33,6 +33,13 @@ void main() {
     }
   });
 
+  test('says the last cafe opened is kept', () {
+    final kept = PrivacyPage.sections.firstWhere(
+      (section) => section.title == 'Kept in your browser',
+    );
+    expect(kept.paragraphs.join(), contains('last cafe you opened'));
+  });
+
   testWidgets('shows when it was last updated, and the BGG credit', (
     tester,
   ) async {

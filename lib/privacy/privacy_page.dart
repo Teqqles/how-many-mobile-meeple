@@ -23,7 +23,7 @@ class PrivacySection {
 /// Keep this in step with the code: a new kind of stored data, link contents,
 /// analytics event or third party means a change here and to [lastUpdated].
 class PrivacyPage extends StatelessWidget {
-  static const String lastUpdated = '22 December 2026';
+  static const String lastUpdated = '23 December 2026';
 
   static const List<PrivacySection> sections = [
     PrivacySection('The short version', [
@@ -36,7 +36,7 @@ class PrivacyPage extends StatelessWidget {
       'To remember your setup between visits, the app saves these on your '
           'device: the BoardGameGeek usernames and geeklists you add, your '
           'filters and settings, favourites, ignored games, recently viewed '
-          'games, and the plays you log with their players, scores, places '
+          'games, the last cafe you opened, and the plays you log with their players, scores, places '
           'and comments. Plays also keep the BoardGameGeek usernames of '
           'players we recognise from your BoardGameGeek plays. Your usage '
           'statistics choice, and which version of a page you were shown, '
@@ -46,12 +46,15 @@ class PrivacyPage extends StatelessWidget {
           'your plays from Play History first if you want to keep them.',
     ]),
     PrivacySection('Your location', [
-      'The app only asks for your location when you tap Use my location while '
-          'logging a play. The places you name are saved on your device with '
+      'The app only asks for your location when you tap Use my location, '
+          'while logging a play or looking for a cafe. The places you name are saved on your device with '
           'their position, so they can be filled in next time.',
       'If you have allowed this and turned on Log plays in BG Stats, the app '
           'also checks where you are when you open or return to it, to fill '
           'in the place.',
+      'If you have allowed this, the cafe list also puts the nearest first '
+          'as soon as you open it. The app downloads the whole list and sorts '
+          'it on your device.',
       'Your position never leaves your device. The name you gave a place is '
           'part of the play, so it goes wherever you send that play.',
     ]),
@@ -62,6 +65,8 @@ class PrivacyPage extends StatelessWidget {
           'them back to you, so BoardGameGeek sees our server rather than '
           'you. Plays you log here are not sent to it, though it looks up '
           'the games in them.',
+      "Opening a cafe's page asks for the usernames or geeklists that hold "
+          "the cafe's games in the same way.",
       'The server keeps copies of the collections and plays it fetches, so '
           'they load faster next time. Plays include the names and usernames '
           'of everyone recorded in them, and have no set expiry. They are '
@@ -125,6 +130,11 @@ class PrivacyPage extends StatelessWidget {
       'Part of what draws the app, and some fonts, are loaded from Google '
           '(gstatic.com), so Google receives a standard web request from your '
           'browser when the app starts.',
+    ]),
+    PrivacySection('BG Cafe', [
+      "Map on a cafe's page opens Google Maps, and Website opens the cafe's "
+          'own site. Each sees an ordinary visit from your browser, and only '
+          'when you tap it.',
     ]),
     PrivacySection('Questions', [
       'To ask about any of this, or to have data about you removed from our '

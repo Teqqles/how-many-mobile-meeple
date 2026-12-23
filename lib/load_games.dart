@@ -18,9 +18,11 @@ import 'model/games.dart';
 class LoadGames {
   static Future<Games> fetchGames(
     GameRequest request, {
+    bool acceptPartial = true,
     bool waitForPending = true,
   }) async => (await fetchGamesWithSources(
     request,
+    acceptPartial: acceptPartial,
     waitForPending: waitForPending,
   )).games;
 
@@ -30,16 +32,21 @@ class LoadGames {
   ///
   /// Without [waitForPending], a source the API has nothing of yet adds
   /// nothing and leaves the pool incomplete, so the sources that are ready
-  /// show at once: only for callers that come back for the rest.
+  /// show at once: only for callers that come back for the rest. Without
+  /// [acceptPartial], waits until the API has the whole of each source.
   static Future<({Games games, GameSources sources})> fetchGamesWithSources(
     GameRequest request, {
+    bool acceptPartial = true,
     bool waitForPending = true,
   }) async {
     Games games = Games(gamesByName: Map<String, Game>());
 
     final items = request.items.itemList;
     final responses = await Future.wait(
-      items.map((item) => _fetchItem(item, request.headers, waitForPending)),
+      items.map(
+        (item) =>
+            _fetchItem(item, request.headers, acceptPartial, waitForPending),
+      ),
     );
 
     final loaded = <({Item item, List<Game> games})>[];
@@ -129,23 +136,29 @@ class LoadGames {
     };
   }
 
+  static Uri _urlOf(Item item) => item.itemType == ItemType.hotList
+      ? Uri.parse("${AppCommon.boardGameGeekProxyUrl}/hot")
+      : Uri.parse(
+          "${AppCommon.boardGameGeekProxyUrl}/${item.itemType.name}/${Uri.encodeComponent(item.name)}",
+        );
+
+  /// What [PartialLoads] knows [items] by.
+  static Set<String> loadingKeys(List<Item> items) => {
+    for (final item in items) HttpRetryClient.loadingKey(_urlOf(item)),
+  };
+
   static Future<http.Response> _fetchItem(
     Item item,
     Map<String, String> headers,
+    bool acceptPartial,
     bool waitForPending,
   ) async {
-    final url = item.itemType == ItemType.hotList
-        ? Uri.parse("${AppCommon.boardGameGeekProxyUrl}/hot")
-        : Uri.parse(
-            "${AppCommon.boardGameGeekProxyUrl}/${item.itemType.name}/${Uri.encodeComponent(item.name)}",
-          );
-
     // The pool shows what's cached so far and comes back for the rest (see
     // the game fetcher in network_content_widget.dart).
     final response = await HttpRetryClient.getWithRetry(
-      url,
+      _urlOf(item),
       headers: headers,
-      acceptPartial: true,
+      acceptPartial: acceptPartial,
       waitForPending: waitForPending,
     );
 

@@ -33,15 +33,20 @@ void main() {
   late List<http.Response> answers;
   late int asked;
 
+  /// Whether each request took partial answers.
+  late List<bool> accepted;
+
   setUp(() {
     PartialLoads.instance.reset();
     CafeLibrary.forgetAll();
     library = CafeLibrary();
     answers = [];
     asked = 0;
+    accepted = [];
     HttpRetryClient.setTestClient(
-      SyncMockClient((_) {
+      SyncMockClient((request) {
         asked++;
+        accepted.add(request.headers.containsKey(PartialLoads.acceptHeader));
         return answers.removeAt(0);
       }),
     );
@@ -89,6 +94,57 @@ void main() {
       expect((found, asked), (2, 1));
       next.dispose();
       library.dispose();
+    });
+  });
+
+  test('keeps a complete library that arrives after the answers change', () {
+    fakeAsync((async) {
+      answers = [
+        _games([1, 2]),
+        _games([1]),
+      ];
+      library
+        ..load(_request('4'))
+        ..load(_request('2'));
+      async.flushMicrotasks();
+      expect((ids(), asked), ('1', 2));
+
+      library.load(_request('4'));
+      expect((ids(), asked), ('1,2', 2));
+      library.dispose();
+    });
+  });
+
+  test('shares a library already on its way', () {
+    fakeAsync((async) {
+      answers = [
+        _games([1, 2]),
+      ];
+      library.load(_request());
+      var found = 0;
+      CafeLibrary.everyGame(_request()).then((g) => found = g.games.length);
+      async.flushMicrotasks();
+      expect((found, asked), (2, 1));
+      library.dispose();
+    });
+  });
+
+  test('every game waits for the whole library', () {
+    fakeAsync((async) {
+      answers = [
+        _games([1], complete: false),
+        http.Response('', 202),
+        _games([1, 2]),
+      ];
+      library.load(_request());
+      var found = 0;
+      CafeLibrary.everyGame(_request()).then((g) => found = g.games.length);
+      async.flushMicrotasks();
+      library.dispose();
+      expect(found, 0);
+      async.elapse(const Duration(seconds: 5));
+      expect((found, asked), (2, 3));
+      expect(accepted, [true, false, false]);
     });
   });
 

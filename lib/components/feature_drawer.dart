@@ -120,7 +120,7 @@ class FeatureDrawer extends StatelessWidget {
                 _buildItem(
                   context,
                   icon: Icons.local_cafe,
-                  label: 'Cafes',
+                  label: 'BG Cafe',
                   onTap: () {
                     Navigator.of(context).pop();
                     context.go(r.Router.cafeRoute);

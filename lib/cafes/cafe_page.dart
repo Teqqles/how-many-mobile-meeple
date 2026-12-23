@@ -16,6 +16,7 @@ import '../components/partial_load_strip.dart';
 import '../components/rating_badge.dart';
 import '../components/share_link.dart';
 import '../how_many_meeple_app_bar.dart';
+import '../load_games.dart';
 import '../model/game.dart';
 import '../model/model.dart';
 import '../model/owned_expansions.dart';
@@ -29,6 +30,7 @@ import 'cafe_library.dart';
 import 'cafe_qr_dialog.dart';
 import 'cafe_request.dart';
 import 'last_cafe.dart';
+import 'plain_button.dart';
 
 /// What the page shows under the cafe's name.
 enum _View { questions, list, pick }
@@ -60,7 +62,7 @@ class _CafePageState extends State<CafePage> with AppPage {
   static const int _mostPlayers = 8;
   static const Map<String, int?> _times = {
     'Any': null,
-    'Under 30 min': 30,
+    'Up to 30 min': 30,
     'Up to an hour': 60,
     'Up to 2 hours': 120,
   };
@@ -80,7 +82,12 @@ class _CafePageState extends State<CafePage> with AppPage {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) AppModel.of(context, listen: false).ensureLoaded();
+      if (!mounted) return;
+      final model = AppModel.of(context, listen: false);
+      // For the theme and the drawers' settings.
+      if (!model.hasLoadedPersistedData) {
+        model.loadStoredData(fetchGames: false);
+      }
     });
   }
 
@@ -98,7 +105,8 @@ class _CafePageState extends State<CafePage> with AppPage {
     if (cafe == null || !mounted) return cafe;
     context.analytics.cafeOpened(widget.openedVia);
     _load(cafe);
-    await LastCafe.remember(cafe.id);
+    // Only a way back: the cafe can do without where nothing can be stored.
+    LastCafe.remember(cafe.id).ignore();
     return cafe;
   }
 
@@ -121,7 +129,7 @@ class _CafePageState extends State<CafePage> with AppPage {
       final cafe = snapshot.data;
       return Scaffold(
         appBar: HowManyMeepleAppBar(
-          cafe?.name ?? 'Board Game Cafes',
+          cafe?.name ?? 'BG Cafe',
           context: context,
           actions: [
             if (cafe != null)
@@ -189,15 +197,6 @@ class _CafePageState extends State<CafePage> with AppPage {
 
   void _changeCafe() => context.go(r.Router.cafeRoute);
 
-  /// Outlined in the text colour: the theme's own is too dim on dark pages.
-  static ButtonStyle _plainButton(
-    BuildContext context, {
-    EdgeInsetsGeometry? padding,
-  }) => OutlinedButton.styleFrom(
-    foregroundColor: Theme.of(context).colorScheme.onSurface,
-    padding: padding,
-  );
-
   Widget _retryButton(VoidCallback onPressed) => FilledButton.icon(
     onPressed: onPressed,
     icon: const Icon(Icons.refresh),
@@ -213,7 +212,7 @@ class _CafePageState extends State<CafePage> with AppPage {
     subtitle: Text(cafe.town),
     trailing: OutlinedButton(
       onPressed: _changeCafe,
-      style: _plainButton(context),
+      style: plainButton(context),
       child: const Text('Change cafe'),
     ),
   );
@@ -277,7 +276,7 @@ class _CafePageState extends State<CafePage> with AppPage {
     const SizedBox(height: 12),
     OutlinedButton.icon(
       onPressed: () => _show(cafe, _View.pick),
-      style: _plainButton(context, padding: const EdgeInsets.all(16)),
+      style: plainButton(context, padding: const EdgeInsets.all(16)),
       icon: const Icon(Icons.bolt),
       label: const Text('Quick Pick'),
     ),
@@ -288,20 +287,20 @@ class _CafePageState extends State<CafePage> with AppPage {
     runSpacing: 8,
     children: [
       OutlinedButton.icon(
-        style: _plainButton(context),
+        style: plainButton(context),
         onPressed: () => widget.openLink(cafe.mapLink),
         icon: const Icon(Icons.map_outlined),
         label: const Text('Map'),
       ),
       if (cafe.website case final website?)
         OutlinedButton.icon(
-          style: _plainButton(context),
+          style: plainButton(context),
           onPressed: () => widget.openLink(website),
           icon: const Icon(Icons.open_in_new),
           label: const Text('Website'),
         ),
       OutlinedButton.icon(
-        style: _plainButton(context),
+        style: plainButton(context),
         onPressed: () => CafeQrDialog.show(context, cafe),
         icon: const Icon(Icons.qr_code),
         label: const Text('QR code'),
@@ -331,7 +330,7 @@ class _CafePageState extends State<CafePage> with AppPage {
   Widget _buildResults(BuildContext context, Cafe cafe) => Column(
     children: [
       _buildAnswers(context),
-      const PartialLoadStrip(),
+      PartialLoadStrip(sources: LoadGames.loadingKeys(cafe.sources)),
       Expanded(
         child: ListenableBuilder(
           listenable: _library,
@@ -363,7 +362,7 @@ class _CafePageState extends State<CafePage> with AppPage {
             ),
           ),
           OutlinedButton.icon(
-            style: _plainButton(context),
+            style: plainButton(context),
             onPressed: () => setState(() => _view = _View.questions),
             icon: const Icon(Icons.tune),
             label: const Text('Change'),
@@ -443,7 +442,7 @@ class _CafePageState extends State<CafePage> with AppPage {
           ),
         const SizedBox(height: 12),
         OutlinedButton(
-          style: _plainButton(context, padding: const EdgeInsets.all(16)),
+          style: plainButton(context, padding: const EdgeInsets.all(16)),
           onPressed: () => _show(cafe, _View.list),
           child: const Text('Show all games'),
         ),
@@ -470,7 +469,9 @@ class _PickedGame extends StatelessWidget {
           '${game.averageWeight.toStringAsFixed(1)} / 5 difficulty',
       ].join(' · '),
     ),
-    trailing: MiniRatingBadge(rating: game.averageRating),
+    trailing: game.averageRating > 0
+        ? MiniRatingBadge(rating: game.averageRating)
+        : null,
     onTap: onTap,
   );
 }

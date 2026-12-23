@@ -8,6 +8,7 @@ import '../components/share_link.dart';
 import '../platform/router.dart' as r;
 import '../util/file_saver.dart';
 import 'cafe.dart';
+import 'plain_button.dart';
 
 typedef SaveFile = Future<void> Function(
   String fileName,
@@ -75,6 +76,7 @@ class CafeQrDialog extends StatelessWidget {
                     child: const Text('Close'),
                   ),
                   OutlinedButton.icon(
+                    style: plainButton(context),
                     onPressed: () =>
                         shareLink(context, url: link, title: cafe.name),
                     icon: const Icon(Icons.share, size: 18),

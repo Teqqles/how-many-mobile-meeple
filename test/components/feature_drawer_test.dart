@@ -88,7 +88,7 @@ void main() {
       await tester.tap(find.text('Open Drawer'));
       await tester.pumpAndSettle();
 
-      expect(find.text('Cafes'), findsOneWidget);
+      expect(find.text('BG Cafe'), findsOneWidget);
     });
 
     testWidgets('displays My Games section header', (tester) async {

@@ -54,8 +54,8 @@ class Router {
   static const String yearInReviewRoute = '/year-in-review';
   static const String privacyRoute = '/privacy';
 
-  /// The home page with its cafes showing; `/cafe/<id>` is one cafe's own page, which
-  /// printed QR codes point at.
+  /// The home page with its cafes showing; `/cafe/<id>` is one cafe's own
+  /// page, which printed QR codes point at.
   static const String cafeRoute = '/cafe';
 
   /// Path prefix for a shared Game Night link, e.g. `/gameNight/teqqles`. The
@@ -351,8 +351,9 @@ class Router {
     child: child,
   );
 
-  /// A fixed key shared by the bare `/`, `/gameNight` and `/cafe` routes so toggling the
-  /// mode rewrites the URL without remounting, keeping guided-flow step state.
+  /// A fixed key shared by the bare `/`, `/gameNight` and `/cafe` routes so
+  /// toggling the mode rewrites the URL without remounting, keeping guided-flow
+  /// step state.
   /// (The `/gameNight/<collection>` deep link still keys by location via [_page]
   /// so re-visiting a shared link remounts and re-reads its lineup.)
   static Page<dynamic> _homePage(Widget child) =>

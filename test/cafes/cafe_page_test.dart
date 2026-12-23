@@ -24,6 +24,8 @@ import 'package:how_many_mobile_meeple/model/model.dart';
 import 'package:how_many_mobile_meeple/storage/stored_preferences.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+// ignore: depend_on_referenced_packages
+import 'package:shared_preferences_platform_interface/shared_preferences_platform_interface.dart';
 
 import '../helpers/fake_analytics.dart';
 import '../helpers/sync_mock_client.dart';
@@ -38,11 +40,25 @@ Map<String, Object> _game(int id, String name, double rating) => {
   'stats': {'average': rating, 'averageweight': 4 - id},
 };
 
+/// Storage that won't take the last cafe.
+class _NoLastCafeStore extends InMemorySharedPreferencesStore {
+  _NoLastCafeStore() : super.empty();
+
+  @override
+  Future<bool> setValue(String valueType, String key, Object value) =>
+      key.endsWith(LastCafe.storageKey)
+      ? Future.error(Exception('full'))
+      : super.setValue(valueType, key, value);
+}
+
 void main() {
   late FakeAnalytics analytics;
   late AppModel model;
   late List<http.BaseRequest> requests;
   late List<Uri> opened;
+
+  /// Requests for anything but the cafe's geeklists.
+  late List<String> others;
 
   /// What each of the cafe's geeklists answers.
   late http.Response Function(String listId) answer;
@@ -54,6 +70,7 @@ void main() {
     CafeLibrary.forgetAll();
     requests = [];
     opened = [];
+    others = [];
     answer = (listId) => http.Response(
       jsonEncode(
         listId == '111'
@@ -65,7 +82,10 @@ void main() {
     HttpRetryClient.setTestClient(
       SyncMockClient((request) {
         final path = request.url.pathSegments;
-        if (path.first != 'geeklist') return http.Response('', 404);
+        if (path.first != 'geeklist') {
+          others.add(request.url.path);
+          return http.Response('', 404);
+        }
         requests.add(request);
         return answer(path.last);
       }),
@@ -180,6 +200,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('2-4'), findsNWidgets(3));
     expect(find.text('90m'), findsOneWidget);
+    expect(find.text('8.6'), findsOneWidget);
     expect(find.text('3.0'), findsOneWidget);
 
     List<String> order() =>
@@ -202,6 +223,22 @@ void main() {
     expect(sorted.first.$2, {'field': 'maxPlaytime', 'direction': 'asc'});
   });
 
+  testWidgets('shows no rating for a game without one', (tester) async {
+    answer = (_) => http.Response(jsonEncode([_game(1, 'Azul', 0)]), 200);
+    await open(tester);
+    await tester.tap(find.text('Show games'));
+    await tester.pumpAndSettle();
+    expect(find.text('-'), findsOneWidget);
+    expect(find.text('0.0'), findsNothing);
+  });
+
+  testWidgets('opens where the last cafe cannot be stored', (tester) async {
+    SharedPreferencesStorePlatform.instance = _NoLastCafeStore();
+    await open(tester);
+    expect(find.text('Leeds'), findsOneWidget);
+    expect(find.text('Show games'), findsOneWidget);
+  });
+
   testWidgets('the list fills a wide screen', (tester) async {
     tester.view.physicalSize = const Size(1600, 900);
     tester.view.devicePixelRatio = 1;
@@ -210,6 +247,7 @@ void main() {
     await tester.tap(find.text('Show games'));
     await tester.pumpAndSettle();
     expect(tester.getSize(find.byType(CafeGameList)).width, 1600);
+    expect(find.text('1h, 30m'), findsOneWidget);
   });
 
   testWidgets('fits a small phone', (tester) async {
@@ -285,11 +323,21 @@ void main() {
       200,
       headers: {'bgg-complete': 'false', 'bgg-progress': '1/9'},
     );
+    // The user's own, which the cafe's page has nothing to do with.
+    PartialLoads.instance.record(
+      '/collection/teqqles',
+      http.Response(
+        '',
+        200,
+        headers: {'bgg-complete': 'false', 'bgg-progress': '3000/8172'},
+      ),
+    );
     await open(tester);
     await tester.tap(find.text('Show games'));
     await tester.pump();
 
     expect(find.text('Azul'), findsOneWidget);
+    expect(find.textContaining('2 of 18 games'), findsOneWidget);
     expect(
       find.descendant(
         of: find.byType(PartialLoadStrip),
@@ -339,6 +387,7 @@ void main() {
     final prefs = await SharedPreferences.getInstance();
     final store = StoredPreferences(prefs);
     await store.saveItems(Items([Item('teqqles')]), 5);
+    await prefs.setString('primary_player', 'teqqles');
     Map<String, Object?> saved() => {
       for (final key in prefs.getKeys())
         if (key.startsWith(Items.itemStoreNamePrefix)) key: prefs.get(key),
@@ -357,5 +406,6 @@ void main() {
     expect(model.items.itemList, [Item('teqqles')]);
     expect(model.settings.toString(), settings);
     expect(saved(), before);
+    expect(others, isEmpty);
   });
 }

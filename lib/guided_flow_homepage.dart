@@ -78,6 +78,12 @@ class _GuidedFlowHomePageState extends State<GuidedFlowHomePage> {
   @override
   void initState() {
     super.initState();
+    // After a cafe opened by its link, which loads none of the user's games.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final model = AppModel.of(context, listen: false);
+      if (model.hasLoadedPersistedData) model.ensureLoaded();
+    });
     // A failed load shows a way to reload instead of a spinner that never ends.
     loadDeferred(feature_drawer.loadLibrary).then(
       (_) {

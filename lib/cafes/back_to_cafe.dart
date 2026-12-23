@@ -37,13 +37,13 @@ class _BackToCafeState extends State<BackToCafe> {
   }
 
   Future<void> _findLast() async {
-    final id = await LastCafe.read();
-    if (id == null) return;
     final Cafe? cafe;
     try {
+      final id = await LastCafe.read();
+      if (id == null) return;
       cafe = await (widget.directory ?? CafeDirectory.instance).find(id);
     } catch (_) {
-      return; // No list for now: the way back can wait for another visit.
+      return; // Can't be read for now: the way back can wait for another visit.
     }
     if (cafe == null) {
       await LastCafe.forget();

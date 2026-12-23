@@ -22,19 +22,50 @@ class CafeLibrary extends ChangeNotifier {
     return null;
   }
 
-  static void _keep(GameRequest request, Games games) =>
-      _kept[request] = (games: games, at: DateTime.now());
+  static void _keep(GameRequest request, Games games) {
+    final now = DateTime.now();
+    _kept
+      ..removeWhere((_, kept) => now.difference(kept.at) >= _keptFor)
+      ..[request] = (games: games, at: now);
+  }
+
+  /// Answers on their way, shared by all that ask for the same games.
+  static final Map<(GameRequest, bool), Future<Games>> _asking = {};
+
+  /// Asks for [request]'s games, as far as BGG has handed them over or, for
+  /// the [whole] of them, once it has. A complete answer is kept even if the
+  /// page that asked has moved on.
+  static Future<Games> _ask(GameRequest request, {bool whole = false}) =>
+      _asking[(request, whole)] ??=
+          LoadGames.fetchGames(
+                request,
+                acceptPartial: !whole,
+                waitForPending: whole,
+              )
+              .then((games) {
+                if (games.complete) _keep(request, games);
+                return games;
+              })
+              .whenComplete(() {
+                _asking.remove((request, whole));
+              });
 
   @visibleForTesting
-  static void forgetAll() => _kept.clear();
+  static void forgetAll() {
+    _kept.clear();
+    _asking.clear();
+  }
 
   /// Every game for [request], waiting while BGG hands them over.
   static Future<Games> everyGame(GameRequest request) async {
-    final kept = _keptGames(request);
-    if (kept != null) return kept;
-    final games = await LoadGames.fetchGames(request);
-    if (games.complete) _keep(request, games);
-    return games;
+    if (_asking[(request, false)] case final onItsWay?) {
+      try {
+        await onItsWay;
+      } catch (_) {
+        // Asked again below.
+      }
+    }
+    return _keptGames(request) ?? await _ask(request, whole: true);
   }
 
   final TopUpLoop _topUps = TopUpLoop();
@@ -62,7 +93,7 @@ class CafeLibrary extends ChangeNotifier {
   Future<void> _fetch(GameRequest request) async {
     Games? more;
     try {
-      more = await LoadGames.fetchGames(request, waitForPending: false);
+      more = await _ask(request);
     } catch (_) {
       // Handled below: what's already showing stays.
     }
@@ -78,7 +109,6 @@ class CafeLibrary extends ChangeNotifier {
         ..addGames(more);
       final nothingYet = merged.games.isEmpty && !more.complete;
       _games = nothingYet ? null : merged;
-      if (more.complete) _keep(request, merged);
       notifyListeners();
     }
     _topUps.after(

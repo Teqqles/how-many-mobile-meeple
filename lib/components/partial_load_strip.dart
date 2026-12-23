@@ -7,7 +7,10 @@ import 'package:how_many_mobile_meeple/api/partial_loads.dart';
 class PartialLoadStrip extends StatelessWidget {
   final PartialLoads? loads;
 
-  const PartialLoadStrip({super.key, this.loads});
+  /// The sources to tell of, by their [PartialLoads] keys; null for all.
+  final Set<String>? sources;
+
+  const PartialLoadStrip({super.key, this.loads, this.sources});
 
   static String messageFor(LoadProgress progress) => switch (progress) {
     (loaded: final loaded, total: final int total) =>
@@ -28,7 +31,10 @@ class PartialLoadStrip extends StatelessWidget {
     return ListenableBuilder(
       listenable: source,
       builder: (context, _) {
-        final progress = source.progress;
+        final progress = switch (sources) {
+          final keys? => source.progressOf(keys),
+          null => source.progress,
+        };
         if (progress == null) return const SizedBox.shrink();
         final scheme = Theme.of(context).colorScheme;
         final total = progress.total;

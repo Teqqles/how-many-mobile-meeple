@@ -26,7 +26,7 @@ class GameDetailPage extends StatefulWidget {
 
   /// The cafe whose library this was opened from, if any. The page then leaves
   /// out what is about the user's own games (logging a play, favourites, play
-  /// counts, their lists) and offers only other games the cafe has.
+  /// counts, their lists, recently viewed) and offers only other games the cafe has.
   final String? cafeId;
 
   const GameDetailPage({super.key, required this.gameId, this.cafeId});
@@ -49,7 +49,9 @@ class _GameDetailPageState extends State<GameDetailPage>
       _future = future;
       // Record the visit once the game loads, off the build path so it never
       // notifies listeners mid-frame.
-      future.then(_recordRecentlyViewed).catchError((_) {});
+      if (!widget.atCafe) {
+        future.then(_recordRecentlyViewed).catchError((_) {});
+      }
     }
   }
 

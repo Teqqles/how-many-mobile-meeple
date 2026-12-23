@@ -226,7 +226,10 @@ void main() {
       for (final finder in own) {
         expect(finder, findsOneWidget);
       }
+      SharedPreferences.setMockInitialValues({});
+      RecentlyViewedService.resetForTesting();
       await open(atCafe: true);
+      expect((await RecentlyViewedService.instance()).games, isEmpty);
       for (final finder in own) {
         expect(finder, findsNothing);
       }

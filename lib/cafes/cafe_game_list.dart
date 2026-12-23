@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../app_common.dart';
 import '../components/game_thumbnail.dart';
 import '../components/rating_badge.dart';
 import '../model/game.dart';
@@ -57,9 +58,7 @@ class CafeGameList extends StatelessWidget with ScreenTools {
   Widget _buildHeadings(BuildContext context) => Container(
     padding: const EdgeInsets.symmetric(horizontal: _gap),
     decoration: BoxDecoration(
-      border: Border(
-        bottom: BorderSide(color: Theme.of(context).colorScheme.outline),
-      ),
+      border: Border(bottom: BorderSide(color: Theme.of(context).dividerColor)),
     ),
     child: Row(
       children: [
@@ -114,7 +113,7 @@ class CafeGameList extends StatelessWidget with ScreenTools {
             if (sort.field == field)
               Icon(
                 sort.ascending ? Icons.arrow_upward : Icons.arrow_downward,
-                size: 14,
+                size: 12,
               ),
           ],
         ),
@@ -125,7 +124,7 @@ class CafeGameList extends StatelessWidget with ScreenTools {
   Widget _buildGame(BuildContext context, Game game, {required bool shaded}) {
     final scheme = Theme.of(context).colorScheme;
     return Material(
-      color: shaded ? scheme.primary.withAlpha(20) : Colors.transparent,
+      color: shaded ? scheme.primary.withAlpha(8) : Colors.transparent,
       child: InkWell(
         onTap: () => onOpen(game),
         child: Container(
@@ -156,7 +155,7 @@ class CafeGameList extends StatelessWidget with ScreenTools {
               _figure(
                 context,
                 CafeGameField.maxPlaytime,
-                game.maxPlaytime > 0 ? '${game.maxPlaytime}m' : _unknown,
+                game.maxPlaytime > 0 ? _time(context, game) : _unknown,
               ),
               _figure(
                 context,
@@ -168,7 +167,9 @@ class CafeGameList extends StatelessWidget with ScreenTools {
               SizedBox(
                 width: _width(context, CafeGameField.rating),
                 child: Center(
-                  child: MiniRatingBadge(rating: game.averageRating, size: 34),
+                  child: game.averageRating > 0
+                      ? MiniRatingBadge(rating: game.averageRating, size: 34)
+                      : const Text(_unknown),
                 ),
               ),
             ],
@@ -177,6 +178,11 @@ class CafeGameList extends StatelessWidget with ScreenTools {
       ),
     );
   }
+
+  /// Minutes alone on a phone, whose column has no room for hours beside them.
+  String _time(BuildContext context, Game game) => isWideScreen(context)
+      ? AppCommon.minutesToTime(game.maxPlaytime)
+      : '${game.maxPlaytime}m';
 
   Widget _figure(BuildContext context, CafeGameField field, String text) =>
       SizedBox(

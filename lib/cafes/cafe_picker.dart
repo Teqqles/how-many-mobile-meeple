@@ -14,6 +14,7 @@ import 'back_to_cafe.dart';
 import 'cafe.dart';
 import 'cafe_directory.dart';
 import 'cafe_ordering.dart';
+import 'plain_button.dart';
 
 /// Finds a board game cafe by name or town, or the nearest ones first. The
 /// whole list is here, so where the user is never leaves the device.
@@ -247,9 +248,7 @@ class _CafePickerState extends State<CafePicker> {
       );
 
   Widget _suggestButton() => OutlinedButton.icon(
-    style: OutlinedButton.styleFrom(
-      foregroundColor: Theme.of(context).colorScheme.onSurface,
-    ),
+    style: plainButton(context),
     onPressed: () => widget.openLink(CafePicker.suggestLink),
     icon: const Icon(Icons.add_location_alt_outlined),
     label: const Text('Suggest a cafe'),

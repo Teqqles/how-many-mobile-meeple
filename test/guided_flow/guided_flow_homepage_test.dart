@@ -3,7 +3,9 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
 import 'package:how_many_mobile_meeple/analytics/analytics.dart';
+import 'package:how_many_mobile_meeple/api/http_retry_client.dart';
 import 'package:how_many_mobile_meeple/guided_flow_homepage.dart';
 import 'package:how_many_mobile_meeple/model/item.dart';
 import 'package:how_many_mobile_meeple/model/model.dart';
@@ -12,6 +14,7 @@ import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../helpers/fake_analytics.dart';
+import '../helpers/sync_mock_client.dart';
 
 Widget _buildTestApp(
   AppModel model, {
@@ -102,6 +105,33 @@ void main() {
 
       expect(find.text('Step 1 of 5'), findsOneWidget);
     });
+  });
+
+  testWidgets("loads the user's plays after a page that left them out", (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({
+      'primary_player': 'teqqles',
+      'bgg-item-0': '{"name":"teqqles","item_type":{"name":"collection"}}',
+    });
+    final asked = <String>[];
+    HttpRetryClient.setTestClient(
+      SyncMockClient((request) {
+        asked.add(request.url.path);
+        return http.Response('', 404);
+      }),
+    );
+    addTearDown(HttpRetryClient.resetTestClient);
+    final model = AppModel();
+    await model.loadStoredData(fetchGames: false);
+    expect(model.primaryPlayer, 'teqqles');
+    expect(asked, isEmpty);
+
+    await tester.pumpWidget(_buildTestApp(model));
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(asked, contains(startsWith('/plays/')));
+    await tester.pumpWidget(const SizedBox());
+    model.dispose();
   });
 
   group('GuidedFlowHomePage analytics', () {

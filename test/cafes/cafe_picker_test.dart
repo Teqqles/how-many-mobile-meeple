@@ -10,7 +10,7 @@ import 'package:http/http.dart' as http;
 import 'package:how_many_mobile_meeple/analytics/analytics.dart';
 import 'package:how_many_mobile_meeple/api/http_retry_client.dart';
 import 'package:how_many_mobile_meeple/cafes/cafe_directory.dart';
-import 'package:how_many_mobile_meeple/cafes/cafe_picker_page.dart';
+import 'package:how_many_mobile_meeple/cafes/cafe_picker.dart';
 import 'package:how_many_mobile_meeple/model/model.dart';
 import 'package:how_many_mobile_meeple/play_log/places.dart';
 import 'package:provider/provider.dart' hide Locator;
@@ -50,11 +50,13 @@ void main() {
       routes: [
         GoRoute(
           path: '/',
-          builder: (_, _) => CafePickerPage(
-            directory: directory ?? cafeDirectory(),
-            locator: locator,
-            isLocationAllowed: () async => allowed,
-            openLink: opened.add,
+          builder: (_, _) => Scaffold(
+            body: CafePicker(
+              directory: directory ?? cafeDirectory(),
+              locator: locator,
+              isLocationAllowed: () async => allowed,
+              openLink: opened.add,
+            ),
           ),
         ),
         GoRoute(
@@ -165,7 +167,7 @@ void main() {
     await tester.pump();
     expect(find.text('No cafes match'), findsOneWidget);
     await tester.tap(find.text('Suggest a cafe'));
-    expect(opened, [CafePickerPage.suggestLink]);
+    expect(opened, [CafePicker.suggestLink]);
   });
 }
 

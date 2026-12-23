@@ -102,7 +102,7 @@ class _GameNightContentState extends State<GameNightContent> {
       _topUps.restart();
       return const SingleChildScrollView(
         padding: EdgeInsets.symmetric(horizontal: 10, vertical: 16),
-        child: Step1SelectSource(offerCafes: false),
+        child: Step1SelectSource(),
       );
     }
 
@@ -185,7 +185,7 @@ class _GameNightContentState extends State<GameNightContent> {
         title: const Text('Sources'),
         subtitle: Text('$count added - tap to add or change'),
         childrenPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
-        children: const [Step1SelectSource(offerCafes: false)],
+        children: const [Step1SelectSource()],
       ),
     );
   }

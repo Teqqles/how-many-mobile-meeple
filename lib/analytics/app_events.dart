@@ -5,7 +5,8 @@ enum AppMode {
   guided('guided'),
   advanced('advanced'),
   oneGame('one_game'),
-  gameNight('game_night');
+  gameNight('game_night'),
+  cafes('cafes');
 
   final String wireName;
   const AppMode(this.wireName);

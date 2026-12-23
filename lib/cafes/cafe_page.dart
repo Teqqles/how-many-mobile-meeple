@@ -187,7 +187,7 @@ class _CafePageState extends State<CafePage> with AppPage {
     },
   );
 
-  void _changeCafe() => context.pushReplacement(r.Router.cafeRoute);
+  void _changeCafe() => context.go(r.Router.cafeRoute);
 
   /// Outlined in the text colour: the theme's own is too dim on dark pages.
   static ButtonStyle _plainButton(

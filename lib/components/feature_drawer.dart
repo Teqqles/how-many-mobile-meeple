@@ -123,7 +123,7 @@ class FeatureDrawer extends StatelessWidget {
                   label: 'Cafes',
                   onTap: () {
                     Navigator.of(context).pop();
-                    context.push(r.Router.cafeRoute);
+                    context.go(r.Router.cafeRoute);
                   },
                 ),
                 if (YearInReview.reviewableYears(

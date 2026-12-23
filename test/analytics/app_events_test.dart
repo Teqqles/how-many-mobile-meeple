@@ -28,7 +28,7 @@ void main() {
 
   test('every mode has a distinct snake_case wire name', () {
     final names = AppMode.values.map((m) => m.wireName).toSet();
-    expect(names, {'guided', 'advanced', 'one_game', 'game_night'});
+    expect(names, {'guided', 'advanced', 'one_game', 'game_night', 'cafes'});
   });
 
   test('guidedStepViewed sends the step name', () {

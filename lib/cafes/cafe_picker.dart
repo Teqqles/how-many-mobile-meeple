@@ -3,25 +3,21 @@ import 'package:go_router/go_router.dart';
 
 import '../analytics/analytics.dart';
 import '../analytics/app_events.dart';
-import '../app_page.dart';
-import '../components/disclaimer_text.dart';
-import '../components/feature_drawer.dart';
 import '../components/list_empty_state.dart';
-import '../how_many_meeple_app_bar.dart';
-import '../model/model.dart';
 import '../platform/router.dart' as r;
 import '../play_log/link_opener.dart';
 import '../play_log/locator_stub.dart'
     if (dart.library.js_interop) '../play_log/locator_web.dart'
     as device;
 import '../play_log/places.dart';
+import 'back_to_cafe.dart';
 import 'cafe.dart';
 import 'cafe_directory.dart';
 import 'cafe_ordering.dart';
 
 /// Finds a board game cafe by name or town, or the nearest ones first. The
 /// whole list is here, so where the user is never leaves the device.
-class CafePickerPage extends StatefulWidget {
+class CafePicker extends StatefulWidget {
   final CafeDirectory? directory;
 
   /// Finds where the user is; null uses the device's own way, if it has one.
@@ -29,7 +25,7 @@ class CafePickerPage extends StatefulWidget {
   final Future<bool> Function() isLocationAllowed;
   final LinkOpener openLink;
 
-  const CafePickerPage({
+  const CafePicker({
     super.key,
     this.directory,
     this.locator,
@@ -49,10 +45,10 @@ class CafePickerPage extends StatefulWidget {
   );
 
   @override
-  State<CafePickerPage> createState() => _CafePickerPageState();
+  State<CafePicker> createState() => _CafePickerState();
 }
 
-class _CafePickerPageState extends State<CafePickerPage> with AppPage {
+class _CafePickerState extends State<CafePicker> {
   final TextEditingController _search = TextEditingController();
   late Future<List<Cafe>> _cafes = _load();
   Position? _position;
@@ -68,9 +64,6 @@ class _CafePickerPageState extends State<CafePickerPage> with AppPage {
   void initState() {
     super.initState();
     _locateIfAllowed();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) AppModel.of(context, listen: false).ensureLoaded();
-    });
   }
 
   @override
@@ -116,37 +109,31 @@ class _CafePickerPageState extends State<CafePickerPage> with AppPage {
   });
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: HowManyMeepleAppBar('Board Game Cafes', context: context),
-    drawer: const FeatureDrawer(),
-    endDrawer: pageDrawer(context),
-    bottomNavigationBar: const AppFooter(),
-    body: FutureBuilder<List<Cafe>>(
-      future: _cafes,
-      builder: (context, snapshot) {
-        if (snapshot.connectionState != ConnectionState.done) {
-          return const Center(child: CircularProgressIndicator());
-        }
-        if (snapshot.hasError) {
-          return ListEmptyState(
-            icon: Icons.cloud_off,
-            title: "Couldn't load cafes",
-            description: 'Check your connection and try again.',
-            action: FilledButton.icon(
-              onPressed: _retry,
-              icon: const Icon(Icons.refresh),
-              label: const Text('Retry'),
-            ),
-          );
-        }
-        return Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 640),
-            child: _buildCafes(context, snapshot.data!),
+  Widget build(BuildContext context) => FutureBuilder<List<Cafe>>(
+    future: _cafes,
+    builder: (context, snapshot) {
+      if (snapshot.connectionState != ConnectionState.done) {
+        return const Center(child: CircularProgressIndicator());
+      }
+      if (snapshot.hasError) {
+        return ListEmptyState(
+          icon: Icons.cloud_off,
+          title: "Couldn't load cafes",
+          description: 'Check your connection and try again.',
+          action: FilledButton.icon(
+            onPressed: _retry,
+            icon: const Icon(Icons.refresh),
+            label: const Text('Retry'),
           ),
         );
-      },
-    ),
+      }
+      return Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 640),
+          child: _buildCafes(context, snapshot.data!),
+        ),
+      );
+    },
   );
 
   Widget _buildCafes(BuildContext context, List<Cafe> all) {
@@ -158,66 +145,80 @@ class _CafePickerPageState extends State<CafePickerPage> with AppPage {
       final position? => byDistance(matching, position),
       null => [for (final cafe in byTown(matching)) (cafe: cafe, metres: null)],
     };
-    return Column(
-      children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-          child: TextField(
-            controller: _search,
-            onChanged: (_) => setState(() {}),
-            decoration: const InputDecoration(
-              labelText: 'Cafe or town',
-              prefixIcon: Icon(Icons.search),
-              border: OutlineInputBorder(),
+    // All one scroll, so the search box stays in view above a phone's keyboard.
+    return CustomScrollView(
+      slivers: [
+        SliverToBoxAdapter(child: _buildSearch(context)),
+        if (rows.isEmpty)
+          SliverToBoxAdapter(
+            child: ListEmptyState(
+              icon: Icons.local_cafe,
+              title: 'No cafes match',
+              description: "Know one that's missing?",
+              action: _suggestButton(),
+            ),
+          )
+        else ...[
+          SliverList.builder(
+            itemCount: rows.length,
+            itemBuilder: (context, index) => _buildCafe(context, rows[index]),
+          ),
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Center(child: _suggestButton()),
             ),
           ),
-        ),
-        if (_locator != null && _position == null)
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: SizedBox(
-              width: double.infinity,
-              child: FilledButton.tonalIcon(
-                onPressed: _locating
-                    ? null
-                    : () {
-                        context.analytics.cafeLocationUsed();
-                        _locate();
-                      },
-                icon: const Icon(Icons.my_location),
-                label: Text(_locating ? 'Finding you…' : 'Use my location'),
-              ),
-            ),
-          ),
-        if (_locationFailed)
-          const Padding(
-            padding: EdgeInsets.fromLTRB(16, 8, 16, 0),
-            child: Text(
-              "Couldn't find where you are, so cafes are listed by town.",
-            ),
-          ),
-        const SizedBox(height: 8),
-        Expanded(
-          child: rows.isEmpty
-              ? ListEmptyState(
-                  icon: Icons.local_cafe,
-                  title: 'No cafes match',
-                  description: "Know one that's missing?",
-                  action: _suggestButton(),
-                )
-              : ListView.builder(
-                  itemCount: rows.length + 1,
-                  itemBuilder: (context, index) => index == rows.length
-                      ? Padding(
-                          padding: const EdgeInsets.all(16),
-                          child: Center(child: _suggestButton()),
-                        )
-                      : _buildCafe(context, rows[index]),
-                ),
-        ),
+        ],
       ],
     );
   }
+
+  Widget _buildSearch(BuildContext context) => Column(
+    children: [
+      BackToCafe(
+        directory: widget.directory,
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+      ),
+      Padding(
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+        child: TextField(
+          controller: _search,
+          onChanged: (_) => setState(() {}),
+          decoration: const InputDecoration(
+            labelText: 'Cafe or town',
+            prefixIcon: Icon(Icons.search),
+            border: OutlineInputBorder(),
+          ),
+        ),
+      ),
+      if (_locator != null && _position == null)
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: SizedBox(
+            width: double.infinity,
+            child: FilledButton.tonalIcon(
+              onPressed: _locating
+                  ? null
+                  : () {
+                      context.analytics.cafeLocationUsed();
+                      _locate();
+                    },
+              icon: const Icon(Icons.my_location),
+              label: Text(_locating ? 'Finding you…' : 'Use my location'),
+            ),
+          ),
+        ),
+      if (_locationFailed)
+        const Padding(
+          padding: EdgeInsets.fromLTRB(16, 8, 16, 0),
+          child: Text(
+            "Couldn't find where you are, so cafes are listed by town.",
+          ),
+        ),
+      const SizedBox(height: 8),
+    ],
+  );
 
   Widget _buildCafe(BuildContext context, ({Cafe cafe, double? metres}) row) =>
       Card(
@@ -249,7 +250,7 @@ class _CafePickerPageState extends State<CafePickerPage> with AppPage {
     style: OutlinedButton.styleFrom(
       foregroundColor: Theme.of(context).colorScheme.onSurface,
     ),
-    onPressed: () => widget.openLink(CafePickerPage.suggestLink),
+    onPressed: () => widget.openLink(CafePicker.suggestLink),
     icon: const Icon(Icons.add_location_alt_outlined),
     label: const Text('Suggest a cafe'),
   );

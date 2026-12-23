@@ -3,6 +3,8 @@ import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 import 'package:how_many_mobile_meeple/analytics/analytics.dart';
 import 'package:how_many_mobile_meeple/analytics/app_events.dart';
+import 'package:how_many_mobile_meeple/cafes/back_to_cafe.dart';
+import 'package:how_many_mobile_meeple/cafes/cafe_picker.dart';
 import 'package:how_many_mobile_meeple/platform/deferred_load.dart';
 import 'package:how_many_mobile_meeple/model/model.dart';
 import 'package:how_many_mobile_meeple/model/settings.dart';
@@ -29,6 +31,25 @@ import 'package:how_many_mobile_meeple/components/feature_drawer.dart'
 import 'package:how_many_mobile_meeple/components/quick_pick_sheet.dart'
     deferred as quick_pick;
 
+/// What the home page helps with, in the order of its switch.
+enum _HomeMode {
+  oneGame('One Game', Icons.casino, r.Router.homeRoute, AppMode.oneGame),
+  gameNight(
+    'Game Night',
+    Icons.event,
+    r.Router.gameNightRoute,
+    AppMode.gameNight,
+  ),
+  cafes('BG Cafe', Icons.local_cafe, r.Router.cafeRoute, AppMode.cafes);
+
+  final String label;
+  final IconData icon;
+  final String route;
+  final AppMode event;
+
+  const _HomeMode(this.label, this.icon, this.route, this.event);
+}
+
 /// Main guided flow homepage supporting two modes:
 /// 1. Guided Flow Mode (default) - step-by-step onboarding
 /// 2. Advanced Mode - full-control interface for power users
@@ -42,9 +63,10 @@ class GuidedFlowHomePage extends StatefulWidget with AppPage {
 class _GuidedFlowHomePageState extends State<GuidedFlowHomePage> {
   int _currentStep = 0;
   bool _showAdvancedMode = false;
-  bool _showGameNight = false;
+  _HomeMode _mode = _HomeMode.oneGame;
 
   final int _totalSteps = 5;
+  static const double _stackModesBelow = 480;
 
   bool _advancedModeLoaded = false;
   bool _advancedModeFailed = false;
@@ -107,61 +129,69 @@ class _GuidedFlowHomePageState extends State<GuidedFlowHomePage> {
     }
   }
 
-  void _syncGameNightMode(AppModel model) {
-    final value =
-        _modeFromBareRoute() ??
-        model.settings.setting(Settings.gameNightMode.name).getBool();
-    if (value != _showGameNight) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) setState(() => _showGameNight = value);
-      });
-    }
+  /// The mode to show: the one the address names, else the planner's own.
+  _HomeMode _currentMode(AppModel model) {
+    final gameNight = model.settings.setting(Settings.gameNightMode.name);
+    return _modeFromBareRoute() ??
+        (gameNight.getBool() ? _HomeMode.gameNight : _HomeMode.oneGame);
   }
 
   /// The mode a bare home route names by its path, or null when the location
   /// carries the mode in its settings instead. Reading [GoRouterState] here
   /// makes back/forward rebuild and re-sync this page.
-  bool? _modeFromBareRoute() {
+  _HomeMode? _modeFromBareRoute() {
     if (GoRouter.maybeOf(context) == null) return null;
     final path = GoRouterState.of(context).uri.path;
-    if (path == r.Router.homeRoute) return false;
-    if (path == r.Router.gameNightRoute) return true;
+    for (final mode in _HomeMode.values) {
+      if (path == mode.route) return mode;
+    }
     return null;
   }
 
-  void _setGameNightMode(AppModel model, bool value) {
-    context.analytics.modeSwitched(value ? AppMode.gameNight : AppMode.oneGame);
-    final setting = model.settings.setting(Settings.gameNightMode.name);
-    setting.value = value;
-    setting.enabled = true;
-    model.settings.updateSetting(setting);
-    model.updateStore();
-    setState(() => _showGameNight = value);
+  void _setMode(AppModel model, _HomeMode mode) {
+    context.analytics.modeSwitched(mode.event);
+    // Cafes play no part in the settings: they stay as the planner left them.
+    if (mode != _HomeMode.cafes) {
+      final setting = model.settings.setting(Settings.gameNightMode.name);
+      setting.value = mode == _HomeMode.gameNight;
+      setting.enabled = true;
+      model.settings.updateSetting(setting);
+      model.updateStore();
+    }
+    setState(() => _mode = mode);
     // Mirror the mode into the URL so a copied link reopens it. The shared key
     // (Router._homePage) means this rewrites the address bar without remounting.
-    final router = GoRouter.maybeOf(context);
-    router?.go(value ? r.Router.gameNightRoute : r.Router.homeRoute);
+    GoRouter.maybeOf(context)?.go(mode.route);
   }
 
   Widget _buildModeToggle(BuildContext context, AppModel model) {
+    // Three modes are too tight for icons beside their names on a phone.
+    final stacked = MediaQuery.sizeOf(context).width < _stackModesBelow;
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-      child: SegmentedButton<bool>(
-        segments: const [
-          ButtonSegment(
-            value: false,
-            label: Text('One Game'),
-            icon: Icon(Icons.casino),
-          ),
-          ButtonSegment(
-            value: true,
-            label: Text('Game Night'),
-            icon: Icon(Icons.event),
-          ),
+      child: SegmentedButton<_HomeMode>(
+        showSelectedIcon: !stacked,
+        segments: [
+          for (final mode in _HomeMode.values)
+            ButtonSegment(
+              value: mode,
+              icon: stacked ? null : Icon(mode.icon),
+              label: stacked
+                  ? Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 6),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(mode.icon, size: 18),
+                          Text(mode.label, maxLines: 1),
+                        ],
+                      ),
+                    )
+                  : Text(mode.label),
+            ),
         ],
-        selected: {_showGameNight},
-        onSelectionChanged: (selection) =>
-            _setGameNightMode(model, selection.first),
+        selected: {_mode},
+        onSelectionChanged: (selection) => _setMode(model, selection.first),
       ),
     );
   }
@@ -176,12 +206,13 @@ class _GuidedFlowHomePageState extends State<GuidedFlowHomePage> {
         }
 
         _syncAdvancedMode(model);
-        _syncGameNightMode(model);
+        // Read as it builds, so no other mode shows first.
+        _mode = _currentMode(model);
 
         return Scaffold(
           appBar: HowManyMeepleAppBar(
             AppCommon.optionsPageTitle,
-            hasSaveDialog: _showAdvancedMode && !_showGameNight,
+            hasSaveDialog: _showAdvancedMode && _mode == _HomeMode.oneGame,
             isHomePage: true,
             helpSection: 'home',
             model: model,
@@ -200,7 +231,7 @@ class _GuidedFlowHomePageState extends State<GuidedFlowHomePage> {
           ),
           bottomNavigationBar: _buildFooter(context),
           persistentFooterButtons:
-              !_showGameNight &&
+              _mode == _HomeMode.oneGame &&
                   !_showAdvancedMode &&
                   _currentStep == _totalSteps - 1
               ? [widget.iconButtonGroup(context)]
@@ -211,7 +242,8 @@ class _GuidedFlowHomePageState extends State<GuidedFlowHomePage> {
   }
 
   Widget _buildModeBody(BuildContext context, AppModel model) {
-    if (_showGameNight) return GameNightContent(model: model);
+    if (_mode == _HomeMode.cafes) return const CafePicker();
+    if (_mode == _HomeMode.gameNight) return GameNightContent(model: model);
     if (_showAdvancedMode) return _buildAdvancedMode(context);
     return _buildGuidedFlow(context);
   }
@@ -375,7 +407,12 @@ class _GuidedFlowHomePageState extends State<GuidedFlowHomePage> {
   Widget _buildCurrentStep() {
     switch (_currentStep) {
       case 0:
-        return const Step1SelectSource();
+        return const Column(
+          children: [
+            Step1SelectSource(),
+            BackToCafe(padding: EdgeInsets.only(top: 16)),
+          ],
+        );
       case 1:
         return const Step2WhosPlaying();
       case 2:

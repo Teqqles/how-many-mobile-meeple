@@ -14,8 +14,6 @@ import 'package:how_many_mobile_meeple/platform/web/url_fragment_encoder.dart';
 
 import 'package:how_many_mobile_meeple/about_page.dart' deferred as about;
 import 'package:how_many_mobile_meeple/cafes/cafe_page.dart' deferred as cafe;
-import 'package:how_many_mobile_meeple/cafes/cafe_picker_page.dart'
-    deferred as cafe_picker;
 import 'package:how_many_mobile_meeple/collection_insights/collection_insights_page.dart'
     deferred as collection_insights;
 import 'package:how_many_mobile_meeple/favourites/game_list_page.dart'
@@ -56,7 +54,7 @@ class Router {
   static const String yearInReviewRoute = '/year-in-review';
   static const String privacyRoute = '/privacy';
 
-  /// The board game cafe picker; `/cafe/<id>` is one cafe's own page, which
+  /// The home page with its cafes showing; `/cafe/<id>` is one cafe's own page, which
   /// printed QR codes point at.
   static const String cafeRoute = '/cafe';
 
@@ -270,13 +268,7 @@ class Router {
       ),
       GoRoute(
         path: cafeRoute,
-        pageBuilder: (_, state) => page(
-          state,
-          _deferred(
-            cafe_picker.loadLibrary,
-            () => cafe_picker.CafePickerPage(),
-          ),
-        ),
+        pageBuilder: (_, state) => _homePage(pages.homePage()),
       ),
       GoRoute(
         path: '$cafeRoute/:id',
@@ -359,7 +351,7 @@ class Router {
     child: child,
   );
 
-  /// A fixed key shared by the bare `/` and `/gameNight` routes so toggling the
+  /// A fixed key shared by the bare `/`, `/gameNight` and `/cafe` routes so toggling the
   /// mode rewrites the URL without remounting, keeping guided-flow step state.
   /// (The `/gameNight/<collection>` deep link still keys by location via [_page]
   /// so re-visiting a shared link remounts and re-reads its lineup.)

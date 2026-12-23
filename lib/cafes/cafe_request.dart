@@ -4,8 +4,8 @@ import '../model/settings.dart';
 import 'cafe.dart';
 
 /// Asks for [cafe]'s games: all of them, or those that seat [players] or fit in
-/// [maxMinutes] where given. Built from the default settings, never the user's own sources or
-/// filters.
+/// [maxMinutes] where given. Built from the default settings, never the user's
+/// own sources or filters.
 GameRequest cafeRequest(Cafe cafe, {int? players, int? maxMinutes}) {
   final settings = Settings.defaultSettings();
   if (players != null) {

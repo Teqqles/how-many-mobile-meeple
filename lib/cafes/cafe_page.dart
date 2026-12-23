@@ -166,7 +166,10 @@ class _CafePageState extends State<CafePage> with AppPage {
           ),
           _ => Center(
             child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 640),
+              // The list fills the screen, as the user's own does.
+              constraints: BoxConstraints(
+                maxWidth: _view == _View.list ? double.infinity : 640,
+              ),
               child: Column(
                 children: [
                   _buildHeader(context, cafe),

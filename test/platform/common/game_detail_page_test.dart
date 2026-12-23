@@ -4,6 +4,7 @@ library;
 import 'package:flutter/material.dart';
 import 'package:flutter_inject/flutter_inject.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:how_many_mobile_meeple/cafes/cafe_directory.dart';
 import 'package:how_many_mobile_meeple/components/game_expansion_card.dart';
 import 'package:how_many_mobile_meeple/model/game.dart';
 import 'package:how_many_mobile_meeple/model/game_guides.dart';
@@ -19,6 +20,8 @@ import 'package:how_many_mobile_meeple/recently_viewed/recently_viewed_service.d
 import 'package:network_image_mock/network_image_mock.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+import '../../cafes/cafe_fixtures.dart';
 
 final _testGame = Game.fromJson(const {
   'id': 42,
@@ -117,7 +120,7 @@ Widget _buildTestApp(
   GuidesFetcher? guides,
   GameServices? services,
   int gameId = 42,
-  bool atCafe = false,
+  String? cafeId,
 }) {
   return ChangeNotifierProvider<AppModel>.value(
     value: model,
@@ -134,7 +137,7 @@ Widget _buildTestApp(
         if (services != null) Dependency<GameServices>((_) => services),
       ],
       builder: (_) => MaterialApp(
-        home: GameDetailPage(gameId: gameId, atCafe: atCafe),
+        home: GameDetailPage(gameId: gameId, cafeId: cafeId),
       ),
     ),
   );
@@ -184,6 +187,8 @@ void main() {
       expect(find.text('Game Details'), findsOneWidget);
     });
 
+    setUp(() => CafeDirectory.instance = cafeDirectory());
+
     testWidgets("at a cafe, leaves out what is the user's own", (tester) async {
       model.setPlaysForTest(
         playsData: {
@@ -203,7 +208,7 @@ void main() {
             model,
             fetcher: _FakeGameDetailFetcher(game: _testGame),
             services: _FakeGameServices(favs, ignored, playLog),
-            atCafe: atCafe,
+            cafeId: atCafe ? 'york-cafe' : null,
           ),
         );
         await tester.pumpAndSettle();

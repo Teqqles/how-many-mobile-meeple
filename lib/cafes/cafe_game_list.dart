@@ -4,16 +4,17 @@ import '../components/game_thumbnail.dart';
 import '../components/rating_badge.dart';
 import '../model/game.dart';
 import '../model/owned_expansions.dart';
+import '../screen_tools.dart';
 import 'cafe_game_sort.dart';
 
 /// A cafe's games in columns, each heading sorting by its column.
-class CafeGameList extends StatelessWidget {
+class CafeGameList extends StatelessWidget with ScreenTools {
   final List<Game> games;
   final CafeGameSort sort;
   final ValueChanged<CafeGameField> onSort;
   final ValueChanged<Game> onOpen;
 
-  const CafeGameList({
+  CafeGameList({
     super.key,
     required this.games,
     required this.sort,
@@ -29,6 +30,9 @@ class CafeGameList extends StatelessWidget {
     CafeGameField.weight: 42,
     CafeGameField.rating: 48,
   };
+
+  double _width(BuildContext context, CafeGameField field) =>
+      _widths[field]! * (isWideScreen(context) ? 2 : 1);
 
   /// Stands in for a figure BGG doesn't have.
   static const String _unknown = '-';
@@ -79,7 +83,7 @@ class CafeGameList extends StatelessWidget {
           (CafeGameField.rating, Icons.star, 'Sort by rating'),
         ])
           SizedBox(
-            width: _widths[field],
+            width: _width(context, field),
             child: _heading(
               context,
               field,
@@ -143,23 +147,26 @@ class CafeGameList extends StatelessWidget {
                 ),
               ),
               _figure(
+                context,
                 CafeGameField.players,
                 game.maxPlayers > 0
                     ? playerRangeLabel(game.playerRange, suffix: '')
                     : _unknown,
               ),
               _figure(
+                context,
                 CafeGameField.maxPlaytime,
                 game.maxPlaytime > 0 ? '${game.maxPlaytime}m' : _unknown,
               ),
               _figure(
+                context,
                 CafeGameField.weight,
                 game.averageWeight > 0
                     ? game.averageWeight.toStringAsFixed(1)
                     : _unknown,
               ),
               SizedBox(
-                width: _widths[CafeGameField.rating],
+                width: _width(context, CafeGameField.rating),
                 child: Center(
                   child: MiniRatingBadge(rating: game.averageRating, size: 34),
                 ),
@@ -171,14 +178,15 @@ class CafeGameList extends StatelessWidget {
     );
   }
 
-  Widget _figure(CafeGameField field, String text) => SizedBox(
-    width: _widths[field],
-    child: Text(
-      text,
-      textAlign: TextAlign.center,
-      maxLines: 1,
-      softWrap: false,
-      style: const TextStyle(fontSize: 13),
-    ),
-  );
+  Widget _figure(BuildContext context, CafeGameField field, String text) =>
+      SizedBox(
+        width: _width(context, field),
+        child: Text(
+          text,
+          textAlign: TextAlign.center,
+          maxLines: 1,
+          softWrap: false,
+          style: const TextStyle(fontSize: 13),
+        ),
+      );
 }

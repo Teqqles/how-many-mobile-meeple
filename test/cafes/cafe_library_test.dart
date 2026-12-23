@@ -35,6 +35,7 @@ void main() {
 
   setUp(() {
     PartialLoads.instance.reset();
+    CafeLibrary.forgetAll();
     library = CafeLibrary();
     answers = [];
     asked = 0;
@@ -68,6 +69,25 @@ void main() {
       expect(library.games, isNull);
       async.flushMicrotasks();
       expect((ids(), asked), ('3', 2));
+      library.dispose();
+    });
+  });
+
+  test('keeps a complete library for the next page that wants it', () {
+    fakeAsync((async) {
+      answers = [
+        _games([1, 2]),
+      ];
+      library.load(_request());
+      async.flushMicrotasks();
+
+      final next = CafeLibrary()..load(_request());
+      expect(next.games?.games.length, 2);
+      var found = 0;
+      CafeLibrary.everyGame(_request()).then((g) => found = g.games.length);
+      async.flushMicrotasks();
+      expect((found, asked), (2, 1));
+      next.dispose();
       library.dispose();
     });
   });

@@ -297,7 +297,7 @@ class Router {
         pageBuilder: (_, state) => _gameDetailPage(
           state,
           state.pathParameters['gameId'],
-          atCafe: true,
+          cafeId: state.pathParameters['id'],
         ),
       ),
       GoRoute(
@@ -407,7 +407,7 @@ class Router {
   static Page<dynamic> _gameDetailPage(
     GoRouterState state,
     String? idStr, {
-    bool atCafe = false,
+    String? cafeId,
   }) {
     final gameId = int.tryParse(idStr ?? '');
     if (gameId == null) {
@@ -417,7 +417,7 @@ class Router {
       state,
       _deferred(
         game_detail.loadLibrary,
-        () => game_detail.GameDetailPage(gameId: gameId, atCafe: atCafe),
+        () => game_detail.GameDetailPage(gameId: gameId, cafeId: cafeId),
       ),
     );
   }

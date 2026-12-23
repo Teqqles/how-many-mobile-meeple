@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:how_many_mobile_meeple/cafes/cafe_similar_games.dart';
 import 'package:how_many_mobile_meeple/components/app_default_padding.dart';
 import 'package:how_many_mobile_meeple/components/disclaimer_text.dart';
 import 'package:how_many_mobile_meeple/components/feature_drawer.dart';
@@ -13,6 +14,7 @@ import 'package:how_many_mobile_meeple/favourites/game_action_buttons.dart';
 import 'package:how_many_mobile_meeple/how_many_meeple_app_bar.dart';
 import 'package:how_many_mobile_meeple/model/game.dart';
 import 'package:how_many_mobile_meeple/model/model.dart';
+import 'package:how_many_mobile_meeple/platform/router.dart' as r;
 import 'package:how_many_mobile_meeple/recently_viewed/recently_viewed_game.dart';
 import 'package:how_many_mobile_meeple/recently_viewed/recently_viewed_service.dart';
 import 'package:how_many_mobile_meeple/screen_tools.dart';
@@ -22,12 +24,14 @@ import 'package:how_many_mobile_meeple/services/service_locator.dart';
 class GameDetailPage extends StatefulWidget {
   final int gameId;
 
-  /// Opened from a cafe's library: leaves out what is about the user's own
-  /// games (logging a play, favourites, play counts, their lists) and other
-  /// games, which the cafe may not have.
-  final bool atCafe;
+  /// The cafe whose library this was opened from, if any. The page then leaves
+  /// out what is about the user's own games (logging a play, favourites, play
+  /// counts, their lists) and offers only other games the cafe has.
+  final String? cafeId;
 
-  const GameDetailPage({super.key, required this.gameId, this.atCafe = false});
+  const GameDetailPage({super.key, required this.gameId, this.cafeId});
+
+  bool get atCafe => cafeId != null;
 
   @override
   State<GameDetailPage> createState() => _GameDetailPageState();
@@ -133,6 +137,19 @@ class _GameDetailPageState extends State<GameDetailPage>
                     GameExpansionsSection(baseGame: game),
                   RecommendationsWidget(sourceGame: game, model: model),
                 ],
+                if (widget.cafeId case final cafeId?)
+                  RecommendationsWidget(
+                    sourceGame: game,
+                    model: model,
+                    title: 'Similar Games at This Cafe',
+                    find: () => similarGamesAtCafe(
+                      cafeId,
+                      game.id,
+                      fetcher: context.recommendationsFetcher,
+                    ),
+                    pathTo: (similar) =>
+                        r.Router.cafeGamePath(cafeId, similar.gameId),
+                  ),
               ],
             ),
           ),

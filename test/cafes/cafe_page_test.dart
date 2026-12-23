@@ -12,6 +12,8 @@ import 'package:how_many_mobile_meeple/analytics/analytics.dart';
 import 'package:how_many_mobile_meeple/analytics/app_events.dart';
 import 'package:how_many_mobile_meeple/api/http_retry_client.dart';
 import 'package:how_many_mobile_meeple/api/partial_loads.dart';
+import 'package:how_many_mobile_meeple/cafes/cafe_game_list.dart';
+import 'package:how_many_mobile_meeple/cafes/cafe_library.dart';
 import 'package:how_many_mobile_meeple/cafes/cafe_page.dart';
 import 'package:how_many_mobile_meeple/cafes/last_cafe.dart';
 import 'package:how_many_mobile_meeple/components/partial_load_strip.dart';
@@ -49,6 +51,7 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     PartialLoads.instance.reset();
     analytics = FakeAnalytics();
+    CafeLibrary.forgetAll();
     requests = [];
     opened = [];
     answer = (listId) => http.Response(
@@ -197,6 +200,16 @@ void main() {
     expect(order(), ['Azul', 'Brass', 'Catan']);
     final sorted = analytics.events.where((e) => e.$1 == 'sort_changed');
     expect(sorted.first.$2, {'field': 'maxPlaytime', 'direction': 'asc'});
+  });
+
+  testWidgets('the list fills a wide screen', (tester) async {
+    tester.view.physicalSize = const Size(1600, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await open(tester);
+    await tester.tap(find.text('Show games'));
+    await tester.pumpAndSettle();
+    expect(tester.getSize(find.byType(CafeGameList)).width, 1600);
   });
 
   testWidgets('fits a small phone', (tester) async {

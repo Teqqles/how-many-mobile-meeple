@@ -23,7 +23,7 @@ class PrivacySection {
 /// Keep this in step with the code: a new kind of stored data, link contents,
 /// analytics event or third party means a change here and to [lastUpdated].
 class PrivacyPage extends StatelessWidget {
-  static const String lastUpdated = '23 December 2026';
+  static const String lastUpdated = '26 December 2026';
 
   static const List<PrivacySection> sections = [
     PrivacySection('The short version', [
@@ -35,8 +35,8 @@ class PrivacyPage extends StatelessWidget {
     PrivacySection('Kept in your browser', [
       'To remember your setup between visits, the app saves these on your '
           'device: the BoardGameGeek usernames and geeklists you add, your '
-          'filters and settings, favourites, ignored games, recently viewed '
-          'games, the last cafe you opened, and the plays you log with their players, scores, places '
+          'filters and settings, favourites, ignored games, games you chose '
+          'to keep off the trade pile, recently viewed games, the last cafe you opened, and the plays you log with their players, scores, places '
           'and comments. Plays also keep the BoardGameGeek usernames of '
           'players we recognise from your BoardGameGeek plays. Your usage '
           'statistics choice, and which version of a page you were shown, '

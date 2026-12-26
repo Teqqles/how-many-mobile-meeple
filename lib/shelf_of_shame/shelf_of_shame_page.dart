@@ -3,9 +3,8 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_spinkit/flutter_spinkit.dart';
-import 'package:font_awesome_flutter/font_awesome_flutter.dart';
-import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:how_many_mobile_meeple/api/http_retry_client.dart';
 import 'package:how_many_mobile_meeple/api/plays_service.dart';
 import 'package:how_many_mobile_meeple/app_common.dart';
@@ -15,7 +14,6 @@ import 'package:how_many_mobile_meeple/components/feature_drawer.dart';
 import 'package:how_many_mobile_meeple/components/plays_loading_indicator.dart';
 import 'package:how_many_mobile_meeple/components/loading_fun_facts.dart';
 import 'package:how_many_mobile_meeple/components/owned_expansions_strip.dart';
-import 'package:how_many_mobile_meeple/components/platform_independent_image.dart';
 import 'package:how_many_mobile_meeple/how_many_meeple_app_bar.dart';
 import 'package:how_many_mobile_meeple/model/game.dart';
 import 'package:how_many_mobile_meeple/model/games.dart';
@@ -25,11 +23,23 @@ import 'package:how_many_mobile_meeple/model/play_data.dart';
 import 'package:how_many_mobile_meeple/model/play_features.dart';
 import 'package:how_many_mobile_meeple/model/settings.dart';
 import 'package:how_many_mobile_meeple/network_content_widget.dart';
-import 'package:how_many_mobile_meeple/platform/router.dart' as r;
 import 'package:how_many_mobile_meeple/screen_tools.dart';
+import 'package:how_many_mobile_meeple/util/whole_years.dart';
+
+import 'shelf_banner.dart';
+import 'shelf_game_tile.dart';
+import 'shelf_message.dart';
+import 'trade_pile_view.dart';
+
+/// The ways to look at your own shelf.
+enum ShelfView { unplayed, tradePile }
 
 class ShelfOfShamePage extends StatefulWidget {
   final String? username;
+
+  /// Where the chosen [ShelfView] is remembered, by name.
+  @visibleForTesting
+  static const viewKey = 'shelf_view';
 
   const ShelfOfShamePage({super.key, this.username});
 
@@ -50,12 +60,26 @@ class _ShelfOfShamePageState extends State<ShelfOfShamePage>
   Map<int, PlayData>? _targetPlays;
   final RetryScheduler _targetPlaysRetry = RetryScheduler();
 
-  /// Games whose owned expansions are unfolded under their tile.
+  ShelfView _view = ShelfView.unplayed;
 
   @override
   void initState() {
     super.initState();
-    _loadData();
+    _load();
+    _restoreView();
+  }
+
+  Future<void> _restoreView() async {
+    final prefs = await SharedPreferences.getInstance();
+    final saved = ShelfView.values
+        .asNameMap()[prefs.getString(ShelfOfShamePage.viewKey)];
+    if (saved != null && mounted) setState(() => _view = saved);
+  }
+
+  Future<void> _setView(ShelfView view) async {
+    setState(() => _view = view);
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(ShelfOfShamePage.viewKey, view.name);
   }
 
   @override
@@ -66,6 +90,21 @@ class _ShelfOfShamePageState extends State<ShelfOfShamePage>
 
   String? get _targetUsername {
     return widget.username ?? AppModel.of(context, listen: false).primaryPlayer;
+  }
+
+  /// Whose shelf this is depends on the saved primary player. Pages reached
+  /// from the home page find them loaded; on a refresh or a direct link this
+  /// page is the first, so loads them itself.
+  Future<void> _load() async {
+    final model = AppModel.of(context, listen: false);
+    if (!model.hasLoadedPersistedData) {
+      await model.loadStoredData(fetchGames: false);
+      if (!mounted) return;
+      // Your plays, even on someone else's shelf: the loading bar waits on
+      // them. A failure leaves them for the next page that wants them.
+      unawaited(model.loadPlays().catchError((_) {}));
+    }
+    await _loadData();
   }
 
   Future<void> _loadData() async {
@@ -181,6 +220,9 @@ class _ShelfOfShamePageState extends State<ShelfOfShamePage>
       bottomNavigationBar: const PlaysLoadingIndicator(),
       body: Consumer<AppModel>(
         builder: (context, model, child) {
+          if (!model.hasLoadedPersistedData) {
+            return _buildLoadingScreen(context);
+          }
           final hasCollection = model.items.itemList.any(
             (item) => item.itemType == ItemType.collection,
           );
@@ -208,66 +250,23 @@ class _ShelfOfShamePageState extends State<ShelfOfShamePage>
   }
 
   Widget _buildNoCollection(BuildContext context) {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(32),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(
-              Icons.shelves,
-              size: 64,
-              color: Theme.of(context).colorScheme.secondary,
-            ),
-            const SizedBox(height: 16),
-            Text(
-              'No collection added',
-              style: Theme.of(context).textTheme.titleMedium,
-            ),
-            const SizedBox(height: 8),
-            Text(
-              'Shelf of Shame requires a BGG collection. Add your BGG username in Step 1 to get started.',
-              textAlign: TextAlign.center,
-              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                color: Theme.of(context).colorScheme.onSurfaceVariant,
-              ),
-            ),
-          ],
-        ),
-      ),
+    return ShelfMessage(
+      icon: _messageIcon(Icons.shelves),
+      title: 'No collection added',
+      body: 'Shelf of Shame requires a BGG collection. Add your BGG username in Step 1 to get started.',
     );
   }
 
   Widget _buildNoPrimaryPlayer(BuildContext context) {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(32),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(
-              Icons.shelves,
-              size: 64,
-              color: Theme.of(context).colorScheme.secondary,
-            ),
-            const SizedBox(height: 16),
-            Text(
-              'No primary player set',
-              style: Theme.of(context).textTheme.titleMedium,
-            ),
-            const SizedBox(height: 8),
-            Text(
-              'Add a BGG collection in Step 1 and tap the crown icon to designate your primary player for play tracking.',
-              textAlign: TextAlign.center,
-              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                color: Theme.of(context).colorScheme.onSurfaceVariant,
-              ),
-            ),
-          ],
-        ),
-      ),
+    return ShelfMessage(
+      icon: _messageIcon(Icons.shelves),
+      title: 'No primary player set',
+      body: 'Add a BGG collection in Step 1 and tap the crown icon to designate your primary player for play tracking.',
     );
   }
+
+  Widget _messageIcon(IconData icon) =>
+      Icon(icon, size: 64, color: Theme.of(context).colorScheme.secondary);
 
   Widget _buildLoadingScreen(BuildContext context) {
     final spinnerSize = getScreenWidthPercentageInPixels(
@@ -321,40 +320,63 @@ class _ShelfOfShamePageState extends State<ShelfOfShamePage>
         '${allGames.gamesByName.length} games',
       );
     }
+    // The other views judge a shelf by its owner's plays and taste, so they
+    // are only for your own.
+    if (_isViewingOtherPlayer(model)) return _buildUnplayed(context, model);
+    return Column(
+      children: [
+        _buildViewToggle(),
+        Expanded(
+          child: switch (_view) {
+            ShelfView.unplayed => _buildUnplayed(context, model),
+            ShelfView.tradePile => TradePileView(
+              collection: allGames,
+              model: model,
+            ),
+          },
+        ),
+      ],
+    );
+  }
+
+  Widget _buildViewToggle() {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      child: SizedBox(
+        width: double.infinity,
+        child: SegmentedButton<ShelfView>(
+          key: const ValueKey('shelf-view-toggle'),
+          showSelectedIcon: false,
+          // The light theme's default outline is white on white.
+          style: SegmentedButton.styleFrom(
+            side: BorderSide(color: Theme.of(context).colorScheme.primary),
+          ),
+          segments: const [
+            ButtonSegment(value: ShelfView.unplayed, label: Text('Unplayed')),
+            ButtonSegment(
+              value: ShelfView.tradePile,
+              label: Text('Trade pile'),
+            ),
+          ],
+          selected: {_view},
+          onSelectionChanged: (selection) => _setView(selection.single),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildUnplayed(BuildContext context, AppModel model) {
     final unplayedGames =
-        allGames.gamesByName.values
+        _fullCollection!.gamesByName.values
             .where((game) => _isUnplayed(model, game.id))
             .toList()
           ..sort(_worstOffenderFirst);
 
     if (unplayedGames.isEmpty) {
-      return Center(
-        child: Padding(
-          padding: const EdgeInsets.all(32),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(
-                Icons.celebration,
-                size: 64,
-                color: Theme.of(context).colorScheme.secondary,
-              ),
-              const SizedBox(height: 16),
-              Text(
-                'No shame here!',
-                style: Theme.of(context).textTheme.titleMedium,
-              ),
-              const SizedBox(height: 8),
-              Text(
-                'All your games have been played at least once. Well done!',
-                textAlign: TextAlign.center,
-                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                  color: Theme.of(context).colorScheme.onSurfaceVariant,
-                ),
-              ),
-            ],
-          ),
-        ),
+      return ShelfMessage(
+        icon: _messageIcon(Icons.celebration),
+        title: 'No shame here!',
+        body: 'All your games have been played at least once. Well done!',
       );
     }
 
@@ -374,7 +396,10 @@ class _ShelfOfShamePageState extends State<ShelfOfShamePage>
   ) {
     return Column(
       children: [
-        _buildCollectionBanner(context, model, bannerLabel),
+        ShelfBanner(
+          label: bannerLabel,
+          viewingOther: _isViewingOtherPlayer(model),
+        ),
         Expanded(
           child: ListView.builder(
             itemCount: games.length,
@@ -404,44 +429,6 @@ class _ShelfOfShamePageState extends State<ShelfOfShamePage>
   bool _isViewingOtherPlayer(AppModel model) =>
       widget.username != null && !model.isPrimaryPlayer(widget.username);
 
-  Widget _buildCollectionBanner(
-    BuildContext context,
-    AppModel model,
-    String label,
-  ) {
-    final scheme = Theme.of(context).colorScheme;
-    final viewingOther = _isViewingOtherPlayer(model);
-
-    final background =
-        (viewingOther ? scheme.tertiaryContainer : scheme.primaryContainer)
-            .withAlpha(120);
-    final foreground = viewingOther
-        ? scheme.onTertiaryContainer
-        : scheme.onPrimaryContainer;
-
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-      color: background,
-      child: Row(
-        children: [
-          if (viewingOther)
-            Icon(Icons.visibility, size: 16, color: scheme.tertiary)
-          else
-            FaIcon(FontAwesomeIcons.crown, size: 14, color: scheme.primary),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Text(
-              label,
-              style: Theme.of(context).textTheme.bodyMedium
-                  ?.copyWith(fontWeight: FontWeight.w500, color: foreground),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
   /// The game's tile, with the expansions bought for it folded underneath -
   /// on the primary player's own shelf only, as the expansions are theirs.
   Widget _buildGameTileWithExpansions(
@@ -454,51 +441,19 @@ class _ShelfOfShamePageState extends State<ShelfOfShamePage>
         ? const <Game>[]
         : model.ownedExpansionsFor(game.id);
     return withUnfoldedExpansions(
-      _buildGameTile(context, game, index, expansions.length),
+      ShelfGameTile(
+        game: game,
+        index: index,
+        details: [
+          if (game.lastModified case final owned?)
+            _buildOwnershipLine(context, owned),
+          if (expansions.isNotEmpty)
+            _buildExpansionsLine(context, game, expansions.length),
+        ],
+      ),
       baseId: game.id,
       baseName: game.name,
       expansions: expansions,
-    );
-  }
-
-  Widget _buildGameTile(
-    BuildContext context,
-    Game game,
-    int index,
-    int expansionCount,
-  ) {
-    final isEven = index % 2 == 0;
-    return Material(
-      color: isEven
-          ? Colors.transparent
-          : Theme.of(context).colorScheme.primary.withAlpha(8),
-      child: ListTile(
-        leading: ClipRRect(
-          borderRadius: BorderRadius.circular(4),
-          child: SizedBox(
-            width: 44,
-            height: 44,
-            child: game.thumbnail != null
-                ? PlatformIndependentImage(
-                    imageUrl: game.thumbnail!,
-                    fit: BoxFit.cover,
-                  )
-                : Container(
-                    color: Theme.of(context).colorScheme.primaryContainer,
-                    child: Icon(
-                      Icons.casino,
-                      size: 22,
-                      color: Theme.of(context).colorScheme.onPrimaryContainer,
-                    ),
-                  ),
-          ),
-        ),
-        title: Text(game.name),
-        subtitle: _buildTileSubtitle(context, game, expansionCount),
-        onTap: () => context.push(
-          '${r.Router.gameDetailRoute}/${game.name.replaceAll(' ', '+')}/${game.id}',
-        ),
-      ),
     );
   }
 
@@ -513,47 +468,8 @@ class _ShelfOfShamePageState extends State<ShelfOfShamePage>
     return da.compareTo(db);
   }
 
-  /// Whole years between [date] and today, floored (0 if less than a year).
-  int _yearsSince(DateTime date) {
-    final now = DateTime.now();
-    var years = now.year - date.year;
-    if (now.month < date.month ||
-        (now.month == date.month && now.day < date.day)) {
-      years--;
-    }
-    return years < 0 ? 0 : years;
-  }
-
   /// A game is a "worst offender" once it has sat unplayed for three-plus years.
   static const int _worstOffenderYears = 3;
-
-  Widget _buildTileSubtitle(
-    BuildContext context,
-    Game game,
-    int expansionCount,
-  ) {
-    final owned = game.lastModified;
-    final playerLine = _buildPlayerCountLine(context, game);
-
-    if (owned == null && expansionCount == 0) {
-      return playerLine;
-    }
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        playerLine,
-        if (owned != null) ...[
-          const SizedBox(height: 2),
-          _buildOwnershipLine(context, owned),
-        ],
-        if (expansionCount > 0) ...[
-          const SizedBox(height: 2),
-          _buildExpansionsLine(context, game, expansionCount),
-        ],
-      ],
-    );
-  }
 
   /// The nudge that the game's expansions were bought too, with the toggle
   /// that unfolds them.
@@ -580,18 +496,8 @@ class _ShelfOfShamePageState extends State<ShelfOfShamePage>
     );
   }
 
-  Widget _buildPlayerCountLine(BuildContext context, Game game) {
-    return Text(
-      '${game.minPlayers}-${game.maxPlayers} players',
-      style: TextStyle(
-        fontSize: 12,
-        color: Theme.of(context).colorScheme.secondary,
-      ),
-    );
-  }
-
   Widget _buildOwnershipLine(BuildContext context, DateTime owned) {
-    final years = _yearsSince(owned);
+    final years = wholeYears(owned, DateTime.now());
 
     if (years >= _worstOffenderYears) {
       return Text(

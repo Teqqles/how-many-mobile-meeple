@@ -3,6 +3,11 @@
 All notable changes to this project are documented here.
 This file is auto-generated from conventional commits on each release.
 
+## [v3.20.0] - 2026-12-23
+
+### Added
+- pick a game from a board game cafe's library
+
 ## [v3.19.0] - 2026-12-22
 
 ### Added

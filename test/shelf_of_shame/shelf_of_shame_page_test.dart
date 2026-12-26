@@ -77,7 +77,9 @@ void main() {
 
         final model = AppModel();
         await model.addItem(Item('testuser'));
-        model.primaryPlayer = null;
+        model
+          ..primaryPlayer = null
+          ..hasLoadedPersistedData = true;
 
         await tester.pumpWidget(_buildTestApp(model));
         await tester.pumpAndSettle();

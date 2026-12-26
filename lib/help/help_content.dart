@@ -255,6 +255,18 @@ class HelpContent {
           'never played. Needs a BGG collection added as a source.',
       items: [
         HelpItem(
+          icon: Icons.swap_horiz,
+          title: 'Trade Pile',
+          body:
+              'Switch to Trade pile for games you could sell or trade. Each '
+              'has gone two years without a play, or was never played in '
+              'over a year of owning it, and is also low rated for your '
+              'collection, much heavier or lighter than the games you play, '
+              'or the wrong size for your usual group. The labels say why. '
+              'Keep it takes a game off the pile; Games you\'re keeping, at '
+              'the end, puts it back. Your own shelf only.',
+        ),
+        HelpItem(
           icon: Icons.person_outline,
           title: 'Whose Shelf?',
           body:

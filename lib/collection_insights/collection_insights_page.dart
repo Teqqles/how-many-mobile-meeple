@@ -33,11 +33,16 @@ class _CollectionInsightsPageState extends State<CollectionInsightsPage>
   @override
   void initState() {
     super.initState();
-    // Analytics are owned by the model (with retry). Kick the load in case the
-    // user deep-linked straight here; idempotent when already loaded.
+    // Analytics are owned by the model (with retry), loaded with the plays. On
+    // a refresh or a direct link, whose they are has to be loaded first.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      AppModel.of(context, listen: false).loadPlays();
+      final model = AppModel.of(context, listen: false);
+      if (model.hasLoadedPersistedData) {
+        model.loadPlays();
+      } else {
+        model.ensureLoaded();
+      }
     });
   }
 
@@ -56,7 +61,10 @@ class _CollectionInsightsPageState extends State<CollectionInsightsPage>
         builder: (context, model, child) {
           final analytics = model.collectionAnalytics;
           if (analytics == null || !analytics.hasData) {
-            return model.primaryPlayer != null && !model.playsLoaded
+            final loading =
+                !model.hasLoadedPersistedData ||
+                (model.primaryPlayer != null && !model.playsLoaded);
+            return loading
                 ? const LoadingScreen(message: 'Getting your insights ready')
                 : _buildEmptyState(context);
           }

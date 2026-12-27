@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:how_many_mobile_meeple/components/disclaimer_text.dart';
 
 import 'help_content.dart';
 
@@ -53,6 +54,7 @@ class _HelpPageState extends State<HelpPage> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: const Text('Help')),
+      bottomNavigationBar: const AppFooter(),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [

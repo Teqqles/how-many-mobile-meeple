@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:how_many_mobile_meeple/components/report_error_button.dart';
 import 'package:how_many_mobile_meeple/model/game_guides.dart';
 import 'package:how_many_mobile_meeple/play_log/link_opener.dart';
 
@@ -72,6 +73,13 @@ class VideoPlayerPage extends StatelessWidget {
             onPressed: () => openLink(video.url),
           ),
         ],
+      ),
+      bottomNavigationBar: Theme(
+        data: ThemeData.dark(),
+        child: ReportErrorBar(
+          subject: ReportSubject('how-to-play video', video.url),
+          openLink: openLink,
+        ),
       ),
       body: SafeArea(
         child: Center(

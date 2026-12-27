@@ -103,8 +103,9 @@ class PrivacyPage extends StatelessWidget {
     PrivacySection('Rulebooks and videos', [
       "On a game's page, the app asks our server for that game's rulebook, "
           'quick reference and how-to-play video. Only the game is sent.',
-      'A rulebook opens on the site that hosts it, which sees an ordinary '
-          'visit from your browser.',
+      'A rulebook is loaded from the site that hosts it, in a window here or '
+          'in a new tab. Either way, that site sees an ordinary visit from '
+          'your browser.',
       "Videos play in YouTube's privacy-enhanced mode (youtube-nocookie.com), "
           'which sets no cookies until a video plays. Videos start as soon as '
           "you open them, and from then on YouTube's own privacy policy "
@@ -135,6 +136,13 @@ class PrivacyPage extends StatelessWidget {
       "Map on a cafe's page opens Google Maps, and Website opens the cafe's "
           'own site. Each sees an ordinary visit from your browser, and only '
           'when you tap it.',
+    ]),
+    PrivacySection('Reporting an error', [
+      'Report an error opens a new issue on GitHub, filled in with the page '
+          'you were on, the app version and, for a rulebook or video, its '
+          'link. BoardGameGeek usernames and searches in the page address are '
+          'left out. Nothing is posted until you submit it there, with your '
+          'own GitHub account. Issues are public.',
     ]),
     PrivacySection('Questions', [
       'To ask about any of this, or to have data about you removed from our '

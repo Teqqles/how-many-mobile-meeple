@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:how_many_mobile_meeple/components/feature_drawer.dart';
-import 'package:how_many_mobile_meeple/components/plays_loading_indicator.dart';
+import 'package:how_many_mobile_meeple/components/app_bottom_bar.dart';
 import 'package:how_many_mobile_meeple/components/game_image_with_stats.dart';
 import 'package:how_many_mobile_meeple/components/owned_expansions_strip.dart';
 import 'package:how_many_mobile_meeple/components/recommendations_widget.dart';
@@ -35,7 +35,7 @@ class WebRandomGameDisplayPage extends GameDisplayPage {
       drawer: const FeatureDrawer(),
       endDrawer: pageDrawer(context),
       persistentFooterButtons: [iconButtonGroup(context)],
-      bottomNavigationBar: const PlaysLoadingIndicator(),
+      bottomNavigationBar: const AppBottomBar(),
       body: Container(child: loadNetworkContent(displayGame)),
     );
   }

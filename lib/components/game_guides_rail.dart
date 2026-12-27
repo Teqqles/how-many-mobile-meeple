@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:how_many_mobile_meeple/components/play_card_panel.dart';
+import 'package:how_many_mobile_meeple/components/report_error_button.dart';
+import 'package:how_many_mobile_meeple/components/rulebook_page.dart';
 import 'package:how_many_mobile_meeple/components/video_player_page.dart';
 import 'package:how_many_mobile_meeple/model/game_guides.dart';
 import 'package:how_many_mobile_meeple/model/play_card.dart';
@@ -63,8 +65,9 @@ class _GameGuidesRailHostState extends State<GameGuidesRailHost> {
 }
 
 /// Up to three buttons in a pill against the screen's right edge, each shown
-/// only when the game has it: the rulebook, which opens outside the app; the
-/// quick reference, in a sheet; and a how-to-play video, which plays in a
+/// only when the game has it: the rulebook, in a window over the page where the
+/// browser can show it there, and outside the app where not; the quick
+/// reference, in a sheet; and a how-to-play video, which plays in a
 /// full-window player when it is on YouTube and opens outside the app when
 /// not. Marked beta, because they are found automatically.
 class GameGuidesRail extends StatelessWidget {
@@ -119,7 +122,8 @@ class GameGuidesRail extends StatelessWidget {
                 key: const ValueKey('game-guides-rulebook'),
                 icon: Icons.menu_book_outlined,
                 tooltip: _label('Rulebook', rulebook.detail ?? rulebook.source),
-                onPressed: () => openLink(rulebook.url),
+                onPressed: () =>
+                    showRulebook(context, rulebook, openLink: openLink),
               ),
             if (playCard != null)
               _RailButton(
@@ -167,9 +171,15 @@ class GameGuidesRail extends StatelessWidget {
       useSafeArea: true,
       builder: (_) => PlayCardSheet(
         card: card,
+        openLink: openLink,
         openPage: rulebook == null
             ? null
-            : (page) => openLink(rulebook.url.replace(fragment: 'page=$page')),
+            : (page) => showRulebook(
+                context,
+                rulebook,
+                page: page,
+                openLink: openLink,
+              ),
       ),
     );
   }
@@ -208,8 +218,14 @@ class _RailButton extends StatelessWidget {
 class PlayCardSheet extends StatelessWidget {
   final PlayCard card;
   final PageOpener? openPage;
+  final LinkOpener openLink;
 
-  const PlayCardSheet({super.key, required this.card, this.openPage});
+  const PlayCardSheet({
+    super.key,
+    required this.card,
+    this.openPage,
+    this.openLink = openOutsideApp,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -232,6 +248,10 @@ class PlayCardSheet extends StatelessWidget {
                 color: theme.colorScheme.onSurfaceVariant,
               ),
             ),
+          ),
+          ReportErrorButton(
+            subject: const ReportSubject('quick reference'),
+            openLink: openLink,
           ),
         ],
       ),

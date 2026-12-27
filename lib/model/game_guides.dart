@@ -49,12 +49,32 @@ class GuideLink {
     return candidate != null && _videoId.hasMatch(candidate) ? candidate : null;
   }
 
+  /// Sites whose PDFs refuse to show inside another site's page.
+  static const _unframeableHosts = [
+    'alderac.com',
+    'iellogames.com',
+    'munchkin.game',
+    'riograndegames.com',
+    'lookout-spiele.de',
+    'fantasyflightgames.com',
+    'rebel.pl',
+  ];
+
+  /// Whether this is a PDF the app can show in a window of its own, going by
+  /// its address: a direct link, over https as the app is, from a site not
+  /// known to refuse.
+  bool get isFrameablePdf =>
+      url.isScheme('https') &&
+      url.path.toLowerCase().endsWith('.pdf') &&
+      !_isOnAny(_unframeableHosts, url.host.toLowerCase());
+
   static final _videoId = RegExp(r'^[A-Za-z0-9_-]{11}$');
 
-  static bool _isYouTubeHost(String host) => [
-    'youtube.com',
-    'youtube-nocookie.com',
-  ].any((domain) => host == domain || host.endsWith('.$domain'));
+  static bool _isYouTubeHost(String host) =>
+      _isOnAny(const ['youtube.com', 'youtube-nocookie.com'], host);
+
+  static bool _isOnAny(List<String> domains, String host) =>
+      domains.any((domain) => host == domain || host.endsWith('.$domain'));
 }
 
 /// What is published to help learn a game. Any part can be missing.

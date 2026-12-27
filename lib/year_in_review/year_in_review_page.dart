@@ -8,6 +8,7 @@ import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:how_many_mobile_meeple/components/list_empty_state.dart';
+import 'package:how_many_mobile_meeple/components/report_error_button.dart';
 import 'package:how_many_mobile_meeple/api/plays_service.dart';
 import 'package:how_many_mobile_meeple/model/collection_snapshot.dart';
 import 'package:how_many_mobile_meeple/components/bgg_loading_notice.dart';
@@ -186,6 +187,10 @@ class _YearInReviewPageState extends State<YearInReviewPage> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: Colors.black,
+      bottomNavigationBar: Theme(
+        data: ThemeData.dark(),
+        child: const ReportErrorBar(),
+      ),
       body: VisualEffectsScope(
         effects: _effects,
         child: SafeArea(

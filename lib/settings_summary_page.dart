@@ -6,9 +6,6 @@ import 'package:how_many_mobile_meeple/app_common.dart';
 import 'package:how_many_mobile_meeple/app_page.dart';
 import 'package:how_many_mobile_meeple/components/feature_drawer.dart';
 import 'package:how_many_mobile_meeple/components/disclaimer_text.dart';
-import 'package:how_many_mobile_meeple/components/empty_widget.dart';
-import 'package:package_info_plus/package_info_plus.dart';
-import 'package:how_many_mobile_meeple/about_page.dart';
 
 /// Settings Summary Page
 /// Shows current settings in both friendly terms and raw values
@@ -156,7 +153,7 @@ class SettingsSummaryPage extends StatelessWidget with AppPage {
           ),
         ),
       ),
-      bottomNavigationBar: _buildFooter(context),
+      bottomNavigationBar: const AppFooter(),
     );
   }
 
@@ -521,54 +518,5 @@ class SettingsSummaryPage extends StatelessWidget with AppPage {
         ),
       ],
     );
-  }
-
-  Widget _buildFooter(BuildContext context) {
-    return Container(
-      height: 60,
-      color: Theme.of(context).highlightColor,
-      child: FutureBuilder<Widget>(
-        future: _footerDisplay(context),
-        builder: (context, snapshot) {
-          if (snapshot.hasData) return snapshot.data!;
-          return EmptyWidget();
-        },
-      ),
-    );
-  }
-
-  Future<Widget> _footerDisplay(BuildContext context) async {
-    var version = await _getAppVersion();
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      crossAxisAlignment: CrossAxisAlignment.center,
-      children: <Widget>[
-        Container(height: double.infinity, child: BGGAttribution()),
-        Padding(
-          padding: const EdgeInsets.only(right: 8.0),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              DisclaimerText("(v:$version)", context),
-              const SizedBox(width: 4),
-              GestureDetector(
-                onTap: () => Navigator.of(context)
-                    .push(MaterialPageRoute(builder: (_) => const AboutPage())),
-                child: Icon(
-                  Icons.info_outline,
-                  size: 20,
-                  color: Theme.of(context).colorScheme.primary,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ],
-    );
-  }
-
-  Future<String> _getAppVersion() async {
-    PackageInfo packageInfo = await PackageInfo.fromPlatform();
-    return packageInfo.version;
   }
 }

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'package:how_many_mobile_meeple/components/report_error_button.dart';
 import 'package:how_many_mobile_meeple/platform/router.dart' as r;
 
 class DisclaimerText extends StatelessWidget {
@@ -18,10 +19,13 @@ class DisclaimerText extends StatelessWidget {
   }
 }
 
-/// The shared page footer: BGG attribution on the left, app version and an
-/// About link on the right, matching the home page. Required by the BGG API
-/// usage guidelines.
+/// The shared page footer: BGG attribution on the left, then a way to report
+/// an error, the app version and an About link on the right. Required by the
+/// BGG API usage guidelines.
 class AppFooter extends StatelessWidget {
+  /// Narrower than this, the report button's label is shortened to fit.
+  static const double _compactBelow = 480;
+
   const AppFooter({Key? key}) : super(key: key);
 
   Future<String> _appVersion() async {
@@ -39,31 +43,40 @@ class AppFooter extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.center,
         children: <Widget>[
           const SizedBox(height: double.infinity, child: BGGAttribution()),
-          Padding(
-            padding: const EdgeInsets.only(right: 8.0),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                FutureBuilder<String>(
-                  future: _appVersion(),
-                  builder: (context, snapshot) => DisclaimerText(
-                    snapshot.hasData ? '(v:${snapshot.data})' : '',
-                    context,
-                  ),
-                ),
-                const SizedBox(width: 4),
-                Tooltip(
-                  message: 'About',
-                  child: GestureDetector(
-                    onTap: () => context.push(r.Router.aboutRoute),
-                    child: Icon(
-                      Icons.info_outline,
-                      size: 20,
-                      color: Theme.of(context).colorScheme.primary,
+          // Shrinks to fit beside the logo on the narrowest phones.
+          Flexible(
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Padding(
+                padding: const EdgeInsets.only(right: 8.0),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    ReportErrorButton(
+                      compact: MediaQuery.sizeOf(context).width < _compactBelow,
                     ),
-                  ),
+                    FutureBuilder<String>(
+                      future: _appVersion(),
+                      builder: (context, snapshot) => DisclaimerText(
+                        snapshot.hasData ? '(v:${snapshot.data})' : '',
+                        context,
+                      ),
+                    ),
+                    const SizedBox(width: 4),
+                    Tooltip(
+                      message: 'About',
+                      child: GestureDetector(
+                        onTap: () => context.push(r.Router.aboutRoute),
+                        child: Icon(
+                          Icons.info_outline,
+                          size: 20,
+                          color: Theme.of(context).colorScheme.primary,
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
-              ],
+              ),
             ),
           ),
         ],

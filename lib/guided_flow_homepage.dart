@@ -20,9 +20,7 @@ import 'package:how_many_mobile_meeple/guided_flow/step5_final_actions.dart';
 import 'package:how_many_mobile_meeple/components/home_banner.dart';
 import 'package:how_many_mobile_meeple/components/pwa_update_banner.dart';
 import 'package:how_many_mobile_meeple/components/disclaimer_text.dart';
-import 'package:how_many_mobile_meeple/components/empty_widget.dart';
 import 'package:how_many_mobile_meeple/platform/router.dart' as r;
-import 'package:package_info_plus/package_info_plus.dart';
 
 import 'package:how_many_mobile_meeple/guided_flow/advanced_mode_widget.dart'
     deferred as advanced_mode;
@@ -235,7 +233,7 @@ class _GuidedFlowHomePageState extends State<GuidedFlowHomePage> {
               Expanded(child: _buildModeBody(context, model)),
             ],
           ),
-          bottomNavigationBar: _buildFooter(context),
+          bottomNavigationBar: const AppFooter(),
           persistentFooterButtons:
               _mode == _HomeMode.oneGame &&
                   !_showAdvancedMode &&
@@ -532,58 +530,6 @@ class _GuidedFlowHomePageState extends State<GuidedFlowHomePage> {
         action: SnackBarAction(label: 'Reload', onPressed: reloadPage),
       ),
     );
-  }
-
-  /// Builds the BGG attribution footer (required by BGG API usage guidelines)
-  Widget _buildFooter(BuildContext context) {
-    return Container(
-      height: 60,
-      color: Theme.of(context).highlightColor,
-      child: FutureBuilder<Widget>(
-        future: _footerDisplay(context),
-        builder: (context, snapshot) {
-          if (snapshot.hasData) return snapshot.data!;
-          return EmptyWidget();
-        },
-      ),
-    );
-  }
-
-  Future<Widget> _footerDisplay(BuildContext context) async {
-    var version = await _getAppVersion();
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      crossAxisAlignment: CrossAxisAlignment.center,
-      children: <Widget>[
-        Container(height: double.infinity, child: BGGAttribution()),
-        Padding(
-          padding: const EdgeInsets.only(right: 8.0),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              DisclaimerText("(v:$version)", context),
-              const SizedBox(width: 4),
-              Tooltip(
-                message: 'About',
-                child: GestureDetector(
-                  onTap: () => context.push(r.Router.aboutRoute),
-                  child: Icon(
-                    Icons.info_outline,
-                    size: 20,
-                    color: Theme.of(context).colorScheme.primary,
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ],
-    );
-  }
-
-  Future<String> _getAppVersion() async {
-    PackageInfo packageInfo = await PackageInfo.fromPlatform();
-    return packageInfo.version;
   }
 
   /// Advanced mode - shows the full existing UI

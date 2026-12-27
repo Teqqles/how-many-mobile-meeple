@@ -3,6 +3,11 @@
 All notable changes to this project are documented here.
 This file is auto-generated from conventional commits on each release.
 
+## [v3.22.0] - 2026-12-27
+
+### Added
+- open rulebooks in a window and add a report an error button
+
 ## [v3.21.0] - 2026-12-26
 
 ### Added

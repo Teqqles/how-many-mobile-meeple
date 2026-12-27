@@ -1,6 +1,11 @@
 {
-  "version": "3.22.0",
+  "version": "3.22.1",
   "recent_changes": [
+    {
+      "type": "fix",
+      "scope": "",
+      "description": "show one loading message at a time"
+    },
     {
       "type": "feat",
       "scope": "",

@@ -5,7 +5,7 @@ import 'package:how_many_mobile_meeple/components/app_default_padding.dart';
 import 'package:how_many_mobile_meeple/components/disclaimer_text.dart';
 import 'package:how_many_mobile_meeple/components/feature_drawer.dart';
 import 'package:how_many_mobile_meeple/components/loading_screen.dart';
-import 'package:how_many_mobile_meeple/components/plays_loading_indicator.dart';
+import 'package:how_many_mobile_meeple/components/app_bottom_bar.dart';
 import 'package:how_many_mobile_meeple/components/expansion_parents_section.dart';
 import 'package:how_many_mobile_meeple/components/game_expansions_section.dart';
 import 'package:how_many_mobile_meeple/components/game_guides_rail.dart';
@@ -82,7 +82,7 @@ class _GameDetailPageState extends State<GameDetailPage>
           : [iconButtonGroup(context)],
       bottomNavigationBar: widget.atCafe
           ? const AppFooter()
-          : const PlaysLoadingIndicator(),
+          : const AppBottomBar(),
       body: FutureBuilder<Game>(
         future: _future,
         builder: (context, snapshot) {

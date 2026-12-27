@@ -10,8 +10,8 @@ import 'package:how_many_mobile_meeple/app_common.dart';
 import 'package:how_many_mobile_meeple/util/retry_scheduler.dart';
 import 'package:how_many_mobile_meeple/app_page.dart';
 import 'package:how_many_mobile_meeple/components/feature_drawer.dart';
-import 'package:how_many_mobile_meeple/components/plays_loading_indicator.dart';
 import 'package:how_many_mobile_meeple/components/loading_screen.dart';
+import 'package:how_many_mobile_meeple/components/app_bottom_bar.dart';
 import 'package:how_many_mobile_meeple/components/owned_expansions_strip.dart';
 import 'package:how_many_mobile_meeple/how_many_meeple_app_bar.dart';
 import 'package:how_many_mobile_meeple/model/game.dart';
@@ -215,7 +215,7 @@ class _ShelfOfShamePageState extends State<ShelfOfShamePage>
       ),
       drawer: const FeatureDrawer(),
       endDrawer: pageDrawer(context),
-      bottomNavigationBar: const PlaysLoadingIndicator(),
+      bottomNavigationBar: const AppBottomBar(),
       body: Consumer<AppModel>(
         builder: (context, model, child) {
           if (!model.hasLoadedPersistedData) {

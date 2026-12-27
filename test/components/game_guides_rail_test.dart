@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_inject/flutter_inject.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:how_many_mobile_meeple/components/game_guides_rail.dart';
+import 'package:how_many_mobile_meeple/components/rulebook_page.dart';
 import 'package:how_many_mobile_meeple/components/video_player_page.dart';
 import 'package:how_many_mobile_meeple/model/game_guides.dart';
 import 'package:how_many_mobile_meeple/model/play_card.dart';
@@ -130,12 +131,81 @@ void main() {
     expect(clearances.last, 0);
   });
 
-  testWidgets('opens the rulebook outside the app', (tester) async {
+  testWidgets(
+    'opens the rulebook outside the app on a phone',
+    (tester) async {
+      await pump(tester, () async => GameGuides(rulebook: _rulebook));
+
+      await tester.tap(find.byKey(rulebookButton));
+      await tester.pumpAndSettle();
+
+      expect(opened, [_rulebook.url]);
+      expect(find.byType(RulebookPage), findsNothing);
+    },
+    variant: const TargetPlatformVariant({
+      TargetPlatform.android,
+      TargetPlatform.iOS,
+    }),
+  );
+
+  testWidgets('opens the rulebook in a window on a computer', (tester) async {
     await pump(tester, () async => GameGuides(rulebook: _rulebook));
 
     await tester.tap(find.byKey(rulebookButton));
+    await tester.pumpAndSettle();
 
-    expect(opened, [_rulebook.url]);
+    expect(find.byType(RulebookPage), findsOneWidget);
+    expect(opened, isEmpty);
+
+    await tester.tap(find.byKey(const ValueKey('rulebook-close')));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(RulebookPage), findsNothing);
+    expect(find.byKey(rulebookButton), findsOneWidget);
+  }, variant: TargetPlatformVariant.desktop());
+
+  testWidgets('opens a rulebook it cannot frame outside the app', (
+    tester,
+  ) async {
+    final page = GuideLink(
+      url: Uri.parse('https://boardgamegeek.com/filepage/1/rules'),
+    );
+    await pump(tester, () async => GameGuides(rulebook: page));
+
+    await tester.tap(find.byKey(rulebookButton));
+    await tester.pumpAndSettle();
+
+    expect(opened, [page.url]);
+    expect(find.byType(RulebookPage), findsNothing);
+  }, variant: TargetPlatformVariant.desktop());
+
+  testWidgets('opens the window at a card line\'s page', (tester) async {
+    await pump(
+      tester,
+      () async => GameGuides(rulebook: _rulebook, playCard: _card),
+    );
+    await tester.tap(find.byKey(cardButton));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('play-card-page-9')));
+    await tester.pumpAndSettle();
+
+    final window = tester.widget<RulebookPage>(find.byType(RulebookPage));
+    expect(window.source.fragment, 'page=9');
+  }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
+
+  testWidgets('reports an error in the quick reference', (tester) async {
+    await pump(tester, () async => const GameGuides(playCard: _card));
+    await tester.tap(find.byKey(cardButton));
+    await tester.pumpAndSettle();
+
+    final report = find.byKey(const ValueKey('report-error'));
+    await tester.ensureVisible(report);
+    await tester.tap(report);
+
+    expect(
+      opened.single.queryParameters['title'],
+      startsWith('Problem with the quick reference'),
+    );
   });
 
   testWidgets('names the rulebook edition and video in tooltips', (

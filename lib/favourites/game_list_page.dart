@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:how_many_mobile_meeple/app_page.dart';
+import 'package:how_many_mobile_meeple/components/disclaimer_text.dart';
 import 'package:how_many_mobile_meeple/components/feature_drawer.dart';
 import 'package:how_many_mobile_meeple/components/game_thumbnail.dart';
 import 'package:how_many_mobile_meeple/components/list_empty_state.dart';
@@ -75,6 +76,7 @@ class _GameListPageState extends State<GameListPage>
       ),
       drawer: const FeatureDrawer(),
       endDrawer: pageDrawer(context),
+      bottomNavigationBar: const AppFooter(),
       body: _service == null
           ? const Center(child: CircularProgressIndicator())
           : _buildBody(context),

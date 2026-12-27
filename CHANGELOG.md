@@ -3,6 +3,11 @@
 All notable changes to this project are documented here.
 This file is auto-generated from conventional commits on each release.
 
+## [v3.21.0] - 2026-12-26
+
+### Added
+- suggest games to trade on the Shelf of Shame
+
 ## [v3.20.0] - 2026-12-23
 
 ### Added

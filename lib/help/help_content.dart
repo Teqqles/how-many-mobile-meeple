@@ -397,7 +397,10 @@ class HelpContent {
               'key rules and what the symbols mean, each with its page), '
               'and a how-to-play video, which plays right here when '
               'it is on YouTube. They are found automatically, so check they '
-              'match your edition. Games without any show no buttons.',
+              'match your edition, and use Report an error if one is wrong. '
+              'On a computer most rulebooks open in a window here; '
+              'otherwise they open in a new tab. Games without any show no '
+              'buttons.',
         ),
         HelpItem(
           icon: Icons.open_in_new,

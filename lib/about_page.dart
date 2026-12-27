@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:how_many_mobile_meeple/components/disclaimer_text.dart';
+import 'package:how_many_mobile_meeple/components/report_error_button.dart';
 import 'package:how_many_mobile_meeple/platform/router.dart' as r;
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -27,6 +28,7 @@ class AboutPage extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: const Text('About')),
+      bottomNavigationBar: const ReportErrorBar(),
       body: FutureBuilder<List<dynamic>>(
         future: Future.wait([_loadAboutData(), _getAppVersion()]),
         builder: (context, snapshot) {

@@ -5,6 +5,8 @@ import 'package:how_many_mobile_meeple/components/disclaimer_text.dart';
 import 'package:how_many_mobile_meeple/components/feature_drawer.dart';
 import 'package:how_many_mobile_meeple/components/insights_charts.dart';
 import 'package:how_many_mobile_meeple/components/list_empty_state.dart';
+import 'package:how_many_mobile_meeple/components/loading_screen.dart';
+import 'package:how_many_mobile_meeple/components/page_loading.dart';
 import 'package:how_many_mobile_meeple/components/plays_loading_indicator.dart';
 import 'package:how_many_mobile_meeple/how_many_meeple_app_bar.dart';
 import 'package:how_many_mobile_meeple/model/collection_analytics.dart';
@@ -17,8 +19,9 @@ import 'package:how_many_mobile_meeple/year_in_review/year_in_review_banner.dart
 import 'play_calendar.dart';
 
 /// A dashboard summarising the primary player's collection from the analytics
-/// endpoint. Reads [AppModel.collectionAnalytics] reactively and degrades to a
-/// soft empty state — no error, no blocking spinner — until data arrives.
+/// endpoint. Reads [AppModel.collectionAnalytics] reactively: a loading screen
+/// while the player's plays load, then a soft empty state, not an error, until
+/// data arrives.
 class CollectionInsightsPage extends StatefulWidget {
   const CollectionInsightsPage({super.key});
 
@@ -57,7 +60,9 @@ class _CollectionInsightsPageState extends State<CollectionInsightsPage>
         builder: (context, model, child) {
           final analytics = model.collectionAnalytics;
           if (analytics == null || !analytics.hasData) {
-            return _buildEmptyState(context);
+            return model.primaryPlayer != null && !model.playsLoaded
+                ? const LoadingScreen(message: 'Getting your insights ready')
+                : _buildEmptyState(context);
           }
           return _buildDashboard(model, analytics);
         },
@@ -66,13 +71,15 @@ class _CollectionInsightsPageState extends State<CollectionInsightsPage>
   }
 
   Widget _buildEmptyState(BuildContext context) {
-    return const ListEmptyState(
-      icon: Icons.insights,
-      title: 'Insights are on their way',
-      description:
-          'Your collection dashboard will appear here once we\'ve '
-          'analysed your games. Add a BGG collection in Step 1 if you '
-          'haven\'t yet.',
+    return const PageLoading(
+      child: ListEmptyState(
+        icon: Icons.insights,
+        title: 'Insights are on their way',
+        description:
+            'Your collection dashboard will appear here once we\'ve '
+            'analysed your games. Add a BGG collection in Step 1 if you '
+            'haven\'t yet.',
+      ),
     );
   }
 

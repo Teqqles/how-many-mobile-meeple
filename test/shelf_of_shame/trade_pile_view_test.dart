@@ -8,6 +8,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:how_many_mobile_meeple/api/http_retry_client.dart';
 import 'package:how_many_mobile_meeple/api/plays_service.dart';
+import 'package:how_many_mobile_meeple/components/more_plays_notice.dart';
 import 'package:how_many_mobile_meeple/favourites/kept_games_service.dart';
 import 'package:how_many_mobile_meeple/meeple_theme.dart';
 import 'package:how_many_mobile_meeple/model/item.dart';
@@ -273,6 +274,7 @@ void main() {
     await _openTradePile(tester);
 
     expect(find.text('Still fetching your plays'), findsOneWidget);
+    expect(find.text(MorePlaysNotice.message), findsNothing);
     expect(find.text('Lairs'), findsNothing);
 
     // Stops the model asking for the rest once the test is over.

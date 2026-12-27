@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:how_many_mobile_meeple/components/owned_expansions_strip.dart';
+import 'package:how_many_mobile_meeple/components/page_loading.dart';
 import 'package:how_many_mobile_meeple/favourites/favourite_game.dart';
 import 'package:how_many_mobile_meeple/favourites/kept_games_service.dart';
 import 'package:how_many_mobile_meeple/model/game.dart';
@@ -105,16 +106,18 @@ class _TradePileViewState extends State<TradePileView>
   Widget build(BuildContext context) {
     // A game played on BGG but not here yet would look unplayed.
     if (!widget.model.playsComplete) {
-      return const ShelfMessage(
-        icon: SizedBox.square(
-          dimension: 48,
-          child: CircularProgressIndicator(),
+      return const PageLoading(
+        child: ShelfMessage(
+          icon: SizedBox.square(
+            dimension: 48,
+            child: CircularProgressIndicator(),
+          ),
+          title: 'Still fetching your plays',
+          body:
+              'BoardGameGeek is sending your play history in parts. Your trade '
+              'pile shows once it has all arrived, so games you have played '
+              'are not listed by mistake.',
         ),
-        title: 'Still fetching your plays',
-        body:
-            'BoardGameGeek is sending your play history in parts. Your trade '
-            'pile shows once it has all arrived, so games you have played '
-            'are not listed by mistake.',
       );
     }
     final service = _kept;

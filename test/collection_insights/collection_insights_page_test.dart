@@ -1,6 +1,8 @@
 @Tags(['widget'])
 library;
 
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -8,8 +10,10 @@ import 'package:how_many_mobile_meeple/api/http_retry_client.dart';
 import 'package:how_many_mobile_meeple/collection_insights/collection_insights_page.dart';
 import 'package:how_many_mobile_meeple/components/disclaimer_text.dart';
 import 'package:how_many_mobile_meeple/components/insights_charts.dart';
+import 'package:how_many_mobile_meeple/components/loading_screen.dart';
 import 'package:how_many_mobile_meeple/model/collection_analytics.dart';
 import 'package:how_many_mobile_meeple/model/game.dart';
+import 'package:how_many_mobile_meeple/model/item.dart';
 import 'package:how_many_mobile_meeple/model/model.dart';
 import 'package:how_many_mobile_meeple/model/play_data.dart';
 import 'package:provider/provider.dart';
@@ -76,12 +80,57 @@ void main() {
   testWidgets('shows a soft empty state when analytics are absent', (
     tester,
   ) async {
-    final model = AppModel();
+    final model = AppModel()..hasLoadedPersistedData = true;
     await tester.pumpWidget(_buildTestWidget(model));
 
     expect(find.byType(HorizontalBarChart), findsNothing);
     expect(find.byType(CircularProgressIndicator), findsNothing);
     expect(find.textContaining('once'), findsOneWidget);
+  });
+
+  testWidgets('loads the saved player when opened first', (tester) async {
+    SharedPreferences.setMockInitialValues({
+      'bgg-item-0': jsonEncode(Item('testuser')),
+      'primary_player': 'testuser',
+    });
+    HttpRetryClient.setTestClient(
+      SyncMockClient(
+        (request) => http.Response(switch (request.url.path) {
+          final path when path.endsWith('/analytics') => jsonEncode(
+            _fullBody(),
+          ),
+          final path when path.startsWith('/plays/') =>
+            '{"plays": [], "meta": {"complete": true}}',
+          _ => '[]',
+        }, 200),
+      ),
+    );
+    final model = AppModel();
+    addTearDown(model.dispose);
+    await tester.pumpWidget(_buildTestWidget(model));
+
+    expect(find.byType(LoadingScreen), findsOneWidget);
+    expect(find.text('Insights are on their way'), findsNothing);
+
+    for (var i = 0; i < 10; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(model.primaryPlayer, 'testuser');
+    expect(find.byType(InsightsSummaryGrid), findsOneWidget);
+  });
+
+  testWidgets('says what to do when opened first with nothing saved', (
+    tester,
+  ) async {
+    final model = AppModel();
+    addTearDown(model.dispose);
+    await tester.pumpWidget(_buildTestWidget(model));
+    for (var i = 0; i < 5; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+
+    expect(find.byType(LoadingScreen), findsNothing);
+    expect(find.text('Insights are on their way'), findsOneWidget);
   });
 
   testWidgets('renders the dashboard when analytics are present', (

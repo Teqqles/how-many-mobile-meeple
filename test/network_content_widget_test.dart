@@ -6,6 +6,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
+import 'package:how_many_mobile_meeple/components/loading_screen.dart';
 import 'package:how_many_mobile_meeple/api/http_retry_client.dart';
 import 'package:how_many_mobile_meeple/api/partial_loads.dart';
 import 'package:how_many_mobile_meeple/model/model.dart';
@@ -118,7 +119,7 @@ void main() {
 
         await tester.pumpWidget(_buildTestWidget(model));
 
-        expect(find.text(NetworkWidget.findingGames), findsOneWidget);
+        expect(find.byType(LoadingScreen), findsOneWidget);
       });
     });
 
@@ -194,7 +195,7 @@ void main() {
         await tester.pump();
         await tester.pump();
 
-        expect(find.text(NetworkWidget.findingGames), findsOneWidget);
+        expect(find.byType(LoadingScreen), findsOneWidget);
         expect(
           find.text(NetworkWidget.pageErrorNoGamesAvailable),
           findsNothing,
@@ -242,7 +243,7 @@ void main() {
         await tester.pump();
         await tester.pump();
 
-        expect(find.text(NetworkWidget.findingGames), findsOneWidget);
+        expect(find.byType(LoadingScreen), findsOneWidget);
         expect(find.text('Game content loaded'), findsNothing);
 
         await tester.pump(PartialLoads.firstTopUp);
@@ -304,7 +305,7 @@ void main() {
         await tester.pumpWidget(_buildTestWidget(model));
         await tester.pump();
         await tester.pump();
-        expect(find.text(NetworkWidget.findingGames), findsOneWidget);
+        expect(find.byType(LoadingScreen), findsOneWidget);
 
         final cycles =
             PartialLoads.giveUpAfter.inSeconds ~/

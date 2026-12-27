@@ -2,7 +2,6 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
-import 'package:flutter_spinkit/flutter_spinkit.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:how_many_mobile_meeple/api/http_retry_client.dart';
@@ -11,8 +10,8 @@ import 'package:how_many_mobile_meeple/app_common.dart';
 import 'package:how_many_mobile_meeple/util/retry_scheduler.dart';
 import 'package:how_many_mobile_meeple/app_page.dart';
 import 'package:how_many_mobile_meeple/components/feature_drawer.dart';
+import 'package:how_many_mobile_meeple/components/loading_screen.dart';
 import 'package:how_many_mobile_meeple/components/app_bottom_bar.dart';
-import 'package:how_many_mobile_meeple/components/loading_fun_facts.dart';
 import 'package:how_many_mobile_meeple/components/owned_expansions_strip.dart';
 import 'package:how_many_mobile_meeple/how_many_meeple_app_bar.dart';
 import 'package:how_many_mobile_meeple/model/game.dart';
@@ -22,7 +21,6 @@ import 'package:how_many_mobile_meeple/model/model.dart';
 import 'package:how_many_mobile_meeple/model/play_data.dart';
 import 'package:how_many_mobile_meeple/model/play_features.dart';
 import 'package:how_many_mobile_meeple/model/settings.dart';
-import 'package:how_many_mobile_meeple/network_content_widget.dart';
 import 'package:how_many_mobile_meeple/screen_tools.dart';
 import 'package:how_many_mobile_meeple/util/whole_years.dart';
 
@@ -221,7 +219,7 @@ class _ShelfOfShamePageState extends State<ShelfOfShamePage>
       body: Consumer<AppModel>(
         builder: (context, model, child) {
           if (!model.hasLoadedPersistedData) {
-            return _buildLoadingScreen(context);
+            return const LoadingScreen();
           }
           final hasCollection = model.items.itemList.any(
             (item) => item.itemType == ItemType.collection,
@@ -238,7 +236,7 @@ class _ShelfOfShamePageState extends State<ShelfOfShamePage>
               model.trackPlays &&
               !model.playsLoaded;
           if (_loading || awaitingPlays) {
-            return _buildLoadingScreen(context);
+            return const LoadingScreen();
           }
           if (_error != null) {
             return Center(child: Text(_error!));
@@ -267,47 +265,6 @@ class _ShelfOfShamePageState extends State<ShelfOfShamePage>
 
   Widget _messageIcon(IconData icon) =>
       Icon(icon, size: 64, color: Theme.of(context).colorScheme.secondary);
-
-  Widget _buildLoadingScreen(BuildContext context) {
-    final spinnerSize = getScreenWidthPercentageInPixels(
-      context,
-      ScreenTools.fiftyPercentScreen,
-    ).clamp(0.0, 200.0);
-
-    return Center(
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 480),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            SpinKitCubeGrid(
-              size: spinnerSize,
-              itemBuilder: (context, index) {
-                final isLight = (index ~/ 3 + index % 3) % 2 == 0;
-                final color = Theme.of(context).colorScheme.secondary;
-                return DecoratedBox(
-                  decoration: BoxDecoration(
-                    color: isLight ? color : color.withValues(alpha: 0.5),
-                  ),
-                );
-              },
-            ),
-            const SizedBox(height: 16),
-            Text(
-              NetworkWidget.findingGames,
-              style: const TextStyle(fontWeight: FontWeight.bold),
-            ),
-            Text(
-              NetworkWidget.speedDisclaimer,
-              style: const TextStyle(fontSize: 12),
-            ),
-            const SizedBox(height: 16),
-            const LoadingFunFacts(),
-          ],
-        ),
-      ),
-    );
-  }
 
   Widget _buildBody(BuildContext context, AppModel model) {
     final allGames = _fullCollection!;

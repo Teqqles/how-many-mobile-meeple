@@ -1,15 +1,13 @@
 import 'package:how_many_mobile_meeple/api/partial_loads.dart';
-import 'package:how_many_mobile_meeple/components/bgg_loading_notice.dart';
 import 'package:how_many_mobile_meeple/components/partial_load_strip.dart';
 import 'package:how_many_mobile_meeple/api/top_up_loop.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_spinkit/flutter_spinkit.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 import 'package:how_many_mobile_meeple/screen_tools.dart';
 
 import 'package:how_many_mobile_meeple/components/app_default_padding.dart';
-import 'package:how_many_mobile_meeple/components/loading_fun_facts.dart';
+import 'package:how_many_mobile_meeple/components/loading_screen.dart';
 
 import 'package:how_many_mobile_meeple/model/game_request.dart';
 import 'package:how_many_mobile_meeple/model/item.dart';
@@ -18,8 +16,6 @@ import 'package:how_many_mobile_meeple/model/model.dart';
 import 'model/games.dart';
 
 abstract class NetworkWidget extends StatelessWidget with ScreenTools {
-  static const String speedDisclaimer =
-      "Waiting for BoardGameGeek to respond - hang tight!";
   static const String pageErrorNoItemsSupplied =
       "You must provide at least one source of games";
   static const String pageErrorOneOrMoreItemsInvalid =
@@ -42,8 +38,6 @@ abstract class NetworkWidget extends StatelessWidget with ScreenTools {
 
   static const String pageErrorNoGamesAvailable =
       "Your filters have eliminated all games, try relaxing them to be able to select a game";
-
-  static const String findingGames = "Finding games to play";
 
   Widget pageErrors(BuildContext context, String error) {
     final iconSize = getScreenWidthPercentageInPixels(
@@ -79,51 +73,13 @@ abstract class NetworkWidget extends StatelessWidget with ScreenTools {
     );
   }
 
-  Widget loadingSpinner(BuildContext context) {
-    final spinnerSize = getScreenWidthPercentageInPixels(
-      context,
-      ScreenTools.fiftyPercentScreen,
-    ).clamp(0.0, 200.0);
-
-    return Center(
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 480),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            AppDefaultPadding(
-              child: SpinKitCubeGrid(
-                size: spinnerSize,
-                itemBuilder: (context, index) {
-                  final isLight = (index ~/ 3 + index % 3) % 2 == 0;
-                  final color = Theme.of(context).colorScheme.secondary;
-                  return DecoratedBox(
-                    decoration: BoxDecoration(
-                      color: isLight ? color : color.withValues(alpha: 0.5),
-                    ),
-                  );
-                },
-              ),
-            ),
-            Text(findingGames, style: TextStyle(fontWeight: FontWeight.bold)),
-            Text(speedDisclaimer, style: TextStyle(fontSize: 12)),
-            const PartialLoadProgress(),
-            const BggLoadingNotice(),
-            const SizedBox(height: 16),
-            const LoadingFunFacts(),
-          ],
-        ),
-      ),
-    );
-  }
-
   Widget loadNetworkContent(
     Widget displayWidgetFn(BuildContext context, AppModel model),
   ) {
     return Consumer<AppModel>(
       builder: (context, model, child) {
         if (model.items.isEmpty && !model.hasLoadedPersistedData) {
-          return _DataLoader(model: model, child: loadingSpinner(context));
+          return _DataLoader(model: model, child: const LoadingScreen());
         }
         if (model.items.isEmpty) {
           return _noSourcesMessage(context);
@@ -131,7 +87,6 @@ abstract class NetworkWidget extends StatelessWidget with ScreenTools {
         return _GameFetcher(
           model: model,
           pageErrors: pageErrors,
-          loadingSpinner: loadingSpinner,
           pageFrameOutline: pageFrameOutline,
           displayWidgetFn: displayWidgetFn,
         );
@@ -209,14 +164,12 @@ class _DataLoaderState extends State<_DataLoader> {
 class _GameFetcher extends StatefulWidget {
   final AppModel model;
   final Widget Function(BuildContext, String) pageErrors;
-  final Widget Function(BuildContext) loadingSpinner;
   final Widget Function(BuildContext, Widget) pageFrameOutline;
   final Widget Function(BuildContext, AppModel) displayWidgetFn;
 
   const _GameFetcher({
     required this.model,
     required this.pageErrors,
-    required this.loadingSpinner,
     required this.pageFrameOutline,
     required this.displayWidgetFn,
   });
@@ -345,10 +298,7 @@ class _GameFetcherState extends State<_GameFetcher> {
           final (games, request) = snapshot.data!;
           // Nothing cached yet but more coming: still loading, not filtered out.
           if (games.games.isEmpty && !games.complete) {
-            return widget.pageFrameOutline(
-              context,
-              widget.loadingSpinner(context),
-            );
+            return widget.pageFrameOutline(context, const LoadingScreen());
           }
           if (games.games.isEmpty) {
             return widget.pageErrors(
@@ -360,17 +310,14 @@ class _GameFetcherState extends State<_GameFetcher> {
           if (!widget.model.bggCache.isStale()) {
             return _display(context);
           }
-          return widget.pageFrameOutline(
-            context,
-            widget.loadingSpinner(context),
-          );
+          return widget.pageFrameOutline(context, const LoadingScreen());
         } else if (snapshot.hasError) {
           return widget.pageErrors(
             context,
             NetworkWidget.errorForItems(widget.model),
           );
         }
-        return widget.pageFrameOutline(context, widget.loadingSpinner(context));
+        return widget.pageFrameOutline(context, const LoadingScreen());
       },
     );
   }

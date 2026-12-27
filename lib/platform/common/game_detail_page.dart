@@ -4,6 +4,7 @@ import 'package:how_many_mobile_meeple/cafes/cafe_similar_games.dart';
 import 'package:how_many_mobile_meeple/components/app_default_padding.dart';
 import 'package:how_many_mobile_meeple/components/disclaimer_text.dart';
 import 'package:how_many_mobile_meeple/components/feature_drawer.dart';
+import 'package:how_many_mobile_meeple/components/loading_screen.dart';
 import 'package:how_many_mobile_meeple/components/app_bottom_bar.dart';
 import 'package:how_many_mobile_meeple/components/expansion_parents_section.dart';
 import 'package:how_many_mobile_meeple/components/game_expansions_section.dart';
@@ -89,7 +90,7 @@ class _GameDetailPageState extends State<GameDetailPage>
             return Center(child: Text('Failed to load game'));
           }
           if (!snapshot.hasData) {
-            return const Center(child: CircularProgressIndicator());
+            return const LoadingSpinner();
           }
           return _buildGameDisplay(context, snapshot.data!);
         },

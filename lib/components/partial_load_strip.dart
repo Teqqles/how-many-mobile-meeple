@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:how_many_mobile_meeple/api/partial_loads.dart';
+import 'package:how_many_mobile_meeple/components/page_loading.dart';
 
 /// A slim "more on the way" strip while BGG is still gathering part of what's
 /// shown (see [PartialLoads]), with how far it has got when that's known.
@@ -38,39 +39,41 @@ class PartialLoadStrip extends StatelessWidget {
         if (progress == null) return const SizedBox.shrink();
         final scheme = Theme.of(context).colorScheme;
         final total = progress.total;
-        return Material(
-          color: scheme.secondaryContainer,
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Row(
-                  children: [
-                    Icon(
-                      Icons.cloud_download_outlined,
-                      size: 18,
-                      color: scheme.onSecondaryContainer,
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        messageFor(progress),
-                        style: TextStyle(
-                          fontSize: 13,
-                          color: scheme.onSecondaryContainer,
+        return PageLoading(
+          child: Material(
+            color: scheme.secondaryContainer,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Row(
+                    children: [
+                      Icon(
+                        Icons.cloud_download_outlined,
+                        size: 18,
+                        color: scheme.onSecondaryContainer,
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          messageFor(progress),
+                          style: TextStyle(
+                            fontSize: 13,
+                            color: scheme.onSecondaryContainer,
+                          ),
                         ),
                       ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 8),
-                LinearProgressIndicator(
-                  value: total != null && total > 0
-                      ? progress.loaded / total
-                      : null,
-                ),
-              ],
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  LinearProgressIndicator(
+                    value: total != null && total > 0
+                        ? progress.loaded / total
+                        : null,
+                  ),
+                ],
+              ),
             ),
           ),
         );
